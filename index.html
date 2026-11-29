@@ -1118,7 +1118,7 @@ function renderFDDay(){
   const _gd=(sheet,dISO)=>{const res={};(sheet||[]).slice(1).forEach(r=>{if(isoD(r[1])!==dISO)return;const n=(r[0]||'').trim();if(!n||n.toLowerCase().includes('grand total'))return;res[n]={vol:parsePct(r[2]),fd:parsePct(r[3])};});return res;};
   const _grp=(sheet,dISO,pred)=>{const d=_gd(sheet,dISO);let sv=0,sf=0,cnt=0;Object.entries(d).forEach(([n,v])=>{if(pred&&!pred(n))return;if(v.vol==null)return;sv+=v.vol;sf+=(v.fd||0)*v.vol;cnt++;});return{fd:sv>0?sf/sv:null,n:cnt};};
   const P=x=>x==null?'—':x.toFixed(2)+'%';
-  const dlt=(now,prev)=>{if(now==null||prev==null)return '<span style="color:var(--text-sub);font-size:12px">— chưa có N-1</span>';const d=now-prev;if(Math.abs(d)<0.005)return '<span style="color:var(--text-sub);font-size:12px">▬ không đổi so N-1</span>';const up=d>0;return `<span style="color:${up?'var(--red)':'var(--green)'};font-weight:700;font-size:12px">${up?'▲ tăng':'▼ giảm'} ${Math.abs(d).toFixed(2)} điểm % so N-1</span>`;};
+  const dlt=(now,prev)=>{if(now==null||prev==null)return '<span style="color:var(--text-sub);font-size:12px">— chưa có N-1</span>';const d=now-prev;if(Math.abs(d)<0.005)return '<span style="color:var(--text-sub);font-size:12px">▬ không đổi so N-1</span>';const up=d>0;return `<span style="color:${up?'var(--red)':'var(--green)'};font-weight:700;font-size:12px">${up?'▲ tăng':'▼ giảm'} ${Math.abs(d).toFixed(2)}% so N-1</span>`;};
   const vT=_grp(fd.totalBC,latest,null),vS=_grp(fd.smeBC,latest,null),vTs=_grp(fd.ttsBC,latest,null),vCod=_grp(fd.codBC,latest,null),vSh=_grp(fd.shopeeBC,latest,null);
   const odN=_grp(fd.totalBC,latest,n=>!_isBaton(n)),odP=prevD?_grp(fd.totalBC,prevD,n=>!_isBaton(n)):{fd:null};
   const boN=_grp(fd.totalBC,latest,_isBaton),boP=prevD?_grp(fd.totalBC,prevD,_isBaton):{fd:null};
@@ -2413,7 +2413,7 @@ async function _fdSendAll(){
  const _gd=(sheet,dd)=>{const res={};(sheet||[]).slice(1).forEach(r=>{if(isoD(r[1])!==dd)return;const n=(r[0]||'').trim();if(!n||n.toLowerCase().includes('grand total'))return;res[n]={vol:parsePct(r[2]),fd:parsePct(r[3])};});return res;};
  const grp=(sheet,dd,pred)=>{const o=_gd(sheet,dd);let sv=0,sf=0,c=0;Object.entries(o).forEach(([n,v])=>{if(pred&&!pred(n))return;sv+=v.vol||0;sf+=(v.fd||0)*(v.vol||0);c++;});return{fd:sv?sf/sv:null,n:c};};
  const P=x=>x==null?'—':x.toFixed(2)+'%';
- const dtxt=(now,prv)=>{if(now==null||prv==null)return '';const d=now-prv;if(Math.abs(d)<0.005)return ' (không đổi so N-1)';return ` (${d>0?'▲ tăng':'▼ giảm'} ${Math.abs(d).toFixed(2)} điểm % so N-1)`;};
+ const dtxt=(now,prv)=>{if(now==null||prv==null)return '';const d=now-prv;if(Math.abs(d)<0.005)return ' (không đổi so N-1)';return ` (${d>0?'▲ tăng':'▼ giảm'} ${Math.abs(d).toFixed(2)}% so N-1)`;};
  const vT=grp(fd.totalBC,latest,null),vS=grp(fd.smeBC,latest,null),vTs=grp(fd.ttsBC,latest,null),vCod=grp(fd.codBC,latest,null),vSh=grp(fd.shopeeBC,latest,null);
  const odN=grp(fd.totalBC,latest,n=>!_isB(n)),odP=grp(fd.totalBC,prev,n=>!_isB(n));
  const boN=grp(fd.totalBC,latest,_isB),boP=grp(fd.totalBC,prev,_isB);
@@ -2421,8 +2421,8 @@ async function _fdSendAll(){
  capOv+=`Toàn Vùng: Total <b>${P(vT.fd)}</b>`+(vS.fd!=null?` · SME ${P(vS.fd)}`:'')+` · TTS ${P(vTs.fd)}`+(vCod.fd!=null?` · TTS COD ${P(vCod.fd)}`:'')+` · Shopee ${P(vSh.fd)}\n`;
  capOv+=`✅ Nhóm ổn định (${odN.n} BC): <b>${P(odN.fd)}</b>${dtxt(odN.fd,odP.fd)}\n`;
  capOv+=`⚠️ Nhóm bất ổn (${boN.n} BC): <b>${P(boN.fd)}</b>${dtxt(boN.fd,boP.fd)}\n\n📝 <b>Nhận định:</b>\n`;
- if(boN.fd!=null&&odN.fd!=null){const gap=boN.fd-odN.fd,ratio=odN.fd>0?boN.fd/odN.fd:0;capOv+=`• Nhóm bất ổn cao hơn ổn định ${gap.toFixed(2)} điểm %${ratio>=1.3?` (gấp ~${ratio.toFixed(1)} lần)`:''}.\n`;}
- if(boN.fd!=null&&boP.fd!=null){const d=boN.fd-boP.fd;capOv+=d>0.05?`• Nhóm bất ổn ĐANG XẤU ĐI (▲ ${d.toFixed(2)} điểm %) — cần can thiệp.\n`:d<-0.05?`• Nhóm bất ổn cải thiện (▼ ${Math.abs(d).toFixed(2)} điểm %).\n`:`• Nhóm bất ổn gần như đứng yên so N-1.\n`;}
+ if(boN.fd!=null&&odN.fd!=null){const gap=boN.fd-odN.fd,ratio=odN.fd>0?boN.fd/odN.fd:0;capOv+=`• Nhóm bất ổn cao hơn ổn định ${gap.toFixed(2)}%${ratio>=1.3?` (gấp ~${ratio.toFixed(1)} lần)`:''}.\n`;}
+ if(boN.fd!=null&&boP.fd!=null){const d=boN.fd-boP.fd;capOv+=d>0.05?`• Nhóm bất ổn ĐANG XẤU ĐI (▲ ${d.toFixed(2)}%) — cần can thiệp.\n`:d<-0.05?`• Nhóm bất ổn cải thiện (▼ ${Math.abs(d).toFixed(2)}%).\n`:`• Nhóm bất ổn gần như đứng yên so N-1.\n`;}
  if(vT.fd!=null)capOv+=`• Mục tiêu toàn Vùng ≤ ${FD_VUNG_TARGET}% — hiện ${P(vT.fd)}${vT.fd>FD_VUNG_TARGET?' (VƯỢT mục tiêu).':' (đạt).'}\n`;
  capOv=trimCap(capOv);
  const bd=_gd(fd.totalBC,latest);
@@ -2478,7 +2478,7 @@ async function _fdSendWeekOverview(){
   <div style="margin-top:14px;font-size:13px;line-height:1.9;color:#1e293b">
    • Số Bưu Cục VƯỢT target Total tuần ${latestWk}: <b style="color:#DC2626">${over}/${tot}</b> (bất ổn ${overBO} · ổn định ${overOD}).<br>
    • Target ổn định: Total ≤8% · SME ≤8% · TTS &lt;6,5% · Shopee &lt;7%. &nbsp; Target bất ổn: Total &lt;12% · SME ≤13% · TTS &lt;9% · Shopee &lt;9%.<br>
-   • Toàn Vùng Total tuần ${latestWk}: <b>${P(gT)}</b>${gT!=null?(gT>8?` — cao hơn mốc 8% <b style="color:#DC2626">${(gT-8).toFixed(2)}</b> điểm.`:` — đạt mốc 8%.`):''}
+   • Toàn Vùng Total tuần ${latestWk}: <b>${P(gT)}</b>${gT!=null?(gT>8?` — cao hơn mốc 8% <b style="color:#DC2626">${(gT-8).toFixed(2)}%</b>.`:` — đạt mốc 8%.`):''}
   </div></div>`;
  const tmp=document.createElement('div');tmp.id='tg-fdwk-tmp';tmp.style.cssText='position:fixed;top:-9999px;left:0;z-index:-1;background:#fff';tmp.innerHTML=html;document.body.appendChild(tmp);
  await new Promise(r=>setTimeout(r,320));
@@ -2543,9 +2543,9 @@ function _fdKeoVungHtml(c,dd,titleBar){
  const body=L.map((x,i)=>`<tr><td ${TD}>${i+1}</td><td ${TDL}>${esc(x.n)}${isB(x.n)?' <span style="color:#B91C1C;font-size:10px;font-weight:800">⚠️ BC bất ổn</span>':''}</td><td ${TDL}>${esc(amOf(x.n))}</td><td ${TD}>${(x.w/c.SW*100).toFixed(1)}%</td><td ${TD}><b style="color:#DC2626">${P2(x.fd)}</b></td><td ${TD}>+${x.pull.toFixed(2)}</td><td ${TD}><b style="color:#15803D">≤ ${P2(x.lvl)}</b></td><td ${TD}>−${x.red.toFixed(2)}</td></tr>`).join('');
  const head=titleBar?`<div style="background:#FFF200;text-align:center;font-weight:800;font-size:16px;padding:7px;border:1px solid #333">🎯 BƯU CỤC KÉO ${lb.toUpperCase()} VÙNG — ${fD(dd)} · Vùng ${P2(c.V)} → target ≤ ${T}%</div>`:`<div style="font-size:13px;margin:6px 0 4px"><b>${lb}</b> · ngày <b>${fD(dd)}</b> · Vùng <b>${P2(c.V)}</b> → target ≤ ${T}% · xếp theo mức kéo Vùng lên (nhiều → ít)</div>`;
  const alt=c.kMin<c.m?`<br>Phương án gọn hơn nhưng khó hơn: chỉ ${c.kMin} BC đầu (${esc(c.minNames.map(short).join(', '))}) gánh thì phải cùng về ≤ <b>${P2(c.rMin)}</b>.`:'';
- return head+`<div class="table-wrap" style="overflow-x:auto;max-height:none"><table style="border-collapse:collapse;margin-top:6px;display:inline-block"><thead><tr><th ${TH}>STT</th><th ${TH}>Bưu Cục</th><th ${TH}>AM</th><th ${TH}>Tỉ trọng vol<br>trong Vùng</th><th ${TH}>%Trả hiện tại</th><th ${TH}>Kéo Vùng lên<br>(điểm %)</th><th ${TH}>Cần đạt để<br>Vùng về ${T}%</th><th ${TH}>Cần giảm<br>(điểm %)</th></tr></thead><tbody>${body}
+ return head+`<div class="table-wrap" style="overflow-x:auto;max-height:none"><table style="border-collapse:collapse;margin-top:6px;display:inline-block"><thead><tr><th ${TH}>STT</th><th ${TH}>Bưu Cục</th><th ${TH}>AM</th><th ${TH}>Tỉ trọng vol<br>trong Vùng</th><th ${TH}>%Trả hiện tại</th><th ${TH}>Kéo Vùng lên<br>(%)</th><th ${TH}>Cần đạt để<br>Vùng về ${T}%</th><th ${TH}>Cần giảm<br>(%)</th></tr></thead><tbody>${body}
   <tr style="background:#F1F5F9;font-weight:800"><td ${TD}></td><td ${TDL}>NHÓM ${L.length} BC</td><td ${TD}></td><td ${TD}>${(c.sumW/c.SW*100).toFixed(1)}%</td><td ${TD}>${P2(c.grpF)}</td><td ${TD}>+${c.sumPull.toFixed(2)}</td><td ${TD}>giảm ~${lamPct}% phần vượt</td><td ${TD}></td></tr></tbody></table></div>
-  <div class="analysis-box" style="font-size:12.5px;line-height:1.7;margin-top:6px">Vùng ${lb} hiện <b>${P2(c.V)}</b> (vượt target ${T}% là ${c.gap.toFixed(2)} điểm %).<br>Nếu ${L.length} Bưu Cục trên mỗi BC giảm khoảng <b>${lamPct}%</b> phần vượt target (về mức ở cột "Cần đạt") thì Vùng về đúng <b>${T}%</b>.${alt}</div>`;
+  <div class="analysis-box" style="font-size:12.5px;line-height:1.7;margin-top:6px">Vùng ${lb} hiện <b>${P2(c.V)}</b> (vượt target ${T}% là ${c.gap.toFixed(2)}%).<br>Nếu ${L.length} Bưu Cục trên mỗi BC giảm khoảng <b>${lamPct}%</b> phần vượt target (về mức ở cột "Cần đạt") thì Vùng về đúng <b>${T}%</b>.${alt}</div>`;
 }
 async function _fdSendBCTables(){
  const fd=window._FD; if(!fd||!fd.totalBC||fd.totalBC.length<2)return;
@@ -2603,7 +2603,7 @@ async function _fdSendBCTables(){
    }else{
     const box=document.createElement('div'); box.innerHTML=_fdKeoVungHtml(cT,latest,true);
     const alt=cT.kMin<cT.m?`\n• Phương án gọn hơn nhưng khó hơn: chỉ ${cT.kMin} BC đầu (${cT.minNames.map(short).join(', ')}) gánh thì phải cùng về ≤ <b>${cT.rMin.toFixed(2)}%</b>.`:'';
-    const cap=trimCap(`🎯 <b>BƯU CỤC KÉO TỈ LỆ TRẢ VÙNG — ${fD(latest)}</b>\nToàn Vùng Total <b>${P2(cT.V)}</b> — vượt target ≤ ${cT.T}% là <b>${cT.gap.toFixed(2)} điểm %</b>.\n• <b>${cT.list.length} BC</b> kéo Vùng nhiều nhất (chiếm ${(cT.sumW/cT.SW*100).toFixed(1)}% vol, kéo Vùng lên +${cT.sumPull.toFixed(2)} điểm %).\n• Nếu mỗi BC giảm khoảng <b>${Math.round(cT.lam*100)}%</b> phần vượt target thì Vùng về đúng <b>${cT.T}%</b>: ${lvlTxt(cT)}.${alt}`);
+    const cap=trimCap(`🎯 <b>BƯU CỤC KÉO TỈ LỆ TRẢ VÙNG — ${fD(latest)}</b>\nToàn Vùng Total <b>${P2(cT.V)}</b> — vượt target ≤ ${cT.T}% là <b>${cT.gap.toFixed(2)}%</b>.\n• <b>${cT.list.length} BC</b> kéo Vùng nhiều nhất (chiếm ${(cT.sumW/cT.SW*100).toFixed(1)}% vol, kéo Vùng lên +${cT.sumPull.toFixed(2)}%).\n• Nếu mỗi BC giảm khoảng <b>${Math.round(cT.lam*100)}%</b> phần vượt target thì Vùng về đúng <b>${cT.T}%</b>: ${lvlTxt(cT)}.${alt}`);
     await send('tg-fd-keovung',box,1100,cap);
    }
   }
@@ -2612,7 +2612,7 @@ async function _fdSendBCTables(){
   if(others.length){
    const box2=document.createElement('div');
    box2.innerHTML=`<div style="background:#FFF200;text-align:center;font-weight:800;font-size:16px;padding:7px;border:1px solid #333">🎯 BƯU CỤC KÉO CÁC FD KHÁC (SME · TTS · TTS COD · Shopee) — ${fD(latest)}</div>`+others.map(c=>`<div style="margin-top:12px">${_fdKeoVungHtml(c,latest,false)}</div>`).join('');
-   const lines=others.map(c=>c.ok?`✅ <b>${c.label}</b> (≤${c.T}%): Vùng ${P2(c.V)} — đã đạt`:`⚠️ <b>${c.label}</b> (≤${c.T}%): Vùng ${P2(c.V)} (vượt ${c.gap.toFixed(2)} điểm %) — ${c.list.length} BC (${c.list.map(x=>short(x.n)).join(', ')}) mỗi BC giảm ~${Math.round(c.lam*100)}% phần vượt thì Vùng về ${c.T}%`);
+   const lines=others.map(c=>c.ok?`✅ <b>${c.label}</b> (≤${c.T}%): Vùng ${P2(c.V)} — đã đạt`:`⚠️ <b>${c.label}</b> (≤${c.T}%): Vùng ${P2(c.V)} (vượt ${c.gap.toFixed(2)}%) — ${c.list.length} BC (${c.list.map(x=>short(x.n)).join(', ')}) mỗi BC giảm ~${Math.round(c.lam*100)}% phần vượt thì Vùng về ${c.T}%`);
    await send('tg-fd-keovung2',box2,1100,trimCap(`🎯 <b>BƯU CỤC KÉO CÁC FD KHÁC — ${fD(latest)}</b>\n`+lines.join('\n')));
   }
  }catch(e){console.warn('TG FD kéo Vùng:',e&&e.message);}
@@ -2661,7 +2661,7 @@ async function sendTLTToTelegram(){
   const _gd=(sheet,dd)=>{const res={};(sheet||[]).slice(1).forEach(r=>{if(isoD(r[1])!==dd)return;const n=(r[0]||'').trim();if(!n||n.toLowerCase().includes('grand total'))return;res[n]={vol:parsePct(r[2]),fd:parsePct(r[3])};});return res;};
   const grp=(sheet,dd,pred)=>{const o=_gd(sheet,dd);let sv=0,sf=0,c=0;Object.entries(o).forEach(([n,v])=>{if(pred&&!pred(n))return;sv+=v.vol||0;sf+=(v.fd||0)*(v.vol||0);c++;});return{fd:sv?sf/sv:null,n:c};};
   const P=x=>x==null?'—':x.toFixed(2)+'%';
-  const dtxt=(now,prv)=>{if(now==null||prv==null)return '';const d=now-prv;if(Math.abs(d)<0.005)return ' (không đổi so N-1)';return ` (${d>0?'▲ tăng':'▼ giảm'} ${Math.abs(d).toFixed(2)} điểm % so N-1)`;};
+  const dtxt=(now,prv)=>{if(now==null||prv==null)return '';const d=now-prv;if(Math.abs(d)<0.005)return ' (không đổi so N-1)';return ` (${d>0?'▲ tăng':'▼ giảm'} ${Math.abs(d).toFixed(2)}% so N-1)`;};
   const vT=grp(fd.totalBC,latest,null),vS=grp(fd.smeBC,latest,null),vTs=grp(fd.ttsBC,latest,null),vCod=grp(fd.codBC,latest,null),vSh=grp(fd.shopeeBC,latest,null);
   const odN=grp(fd.totalBC,latest,n=>!_isB(n)),odP=grp(fd.totalBC,prev,n=>!_isB(n));
   const boN=grp(fd.totalBC,latest,_isB),boP=grp(fd.totalBC,prev,_isB);
@@ -2669,8 +2669,8 @@ async function sendTLTToTelegram(){
   capOv+=`Toàn Vùng: Total <b>${P(vT.fd)}</b>`+(vS.fd!=null?` · SME ${P(vS.fd)}`:'')+` · TTS ${P(vTs.fd)}`+(vCod.fd!=null?` · TTS COD ${P(vCod.fd)}`:'')+` · Shopee ${P(vSh.fd)}\n`;
   capOv+=`✅ Nhóm ổn định (${odN.n} BC): <b>${P(odN.fd)}</b>${dtxt(odN.fd,odP.fd)}\n`;
   capOv+=`⚠️ Nhóm bất ổn (${boN.n} BC): <b>${P(boN.fd)}</b>${dtxt(boN.fd,boP.fd)}\n\n📝 <b>Nhận định:</b>\n`;
-  if(boN.fd!=null&&odN.fd!=null){const gap=boN.fd-odN.fd,ratio=odN.fd>0?boN.fd/odN.fd:0;capOv+=`• Nhóm bất ổn cao hơn ổn định ${gap.toFixed(2)} điểm %${ratio>=1.3?` (gấp ~${ratio.toFixed(1)} lần)`:''}.\n`;}
-  if(boN.fd!=null&&boP.fd!=null){const d=boN.fd-boP.fd;capOv+=d>0.05?`• Nhóm bất ổn ĐANG XẤU ĐI (▲ ${d.toFixed(2)} điểm %) — cần can thiệp.\n`:d<-0.05?`• Nhóm bất ổn cải thiện (▼ ${Math.abs(d).toFixed(2)} điểm %).\n`:`• Nhóm bất ổn gần như đứng yên so N-1.\n`;}
+  if(boN.fd!=null&&odN.fd!=null){const gap=boN.fd-odN.fd,ratio=odN.fd>0?boN.fd/odN.fd:0;capOv+=`• Nhóm bất ổn cao hơn ổn định ${gap.toFixed(2)}%${ratio>=1.3?` (gấp ~${ratio.toFixed(1)} lần)`:''}.\n`;}
+  if(boN.fd!=null&&boP.fd!=null){const d=boN.fd-boP.fd;capOv+=d>0.05?`• Nhóm bất ổn ĐANG XẤU ĐI (▲ ${d.toFixed(2)}%) — cần can thiệp.\n`:d<-0.05?`• Nhóm bất ổn cải thiện (▼ ${Math.abs(d).toFixed(2)}%).\n`:`• Nhóm bất ổn gần như đứng yên so N-1.\n`;}
   if(vT.fd!=null)capOv+=`• Mục tiêu toàn Vùng ≤ ${FD_VUNG_TARGET}% — hiện ${P(vT.fd)}${vT.fd>FD_VUNG_TARGET?' (VƯỢT mục tiêu).':' (đạt).'}\n`;
   capOv=trimCap(capOv);
   const bd=_gd(fd.totalBC,latest);
@@ -4145,12 +4145,12 @@ function _thangMulti(o){
  const volLatest=grand[latest]?grand[latest].vol:0;
  let ana=`🗺️ <b>Khu vực Bắc Giang</b> — ${badge}<br>`;
  ana+=`📊 ${capUnit} chung ngày ${shortD(latest)}: <b style="color:${gLatest!=null&&pctColor?pctColor(gLatest):'inherit'}">${gLatest!=null?gLatest.toFixed(1)+'%':'—'}</b> (weighted theo Vol)<br>`;
- if(delta!=null)ana+=`${dGood?'🟢':'🔴'} So ngày N-1 (${shortD(prev)}): ${delta>=0?'▲ +':'▼ '}${Math.abs(delta).toFixed(1)} điểm %<br>`;
+ if(delta!=null)ana+=`${dGood?'🟢':'🔴'} So ngày N-1 (${shortD(prev)}): ${delta>=0?'▲ +':'▼ '}${Math.abs(delta).toFixed(1)}%<br>`;
  if(best)ana+=`🟢 Tốt nhất: <b>${best.bc}</b> (${best.v.toFixed(1)}%)<br>`;
  if(worst)ana+=`🔴 Tệ nhất: <b>${worst.bc}</b> (${worst.v.toFixed(1)}%)`;
  let cap=`${icon} <b>${title}</b> — Khu vực Bắc Giang\n`;
  cap+=`📊 ${capUnit} chung ${shortD(latest)}: ${gLatest!=null?gLatest.toFixed(1)+'%':'—'}\n`;
- if(delta!=null)cap+=`${dGood?'🟢':'🔴'} So N-1 (${shortD(prev)}): ${delta>=0?'▲ +':'▼ '}${Math.abs(delta).toFixed(1)} điểm %\n`;
+ if(delta!=null)cap+=`${dGood?'🟢':'🔴'} So N-1 (${shortD(prev)}): ${delta>=0?'▲ +':'▼ '}${Math.abs(delta).toFixed(1)}%\n`;
  if(best)cap+=`🟢 Tốt nhất: ${best.bc} (${best.v.toFixed(1)}%)\n`;
  if(worst)cap+=`🔴 Tệ nhất: ${worst.bc} (${worst.v.toFixed(1)}%)`;
  const inner=`<thead style="position:sticky;top:0;z-index:2">${h1}${h2}</thead><tbody>${body}${totalHtml}</tbody>`;
@@ -4822,7 +4822,7 @@ function _tgtGap(rw){
  else{const m=String(rw.target).match(/-?\d+(?:[.,]\d+)?/);if(!m)return'';tn=parseFloat(m[0].replace(',','.'));hi=false;} // Aging: thấp hơn là tốt
  const diff=hi?(tn-rw.val):(rw.val-tn); // >0 nghĩa là CHƯA đạt (còn cách ngưỡng)
  if(diff<=0.0001)return''; // đã đạt → không hiển thị
- if(rw.unit==='%'){const s=diff.toFixed(1).replace('.',',');return hi?`thiếu ${s} điểm %`:`vượt ngưỡng ${s} điểm %`;}
+ if(rw.unit==='%'){const s=diff.toFixed(1).replace('.',',');return hi?`thiếu ${s}%`:`vượt ngưỡng ${s}%`;}
  const s=fmt(Math.round(diff));return hi?`thiếu ${s} đơn`:`vượt ngưỡng ${s} đơn`;
 }
 /* ── Caption + gửi Target lên Telegram (thread Vận hành chung) ── */
@@ -4852,7 +4852,8 @@ async function sendTargetToTelegram(){
      pull = |target − tỉ lệ BC| × SL_BC ÷ ΣSL_Vùng   (GTC/ODR/OPR: cao hơn là tốt · FD: thấp hơn là tốt)
    Nguồn: window._D (GTC/ODR/OPR theo Bưu Cục) + window._FD (FD theo Bưu Cục), ngày mới nhất trong sheet. */
 const KV_TAGS=Object.fromEntries(Object.entries(AM_TG).map(([n,h])=>[n,'@'+h])); // 1 NGUỒN DUY NHẤT: bảng AM_TG ở đầu file (đại nhân cấp 15/11) — thêm/đổi @ AM chỉ sửa AM_TG
-const KV_MIN_PULL=0.5; // BC đưa vào danh sách khi kéo vùng ≥ 0,5 điểm % (tối thiểu 3 — FD tối thiểu 5, tối đa 8 BC)
+const KV_N=5; // số BC tệ nhất đưa vào mỗi chỉ số (đại nhân/Sếp chốt 29/11: tập trung vào BC TỆ NHẤT, không xếp theo sản lượng)
+const KV_MIN_OF={gtc:300,odr:50,opr:30}; // ngưỡng mẫu tối thiểu (đơn) — dưới mức này không xếp hạng (tỉ lệ nhiễu, vd OPR 1 đơn = 0%). FD: tỉ trọng vol ≥ 30% mức trung bình mỗi BC
 function _kvSpecs(){
  const D=window._D||{},FD=window._FD||{};
  const ISO=s=>(String(s==null?'':s).match(/\d{4}-\d{2}-\d{2}/)||[''])[0];
@@ -4883,41 +4884,49 @@ function _kvPass(sp,v){return sp.hi?(sp.strict?v>sp.tgt:v>=sp.tgt):(sp.strict?v<
 function _kvCalc(sp){
  if(!sp.src||!sp.src.items.length)return null;
  const it=sp.src.items,tv=it.reduce((a,x)=>a+x.vol,0),vung=it.reduce((a,x)=>a+x.val*x.vol,0)/tv;
- const all=it.map(x=>{const gap=sp.hi?Math.max(0,sp.tgt-x.val):Math.max(0,x.val-sp.tgt);return Object.assign({},x,{gap,pull:gap*x.vol/tv});}).filter(x=>x.pull>0).sort((a,b)=>b.pull-a.pull);
- let pick=all.filter(x=>x.pull>=KV_MIN_PULL).slice(0,8); const minN=sp.grp==='fd'?5:3; if(pick.length<minN)pick=all.slice(0,minN); // FD tối thiểu 5 BC, còn lại 3
+ const minv=KV_MIN_OF[sp.key]!=null?KV_MIN_OF[sp.key]:0.3*tv/it.length;
+ const all=it.map(x=>{const gap=sp.hi?Math.max(0,sp.tgt-x.val):Math.max(0,x.val-sp.tgt);return Object.assign({},x,{gap,pull:gap*x.vol/tv});}).filter(x=>x.gap>0);
+ const okS=all.filter(x=>x.vol>=minv);
+ // XẾP THEO BC TỆ NHẤT (xa mục tiêu nhất) — loại BC mẫu quá nhỏ; cột kéo vùng vẫn hiện để thấy mức ảnh hưởng
+ const pick=okS.slice().sort((a,b)=>b.gap-a.gap||b.vol-a.vol).slice(0,KV_N);
+ const cut=pick.length?pick[pick.length-1].gap:Infinity;
+ const small=all.filter(x=>x.vol<minv&&x.gap>=cut).sort((a,b)=>b.gap-a.gap).slice(0,2); // BC đủ tệ để vào top nhưng bị loại vì mẫu nhỏ
+ const heavy=okS.slice().sort((a,b)=>b.pull-a.pull)[0]||null; // BC kéo vùng nhiều nhất (theo sản lượng)
  const sum=pick.reduce((a,x)=>a+x.pull,0),y=sp.hi?vung+sum:vung-sum;
- return {sp,day:sp.src.day,vung,tv,pass:_kvPass(sp,vung),pick,sum,y,yOk:sp.hi?y>=sp.tgt:y<=sp.tgt,nBad:it.filter(x=>!_kvPass(sp,x.val)).length,nAll:it.length};
+ return {sp,day:sp.src.day,vung,tv,pass:_kvPass(sp,vung),pick,sum,y,yOk:sp.hi?y>=sp.tgt:y<=sp.tgt,nBad:it.filter(x=>!_kvPass(sp,x.val)).length,nAll:it.length,heavy,small};
 }
 const _kvF2=x=>x.toFixed(2).replace('.',',');
+const _kvT=x=>String(x).replace('.',',');
 const _kvSh=n=>String(n||'').replace(/^\([A-Z]+\)\s*/,'');
 function _kvAmOf(bc){const a=(window._CC_BCAM||{})[bc]||[];return a;}
 function _kvTag(bc){return _kvAmOf(bc).map(n=>KV_TAGS[n]||n).join(' / ')||'(chưa map AM)';}
 function _kvVolTxt(sp,x){return sp.cnt?fmt(Math.round(x.vol)):_kvF2(x.vol)+'%';}
-// 4 dòng nhận định (mỗi ý 1 dòng) — dùng chung cho web & Telegram
+// Nhận định (mỗi ý 1 dòng) — dùng chung cho web & Telegram. Mức chênh ghi bằng %, số đếm ghi "đơn" (đại nhân dặn 29/11)
 function _kvLines(c){
  const sp=c.sp,n=c.pick.length,L=[];
- if(!n){L.push('✅ Không có Bưu Cục nào kéo vùng đáng kể.');return L;}
+ if(!n){L.push('✅ Không có Bưu Cục nào chưa đạt mục tiêu (đủ mẫu để xếp hạng).');return L;}
  const op=sp.hi?(sp.strict?'>':'≥'):(sp.strict?'<':'≤');
- L.push(`• ${n} bưu cục này một mình ${sp.hi?'kéo vùng xuống':'đẩy vùng lên'} ${_kvF2(c.sum)}% ${sp.name.replace('%','')} !!`);
- if(c.pass)L.push(`• Vùng đã đạt mục tiêu; nếu cả ${n} đạt đúng ${sp.tgt}% thì vùng còn ${sp.hi?'cao':'thấp'} hơn: ${_kvF2(c.y)}%`);
- else L.push(c.yOk?`• Nếu cả ${n} chỉ cần đạt đúng ${sp.tgt}% thì vùng đạt ${_kvF2(c.y)}% → đã vượt mục tiêu (${op}${sp.tgt}%)`:`• Nếu cả ${n} chỉ cần đạt đúng ${sp.tgt}% thì vùng mới ${sp.hi?'lên':'xuống'} ${_kvF2(c.y)}% → vẫn chưa đạt mục tiêu (${op}${sp.tgt}%)`);
- const A=c.pick.slice().sort((a,b)=>sp.hi?a.val-b.val:b.val-a.val)[0],B=c.pick.slice().sort((a,b)=>b.vol-a.vol)[0];
- if(A.bc===B.bc)L.push(`• ${_kvSh(A.bc)} đáng xử lý trước: vừa tỉ lệ ${sp.hi?'thấp':'cao'} nhất (${_kvF2(A.val)}%) vừa sản lượng lớn nhất (${_kvVolTxt(sp,A)}${sp.unit})`);
- else L.push(`• ${_kvSh(A.bc)} và ${_kvSh(B.bc)} đáng xử lý trước: ${_kvSh(A.bc)} tỉ lệ quá ${sp.hi?'thấp':'cao'} (${_kvF2(A.val)}%), ${_kvSh(B.bc)} sản lượng quá lớn (${_kvVolTxt(sp,B)}${sp.unit})`);
+ L.push(`• ${n} bưu cục tệ nhất này một mình ${sp.hi?'kéo vùng xuống':'đẩy vùng lên'} ${_kvF2(c.sum)}% ${sp.name.replace('%','')} !!`);
+ if(c.pass)L.push(`• Vùng đã đạt mục tiêu; nếu cả ${n} đạt đúng ${_kvT(sp.tgt)}% thì vùng còn ${sp.hi?'cao':'thấp'} hơn: ${_kvF2(c.y)}%`);
+ else L.push(c.yOk?`• Nếu cả ${n} chỉ cần đạt đúng ${_kvT(sp.tgt)}% thì vùng đạt ${_kvF2(c.y)}% → đã vượt mục tiêu (${op}${_kvT(sp.tgt)}%)`:`• Nếu cả ${n} chỉ cần đạt đúng ${_kvT(sp.tgt)}% thì vùng mới ${sp.hi?'lên':'xuống'} ${_kvF2(c.y)}% → vẫn chưa đạt mục tiêu (${op}${_kvT(sp.tgt)}%)`);
+ const A=c.pick[0]; // tệ nhất
+ L.push(`• Tệ nhất: ${_kvSh(A.bc)} ${_kvF2(A.val)}% — ${sp.hi?'thấp':'cao'} hơn mục tiêu ${_kvF2(A.gap)}% (${_kvVolTxt(sp,A)}${sp.unit})`);
+ if(c.heavy&&c.heavy.bc!==A.bc)L.push(`• Kéo vùng nhiều nhất về sản lượng: ${_kvSh(c.heavy.bc)} ${_kvF2(c.heavy.val)}% (${_kvVolTxt(sp,c.heavy)}${sp.unit}) — ${sp.hi?'kéo xuống':'đẩy lên'} ${_kvF2(c.heavy.pull)}%`);
+ if(c.small&&c.small.length)L.push(`• Không xếp hạng vì mẫu quá nhỏ: ${c.small.map(x=>_kvSh(x.bc)+' '+_kvF2(x.val)+'% ('+_kvVolTxt(sp,x)+sp.unit+')').join(', ')}`);
  return L;
 }
 function _kvHead(c){
  const sp=c.sp,op=sp.hi?(sp.strict?'>':'≥'):(sp.strict?'<':'≤');
- if(c.pass)return `✅ ${sp.name} VÙNG ĐẠT ${_kvF2(c.vung)}% (MT ${op}${sp.tgt}%)`;
- return `${sp.name} ${sp.hi?'THIẾU':'VƯỢT'} ${_kvF2(Math.abs(sp.hi?sp.tgt-c.vung:c.vung-sp.tgt))}% (vùng ${_kvF2(c.vung)}% · MT ${op}${sp.tgt}%)`;
+ if(c.pass)return `✅ ${sp.name} VÙNG ĐẠT ${_kvF2(c.vung)}% (MT ${op}${_kvT(sp.tgt)}%)`;
+ return `${sp.name} ${sp.hi?'THIẾU':'VƯỢT'} ${_kvF2(Math.abs(sp.hi?sp.tgt-c.vung:c.vung-sp.tgt))}% (vùng ${_kvF2(c.vung)}% · MT ${op}${_kvT(sp.tgt)}%)`;
 }
 // Khối text Telegram cho 1 chỉ tiêu
 function _kvTgBlock(c){
  const sp=c.sp,esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  let t='<b>'+esc(_kvHead(c))+'</b>\n';
  if(c.pick.length){
-  t+=`Tính theo mức ${sp.hi?'thiếu':'vượt'} so với ${sp.tgt}% nhân ${sp.cnt?'sản lượng':'tỉ trọng vol'}:\n`;
-  const rows=c.pick.map(x=>[_kvSh(x.bc),_kvF2(x.val)+'%',_kvVolTxt(sp,x),(sp.hi?'−':'+')+_kvF2(x.pull)]);
+  t+=`${c.pick.length} BC tệ nhất (xếp theo mức ${sp.hi?'thiếu':'vượt'} so với ${_kvT(sp.tgt)}%); kéo vùng = mức ${sp.hi?'thiếu':'vượt'} × ${sp.cnt?'tỉ trọng sản lượng':'tỉ trọng vol'}:\n`;
+  const rows=c.pick.map(x=>[_kvSh(x.bc),_kvF2(x.val)+'%',_kvVolTxt(sp,x),(sp.hi?'−':'+')+_kvF2(x.pull)+'%']);
   const w=[0,1,2,3].map(i=>Math.max(...rows.map(r=>r[i].length),['Bưu cục',sp.name.replace('%',''),sp.volLbl,sp.hi?'kéo vùng':'đẩy vùng'][i].length));
   const fm=(r,al)=>r.map((v,i)=>i===0?v.padEnd(w[i]):v.padStart(w[i])).join('  ');
   t+='<pre>'+esc(fm(['Bưu cục',sp.name.replace('%',''),sp.volLbl,sp.hi?'kéo vùng':'đẩy vùng']))+'\n'+rows.map(r=>esc(fm(r))).join('\n')+'</pre>\n';
@@ -4953,13 +4962,13 @@ async function buildKeoVungPage(){
   const card=(sp,c)=>{
    if(!c)return `<div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">📉</div>${esc(sp.name)}</div></div><div class="analysis-box">Không có dữ liệu.</div></div>`;
    const col=c.pass?'var(--green)':'var(--red)';
-   const rows=c.pick.map((x,i)=>`<tr><td style="${cell}color:var(--text-sub)">${i+1}</td><td style="${cell}text-align:left;font-weight:700;white-space:nowrap">${esc(_kvSh(x.bc))}</td><td style="${cell}text-align:left;white-space:nowrap">${esc(_kvAmOf(x.bc).join(' / ')||'—')}</td><td style="${cell}"><span class="pct ${_kvPass(sp,x.val)?'g':'b'}">${_kvF2(x.val)}%</span></td><td style="${cell}">${_kvVolTxt(sp,x)}</td><td style="${cell}font-weight:800;color:var(--red)">${sp.hi?'−':'+'}${_kvF2(x.pull)}</td></tr>`).join('');
-   const tbl=c.pick.length?`<div class="table-wrap"><table style="width:auto;display:inline-table"><thead><tr><th style="${cell}">STT</th><th style="${cell}text-align:left">Bưu Cục</th><th style="${cell}text-align:left">AM</th><th style="${cell}">${esc(sp.name)}</th><th style="${cell}">${esc(sp.volLbl)}</th><th style="${cell}">${sp.hi?'Kéo vùng':'Đẩy vùng'}</th></tr></thead><tbody>${rows}<tr class="tot"><td style="${cell}"></td><td style="${cell}text-align:left" colspan="3">TỔNG ${c.pick.length} BC</td><td style="${cell}">—</td><td style="${cell}font-weight:800;color:var(--red)">${sp.hi?'−':'+'}${_kvF2(c.sum)}</td></tr></tbody></table></div>`:'';
-   const ana=`<div class="analysis-box"><b style="color:${col}">${esc(_kvHead(c))}</b><br>Tính theo mức ${sp.hi?'thiếu':'vượt'} so với ${sp.tgt}% nhân ${sp.cnt?'sản lượng':'tỉ trọng vol'} · ${c.nBad}/${c.nAll} Bưu Cục chưa đạt<br>${_kvLines(c).map(esc).join('<br>')}${c.pick.length?'<br>🔔 '+c.pick.map(x=>esc(_kvSh(x.bc))+': '+esc(_kvTag(x.bc))).join(' · '):''}</div>`;
+   const rows=c.pick.map((x,i)=>`<tr><td style="${cell}color:var(--text-sub)">${i+1}</td><td style="${cell}text-align:left;font-weight:700;white-space:nowrap">${esc(_kvSh(x.bc))}</td><td style="${cell}text-align:left;white-space:nowrap">${esc(_kvAmOf(x.bc).join(' / ')||'—')}</td><td style="${cell}"><span class="pct ${_kvPass(sp,x.val)?'g':'b'}">${_kvF2(x.val)}%</span></td><td style="${cell}">${_kvVolTxt(sp,x)}</td><td style="${cell}font-weight:800;color:var(--red)">${sp.hi?'−':'+'}${_kvF2(x.pull)}%</td></tr>`).join('');
+   const tbl=c.pick.length?`<div class="table-wrap"><table style="width:auto;display:inline-table"><thead><tr><th style="${cell}">STT</th><th style="${cell}text-align:left">Bưu Cục</th><th style="${cell}text-align:left">AM</th><th style="${cell}">${esc(sp.name)}</th><th style="${cell}">${esc(sp.volLbl)}</th><th style="${cell}">${sp.hi?'Kéo vùng':'Đẩy vùng'}</th></tr></thead><tbody>${rows}<tr class="tot"><td style="${cell}"></td><td style="${cell}text-align:left" colspan="3">TỔNG ${c.pick.length} BC</td><td style="${cell}">—</td><td style="${cell}font-weight:800;color:var(--red)">${sp.hi?'−':'+'}${_kvF2(c.sum)}%</td></tr></tbody></table></div>`:'';
+   const ana=`<div class="analysis-box"><b style="color:${col}">${esc(_kvHead(c))}</b><br>Xếp theo BC tệ nhất (xa mục tiêu ${_kvT(sp.tgt)}% nhất) · ${c.nBad}/${c.nAll} Bưu Cục chưa đạt · kéo vùng = mức ${sp.hi?'thiếu':'vượt'} × tỉ trọng ${sp.cnt?'sản lượng':'vol'}<br>${_kvLines(c).map(esc).join('<br>')}${c.pick.length?'<br>🔔 '+c.pick.map(x=>esc(_kvSh(x.bc))+': '+esc(_kvTag(x.bc))).join(' · '):''}</div>`;
    return `<div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">📉</div>${esc(sp.name)} — BC ${sp.hi?'kéo vùng':'đẩy vùng'} (MT ${sp.hi?(sp.strict?'>':'≥'):(sp.strict?'<':'≤')}${sp.tgt}%)</div><div class="card-info">Ngày ${shortD(c.day)}</div></div>${tbl}${ana}</div>`;
   };
   el.innerHTML=`<div class="page-header"><div class="page-title">📉 Phân tích kéo vùng — GTC · FD · ODR · OPR</div>
-   <div class="page-meta"><span class="tag tag-orange">📅 Ngày ${shortD(ok[0].c.day)}</span><span>Kéo vùng = |target − tỉ lệ BC| × SL BC ÷ ΣSL Vùng · BC kéo ≥ ${String(KV_MIN_PULL).replace('.',',')} điểm %</span>
+   <div class="page-meta"><span class="tag tag-orange">📅 Ngày ${shortD(ok[0].c.day)}</span><span>Xếp ${KV_N} BC tệ nhất mỗi chỉ số (loại BC mẫu quá nhỏ) · Kéo vùng = |target − tỉ lệ BC| × SL BC ÷ ΣSL Vùng</span>
    <button class="tg-inpage-btn" onclick="sendKeoVungToTelegram()">📤 Bắn Kéo vùng TG</button></div></div>
    ${cs.map(o=>card(o.sp,o.c)).join('')}`;
  }catch(e){ el.innerHTML='<div class="page-header"><div class="page-title">📉 Phân tích kéo vùng</div></div><div class="analysis-box">Lỗi: '+(e&&e.message||e)+'</div>'; console.error('Kéo vùng:',e); }
@@ -4969,7 +4978,7 @@ async function buildKeoVungPage(){
    · 6 BC: Cô Tô 1 · Vân Đồn 1 · Quảng Yên · Hạ Long · Hữu Lũng · Hồng Gai. Mục tiêu điều hành: FD, %GTC, ODR, Backlog LC giao/trả, Backlog trả Shop.
    · Nguồn thật (không bịa): sheet SID (GTC/FD/ODR/OPR theo BC, N-1 = ngày mới nhất của từng sheet, N-2 = ngày liền trước) + Aging (_agingRows) + Năng suất NV
      + gtc_live.json (realtime hôm nay: tonLC LC giao/trả/trả Shop, bc[] cần giao/đã gán/GTC).
-   · BC NGOÀI 6 BC nhưng kéo Vùng xấu → bảng riêng để đại nhân xử lý với AM: kéo Vùng = |target − tỉ lệ BC| × tỉ trọng (công thức như p50), ngưỡng DH_KEO_MIN điểm %;
+   · BC NGOÀI 6 BC nhưng kéo Vùng xấu → bảng riêng để đại nhân xử lý với AM: kéo Vùng = |target − tỉ lệ BC| × tỉ trọng (công thức như p50), ngưỡng DH_KEO_MIN%;
      Backlog: chiếm ≥ DH_BL_SHARE% tổng Vùng và ≥ DH_BL_MIN đơn. */
 const DH_BCS=['(QNI) Cô Tô 1','(QNI) Vân Đồn 1','(QNI) Quảng Yên','(QNI) Hạ Long','(LSO) Hữu Lũng','(QNI) Hồng Gai'];
 const DH_TGT={gtc:70,fd:7,sme:9,tts:4.5,cod:5,odr:94,opr:80};   // mục tiêu Sếp (p43)
@@ -5083,11 +5092,14 @@ async function buildDieuHanhPage(){
   const keoOf=(M,bc)=>{const a=get1(M,bc);if(!a||M.t==null)return null;let sw=0;Object.values(M.m).forEach(o=>{if(o[M.l])sw+=o[M.l].w;});if(!(sw>0))return null;const gap=M.hi?(M.t-a.v):(a.v-M.t);return gap>0?gap*a.w/sw:0;};
   const KM=[MET[0],MET[2],MET[7]];     // %GTC Total · FD Total · ODR (điểm kéo Vùng)
   const flagged={};
-  KM.forEach(M=>{const l=others.map(bc=>({bc,k:keoOf(M,bc)})).filter(x=>x.k!=null&&x.k>=DH_KEO_MIN).sort((a,b)=>b.k-a.k).slice(0,DH_KEO_MAX);l.forEach(x=>{(flagged[x.bc]=flagged[x.bc]||{})[M.k]=x.k;});});
+  // chọn theo BC TỆ NHẤT (xa mục tiêu nhất), loại BC mẫu quá nhỏ (trọng số < 30% mức TB) — đại nhân/Sếp chốt 29/11; số kéo Vùng vẫn hiện trong ô
+  KM.forEach(M=>{let sw=0,cnt=0;Object.values(M.m).forEach(o=>{if(o[M.l]){sw+=o[M.l].w;cnt++;}});const minw=cnt?0.3*sw/cnt:0;
+   const l=others.map(bc=>{const a=get1(M,bc);return {bc,k:keoOf(M,bc),gap:a?(M.hi?(M.t-a.v):(a.v-M.t)):null,w:a?a.w:0};}).filter(x=>x.k!=null&&x.k>0&&x.gap>0&&x.w>=minw).sort((a,b)=>b.gap-a.gap).slice(0,DH_KEO_MAX);
+   l.forEach(x=>{(flagged[x.bc]=flagged[x.bc]||{})[M.k]=x.k;});});
   const BLM=[{k:'g',lab:'LC giao'},{k:'t',lab:'LC trả'},{k:'s',lab:'Trả Shop'}];
   BLM.forEach(m=>{const tot=BV[m.k];if(!(tot>0))return;const l=others.filter(bc=>bl[bc]).map(bc=>({bc,v:bl[bc][m.k],sh:bl[bc][m.k]/tot*100})).filter(x=>x.v>=DH_BL_MIN&&x.sh>=DH_BL_SHARE).sort((a,b)=>b.v-a.v).slice(0,DH_KEO_MAX);l.forEach(x=>{(flagged[x.bc]=flagged[x.bc]||{})['bl_'+m.k]=x.sh;});});
   const oList=Object.keys(flagged).map(bc=>({bc,f:flagged[bc],n:Object.keys(flagged[bc]).length,keo:KM.reduce((s,M)=>s+(flagged[bc][M.k]||0),0)})).sort((a,b)=>b.n-a.n||b.keo-a.keo||a.bc.localeCompare(b.bc,'vi'));
-  const kcell=(M,bc,f)=>{const a=get1(M,bc);if(!a)return nodata;const k=f[M.k];const bad=k!=null;return `<td style="${TDN}${bad?'background:#FEF2F2;':''}"><b style="color:${bad?'#B91C1C':'var(--text-main)'}">${fmtP(dv(M,a.v))}</b>${bad?`<div style="font-size:10.5px;font-weight:700;color:#B91C1C">kéo Vùng ${k.toFixed(2).replace('.',',')} đ%</div>`:''}</td>`;};
+  const kcell=(M,bc,f)=>{const a=get1(M,bc);if(!a)return nodata;const k=f[M.k];const bad=k!=null;return `<td style="${TDN}${bad?'background:#FEF2F2;':''}"><b style="color:${bad?'#B91C1C':'var(--text-main)'}">${fmtP(dv(M,a.v))}</b>${bad?`<div style="font-size:10.5px;font-weight:700;color:#B91C1C">kéo Vùng ${k.toFixed(2).replace('.',',')}%</div>`:''}</td>`;};
   const bcell=(bc,key,f)=>{const b=bl[bc];if(!b)return nodata;const sh=f['bl_'+key];const bad=sh!=null;return `<td style="${TDN}${bad?'background:#FEF2F2;':''}"><b style="color:${bad?'#B91C1C':(b[key]===0?'#9CA3AF':'var(--text-main)')}">${b[key]===0?'–':nf(b[key])}</b>${bad?`<div style="font-size:10.5px;font-weight:700;color:#B91C1C">${sh.toFixed(0)}% Vùng</div>`:''}</td>`;};
   const rowO=(r,i)=>`<tr>${STT(i)}<td style="${TDL}">${esc(r.bc)}</td><td style="${TDL}font-weight:500;color:var(--text-sub)">${esc(amOf(r.bc))}</td>${kcell(MET[0],r.bc,r.f)}${kcell(MET[2],r.bc,r.f)}${kcell(MET[7],r.bc,r.f)}${bcell(r.bc,'g',r.f)}${bcell(r.bc,'t',r.f)}${bcell(r.bc,'s',r.f)}</tr>`;
   const tblO=oList.length?`<table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>STT</th><th ${TH}>Bưu Cục</th><th ${TH}>AM cần xử lý</th><th ${TH}>%GTC Total<br>N-1</th><th ${TH}>FD Total<br>N-1</th><th ${TH}>ODR TTS<br>N-1</th><th ${TH}>LC giao<br>≥ 36h</th><th ${TH}>LC trả<br>≥ 36h</th><th ${TH}>Trả Shop<br>≥ 48h</th></tr></thead><tbody>${oList.map(rowO).join('')}</tbody></table>`:'<div class="analysis-box">🎉 Không có Bưu Cục nào ngoài 6 BC kéo Vùng xấu theo các ngưỡng hiện tại.</div>';
@@ -5100,7 +5112,7 @@ async function buildDieuHanhPage(){
    const a=agg(M,M.l),b=agg(M,M.p),v=vung(M,M.l);
    if(a==null){L.push(`• ${n}: không có dữ liệu.`);return;}
    const da=dv(M,a),db=b==null?null:dv(M,b),dl=db==null?null:Math.round((da-db)*10)/10;
-   L.push(`• ${n} gộp 6 BC: <b>${fmtP(da)}</b>${dl==null?'':` — ${dl===0?'không đổi':(dl>0?'tăng ':'giảm ')+Math.abs(dl).toFixed(1).replace('.',',')+' đ%'} so ${fD(M.p)}`} · Vùng ${fmtP(v==null?null:dv(M,v))}${M.t!=null?` · mục tiêu ${M.tl}`:''}.`);});
+   L.push(`• ${n} gộp 6 BC: <b>${fmtP(da)}</b>${dl==null?'':` — ${dl===0?'không đổi':(dl>0?'tăng ':'giảm ')+Math.abs(dl).toFixed(1).replace('.',',')+'%'} so ${fD(M.p)}`} · Vùng ${fmtP(v==null?null:dv(M,v))}${M.t!=null?` · mục tiêu ${M.tl}`:''}.`);});
   if(TL){const t6=DH_BCS.reduce((s,bc)=>s+(bl[bc]?bl[bc].g+bl[bc].t+bl[bc].s:0),0),tV=BV.g+BV.t+BV.s;
    L.push(`• Backlog (LC giao + LC trả ≥36h + Trả Shop ≥48h) 6 BC: <b>${nf(t6)} đơn</b> / Vùng ${nf(tV)} đơn (${tV>0?(t6/tV*100).toFixed(1).replace('.',','):'0'}%) — quét lúc ${esc(new Date(TL.generatedAt).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}))}.`);}
   else L.push('• Backlog: chưa có dữ liệu tồn LC từ gtc_live.json.');
@@ -5126,7 +5138,7 @@ async function buildDieuHanhPage(){
    ${card('🔁','② Backlog LC giao / LC trả / Trả Shop + Aging — 6 Bưu Cục',tbl2)}
    ${card('⏱️','③ Realtime hôm nay — 6 Bưu Cục',tbl3)}
    ${card('⏳','③b Đơn TTS còn hạn giao theo hạn — 6 Bưu Cục',tblH)}
-   ${card('🚨','④ Bưu Cục NGOÀI 6 BC đang kéo Vùng xấu — cần xử lý với AM',tblO,`<div class="analysis-box" style="margin-top:12px;font-size:12px;line-height:1.7">Cách chọn: %GTC Total / FD Total / ODR — kéo Vùng = |mục tiêu − tỉ lệ BC| × tỉ trọng của BC (như trang Phân tích kéo vùng), lấy BC kéo ≥ ${DH_KEO_MIN.toString().replace('.',',')} điểm % (tối đa ${DH_KEO_MAX} BC mỗi chỉ số). Backlog LC giao / LC trả / Trả Shop — BC chiếm ≥ ${DH_BL_SHARE}% tổng Vùng và ≥ ${DH_BL_MIN} đơn.</div>`)}
+   ${card('🚨','④ Bưu Cục NGOÀI 6 BC đang kéo Vùng xấu — cần xử lý với AM',tblO,`<div class="analysis-box" style="margin-top:12px;font-size:12px;line-height:1.7">Cách chọn: %GTC Total / FD Total / ODR — kéo Vùng = |mục tiêu − tỉ lệ BC| × tỉ trọng của BC (như trang Phân tích kéo vùng), lấy BC kéo ≥ ${DH_KEO_MIN.toString().replace('.',',')}% (tối đa ${DH_KEO_MAX} BC mỗi chỉ số). Backlog LC giao / LC trả / Trả Shop — BC chiếm ≥ ${DH_BL_SHARE}% tổng Vùng và ≥ ${DH_BL_MIN} đơn.</div>`)}
 `;
   window._DH={bcs:DH_BCS,flagged,oList,keoAll:KM.map(M=>({k:M.k,top:others.map(bc=>({bc,k:keoOf(M,bc)})).filter(x=>x.k!=null).sort((a,b)=>b.k-a.k).slice(0,8)}))};
  }catch(e){
@@ -5367,11 +5379,11 @@ async function buildBatThuongPage(){
   if(!rows.length){h+='<div class="analysis-box">🎉 Không có Bưu Cục nào làm kém bất thường ở ngày N-1.</div>';el.innerHTML=h;return;}
   // ① GTC giảm
   h+=card('📉','① Tỉ lệ GTC giảm bất thường',A.length,
-   TH('%GTC N-1')+TH('Giảm vs N-2','> 5 đ%')+TH('So TB 7 ngày','≥ 5 đ%'),
+   TH('%GTC N-1')+TH('Giảm vs N-2','> 5%')+TH('So TB 7 ngày','≥ 5%'),
    A.map((r,i)=>rowPre(r,i)+pcell(r.gN1,false)+dcell((r.gN1!=null&&r.gN2!=null)?(r.gN1-r.gN2):null,r.flags.c1)+dcell((r.gN1!=null&&r.gAvg7!=null)?(r.gN1-r.gAvg7):null,r.flags.c2)+'</tr>').join(''));
   // ② Tỉ lệ trả tăng
   h+=card('↩️','② Tỉ lệ trả (FD) tăng bất thường',B.length,
-   TH('FD Total N-1')+TH('Tăng vs N-2','≥ 2 đ%')+TH('FD TTS N-1')+TH('Tăng vs N-2','≥ 2 đ%'),
+   TH('FD Total N-1')+TH('Tăng vs N-2','≥ 2%')+TH('FD TTS N-1')+TH('Tăng vs N-2','≥ 2%'),
    B.map((r,i)=>rowPre(r,i)+pcell(r.ftN1,r.flags.c3)+dcell((r.ftN1!=null&&r.ftN2!=null)?(r.ftN1-r.ftN2):null,r.flags.c3)+pcell(r.fsN1,r.flags.c4)+dcell((r.fsN1!=null&&r.fsN2!=null)?(r.fsN1-r.fsN2):null,r.flags.c4)+'</tr>').join(''));
   // ③ Aging > 50
   h+=card('⏳','③ Aging > 5 ngày quá '+BATTHUONG_AGING_NGUONG+' đơn',C.length,
