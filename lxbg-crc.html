@@ -67,13 +67,22 @@ svg text.pv{fill:var(--ink);font-weight:700}
 svg text.pg{fill:var(--green);font-weight:700}
 svg text.pr{fill:var(--red);font-weight:700}
 .small{font-size:12px;color:var(--muted)}
+.sec h2 .no{min-width:26px;padding:0 7px;border-radius:13px;width:auto}
+tr.xr{cursor:pointer}tr.xr:hover td{background:var(--panel2)}
+.xb{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);font-weight:800;font-size:14px;line-height:1;color:var(--navy)}
+tr.xr.open .xb{background:var(--navy);color:#fff;border-color:var(--navy)}
+tr.xd>td{padding:0;background:var(--panel2);white-space:normal}
+.xwrap{padding:10px 12px;max-height:440px;overflow:auto;text-align:left}
+.xwrap table{font-size:12.5px}.xwrap th{position:sticky;top:0;z-index:1}
+.xwrap td.wrap{min-width:200px;max-width:380px;font-size:12px}
+.chain{font-size:12px;line-height:1.5}
 @media(min-width:1100px){.ctrl{position:sticky;top:0}}
 @media(max-width:700px){.two{grid-template-columns:1fr}.kpi .v{font-size:25px}}
 </style></head>
 <body>
 <div class="hero">
   <h1>LXBG · Số chuyến & Lấp đầy (theo logic CRC)</h1>
-  <div class="sub">Đếm chuyến xe luân chuyển Linehaul XBG theo đúng flow đã chốt: tách 7 loại chuyến → chỉ chuyến loại 2–4 mới tính lấp đầy chuẩn → tách xe nội bộ GHN / xe 3PL → so với kỳ trước.<br><b>📌 Số liệu chốt đến 21/11/2026</b> — data vận tải chưa khớp chuẩn nên lấy lùi ít nhất 5 ngày so với ngày hiện tại.</div>
+  <div class="sub">Đếm chuyến xe luân chuyển Linehaul XBG theo đúng flow đã chốt: tách 7 loại chuyến → chỉ chuyến loại 2–4 mới tính lấp đầy chuẩn → tách xe nội bộ GHN / xe 3PL → so với kỳ trước.<br><b>📌 Số liệu chốt đến 29/11/2026</b> — data vận tải chưa khớp chuẩn nên lấy lùi ít nhất 5 ngày so với ngày hiện tại.</div>
 </div>
 <main>
   <div class="ctrl">
@@ -89,8 +98,8 @@ svg text.pr{fill:var(--red);font-weight:700}
   <div class="read">
     <div><b>1️⃣ Số chuyến</b>Tất cả chuyến kết thúc trong kỳ. Trừ "kết thúc ảo" (bấm kết thúc cho xong) ra mới là chuyến thực chạy.</div>
     <div><b>2️⃣ Lấp đầy chuẩn</b>Chỉ tính chuyến loại 2–4 (có hàng, có đi đủ điểm). Chuyến 0 kg, thiếu km, kết thúc ảo không được đưa vào để khỏi kéo số xuống oan.</div>
-    <div><b>3️⃣ Xe nội bộ / 3PL</b>Mã NCC = "GHN" là xe nội bộ, còn lại là xe thuê ngoài (3PL) — đọc riêng từng khối. Sheet hiện tại chỉ có xe 3PL.</div>
-    <div><b>4️⃣ Chi phí</b>Chính thức có cho tháng 10/2026. Chuyến chưa có giá được <b>tạm tính theo tên lộ trình</b> và luôn ghi rõ "tạm tính".</div>
+    <div><b>3️⃣ Xe nội bộ / 3PL</b>Mã NCC = "GHN" là xe nội bộ, còn lại là xe thuê ngoài (3PL) — đọc riêng từng khối. Sheet hiện có cả xe nội bộ GHN và xe 3PL.</div>
+    <div><b>4️⃣ Chi phí</b>Chính thức có cho tháng 10/2026. Chuyến chưa có giá được <b>tạm tính theo tên lộ trình</b> và luôn ghi rõ "tạm tính". Xe nội bộ GHN: không có dữ liệu chi phí nên không tính.</div>
     <div><b>5️⃣ Màu sắc</b><span class="up"><b style="display:inline">Xanh</b></span> = tốt lên so kỳ trước · <span class="dn"><b style="display:inline">Đỏ</b></span> = xấu đi. Riêng "% chuyến thấp" giảm mới là tốt.</div>
   </div>
 
@@ -113,6 +122,12 @@ svg text.pr{fill:var(--red);font-weight:700}
 
   <div class="sec"><h2><span class="no">6</span>Phân bố theo mốc lấp đầy</h2><div class="why">Chuyến loại 2–4 chia theo mức lấp đầy. Mốc đỏ/cam (dưới 30%) là chuyến chạy xe nhiều mà chở ít — lãng phí chi phí.</div></div>
   <div class="card" id="bands"></div>
+
+  <div class="sec"><h2><span class="no">6b</span>Tuyến nào lấp đầy bao nhiêu — theo mốc %</h2><div class="why">Mỗi tuyến: chạy từ đâu tới đâu, bao nhiêu chuyến rơi vào từng mốc lấp đầy. Bấm dấu <b>＋</b> ở đầu dòng để xổ danh sách từng chuyến (ngày, giờ, mã chuyến, xe, lấp đầy).</div></div>
+  <div class="card"><div style="margin-bottom:10px"><input class="search" id="rq2" placeholder="🔎 Gõ mã tuyến / tên Bưu Cục…"> <span class="small" id="rcount2"></span></div><div class="tw" id="routeBands"></div></div>
+
+  <div class="sec"><h2><span class="no">6c</span>Xe nào lấp đầy bao nhiêu — theo mốc %</h2><div class="why">Mỗi biển số xe: nhà xe, các tuyến đã chạy và số chuyến theo từng mốc lấp đầy. Bấm <b>＋</b> để xem từng chuyến của xe.</div></div>
+  <div class="card"><div style="margin-bottom:10px"><input class="search" id="vq" placeholder="🔎 Gõ biển số / nhà xe…"> <span class="small" id="vcount"></span></div><div class="tw" id="vehBands"></div></div>
 
   <div class="sec"><h2><span class="no">7</span>Xu hướng theo ngày</h2><div class="why">Cột = số chuyến thực chạy mỗi ngày, đường cam = lấp đầy chuẩn của ngày đó.</div></div>
   <div class="card" id="daily"></div>
@@ -145,7 +160,7 @@ const D=window.LXBG_CRC, NCC=D.nccs, ROUTES=D.routes, PROVS=D.provs;
 const GHN=NCC.indexOf('GHN');
 const BASE=Date.UTC(2026,8,28);
 /* Công ty báo (27/11): data vận tải chưa khớp chuẩn → lấy lùi ít nhất 5 ngày. CHỐT SỐ LIỆU ĐẾN NGÀY NÀY, dữ liệu sau ngày chốt bị bỏ qua. */
-const CUTOFF='2026-11-21';
+const CUTOFF='2026-11-29';
 const CUTD=Math.round((Date.parse(CUTOFF+'T00:00:00Z')-BASE)/864e5);
 const ROWS=D.rows.filter(r=>r[0]<=CUTD);
 const $=id=>document.getElementById(id);
@@ -203,6 +218,7 @@ function delta(cur,prev,kind,isPct){
 
 /* ---------------- render ---------------- */
 function render(){
+  XPR={};
   const [pa,pb]=prevRange();
   const cur=agg(inRows(st.from,st.to)),prv=agg(inRows(pa,pb));
   const provLbl=st.prov<0?'tất cả tỉnh':PROVS[st.prov];
@@ -253,8 +269,8 @@ function render(){
   $('bands').innerHTML='<div style="font-weight:700;margin-bottom:4px">Kỳ này <span class="small">('+nf(cur.fn)+' chuyến)</span></div>'+stack(cur,tot)+
    '<div style="font-weight:700;margin:12px 0 4px">Kỳ trước <span class="small">('+nf(prv.fn)+' chuyến)</span></div>'+stack(prv,totp)+
    '<div class="legend">'+BANDS.map(b=>'<span><i style="background:'+b.c+'"></i>'+b.n+'</span>').join('')+'</div>'+
-   '<div class="tw" style="margin-top:12px"><table><thead><tr><th class="l">Mốc lấp đầy</th><th>Kỳ trước</th><th>Kỳ này</th><th>Tỷ trọng kỳ này</th><th>Thay đổi</th></tr></thead><tbody>'+
-   BANDS.map((b,i)=>'<tr><td class="l"><span class="tag" style="background:'+b.c+'">'+b.n+'</span></td><td>'+nf(prv.bands[i])+'</td><td><b>'+nf(cur.bands[i])+'</b></td><td>'+pc(cur.bands[i]/tot*100)+'</td><td>'+delta(cur.bands[i],prv.bands[i],'neutral')+'</td></tr>').join('')+'</tbody></table></div>';
+   '<div class="tw" style="margin-top:12px"><table><thead><tr><th></th><th class="l">Mốc lấp đầy</th><th>Kỳ trước</th><th>Kỳ này</th><th>Tỷ trọng kỳ này</th><th>Thay đổi</th></tr></thead><tbody>'+
+   BANDS.map((b,i)=>{const id='mb'+i;XPR[id]=()=>tripTable(eligRows(inRows(st.from,st.to)).filter(r=>r[2]>=b.lo&&r[2]<b.hi),{title:'Chuyến mốc '+b.n+' — kỳ '+ddmm(st.from)+' → '+ddmm(st.to)});return xrow(id,6,'<td class="l"><span class="tag" style="background:'+b.c+'">'+b.n+'</span></td><td>'+nf(prv.bands[i])+'</td><td><b>'+nf(cur.bands[i])+'</b></td><td>'+pc(cur.bands[i]/tot*100)+'</td><td>'+delta(cur.bands[i],prv.bands[i],'neutral')+'</td>');}).join('')+'</tbody></table></div><div class="small" style="margin-top:6px">Bấm ＋ ở từng mốc để xem danh sách chuyến thuộc mốc đó.</div>';
 
   /* 6. daily chart */
   const days=[];for(let d=st.from;d<=st.to;d++)days.push(d);
@@ -287,6 +303,8 @@ function render(){
       .filter(o=>o.cA.fn>=5).sort((a,b)=>a.cA.fill-b.cA.fill);
   })();
   renderRoutes();
+  renderMocExtras();
+  reopenAll();
   renderCost(pa,pb);
   renderPeriod(pa,pb);
   /* nhận định nhanh — mỗi ý một dòng */
@@ -324,15 +342,71 @@ function render(){
 
   $('foot').innerHTML='<b>Số liệu chốt đến '+ddmm(maxDay)+'/2026</b> (lấy lùi ≥5 ngày vì data vận tải chưa khớp chuẩn). Nguồn: Sheet Data chuyến chi tiết (gid 496626750) + Chi phí vận tải (gid 540639858, ghép theo Mã chuyến) + Giá khung cước (gid 60570938) · snapshot trích lúc '+new Date(D.gen).toLocaleString('vi-VN')+' · '+nf(ROWS.length)+' chuyến trong khoảng '+ddmm(0)+'–'+ddmm(maxDay)+'/2026. Đây là bản chụp, không tự cập nhật: muốn số mới báo con trích lại.';
 }
+/* ---------------- mở rộng chi tiết chuyến (＋) ---------------- */
+let XPR={};const OPEN=new Set();
+const PLATES=D.plates||[],LOS=D.los||[],RLO=D.routeLo||{};
+const fmtTm=tm=>{if(tm==null||tm<0)return '—';const d=Math.floor(tm/1440),m=tm%1440;return ddmm(d)+' '+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const eligRows=rs=>rs.filter(r=>r[1]>=2&&r[1]<=4&&r[2]>=0);
+const bandOf=f=>{for(let i=0;i<BANDS.length;i++)if(f>=BANDS[i].lo&&f<BANDS[i].hi)return i;return 5};
+const fillTag=f=>{const b=BANDS[bandOf(f)];return '<span class="tag" style="background:'+b.c+'">'+nf(f/10,1)+'%</span>'};
+const routeName=r=>r[4]>=0?ROUTES[r[4]]:'(không mã tuyến)';
+function chainOf(route){const o=RLO[route];if(!o)return '<span class="fl">—</span>';return esc(o.lo)+(o.alt?' <span class="small">(+'+o.alt+' biến thể)</span>':'')}
+function xrow(id,ncols,cells){
+  return '<tr class="xr" data-xid="'+id+'"><td><span class="xb">＋</span></td>'+cells+'</tr>';
+}
+function tripTable(rs,o){
+  o=o||{};const a=rs.slice().sort((x,y)=>(y[0]-x[0])||(y[17]-x[17]));
+  if(!a.length)return '<div class="xwrap"><span class="small">Không có chuyến.</span></div>';
+  const avg=a.reduce((s,r)=>s+r[2],0)/a.length/10;
+  return '<div class="xwrap">'+(o.title?'<div style="font-weight:700;margin-bottom:6px">'+esc(o.title)+' <span class="small">— '+nf(a.length)+' chuyến, lấp đầy TB '+pc(avg)+'</span></div>':'')+
+   '<table><thead><tr><th>Ngày kết thúc</th><th>Checkin đầu</th><th class="l">Mã chuyến</th><th class="l">Tuyến</th><th class="l">Chặng chạy</th><th class="l">Biển số</th><th class="l">Nhà xe</th><th>Lấp đầy</th><th>Tấn</th><th>Km</th><th>Chiều</th></tr></thead><tbody>'+
+   a.map(r=>'<tr><td>'+ddmm(r[0])+'</td><td>'+fmtTm(r[17])+'</td><td class="l">'+esc(r[16])+'</td><td class="l">'+esc(routeName(r))+'</td><td class="wrap chain">'+esc(LOS[r[19]]||'—')+'</td><td class="l">'+esc(PLATES[r[18]]||'—')+'</td><td class="l">'+(r[3]>=0?esc(NCC[r[3]]):'—')+'</td><td>'+(r[2]>=0?fillTag(r[2]):'—')+'</td><td>'+nf(r[5]/10,1)+'</td><td>'+nf(r[8]/10,1)+'</td><td>'+((r[6]&2)?'2 chiều':'1 chiều')+((r[6]&1)?' · TC':'')+'</td></tr>').join('')+
+   '</tbody></table><div class="small" style="margin-top:6px">Ngày = ngày kết thúc chuyến · Checkin đầu = thời điểm checkin điểm đầu tiên (giờ khởi hành thực tế) · TC = Tăng cường.</div></div>';
+}
+function toggleX(tr){
+  const id=tr.dataset.xid,nx=tr.nextElementSibling;
+  if(nx&&nx.classList.contains('xd')){nx.remove();tr.classList.remove('open');tr.querySelector('.xb').textContent='＋';OPEN.delete(id);return;}
+  const fn=XPR[id];if(!fn)return;
+  const d=document.createElement('tr');d.className='xd';d.innerHTML='<td colspan="'+tr.children.length+'">'+fn()+'</td>';
+  tr.after(d);tr.classList.add('open');tr.querySelector('.xb').textContent='－';OPEN.add(id);
+}
+function reopenAll(){OPEN.forEach(id=>{const tr=document.querySelector('tr.xr[data-xid="'+id+'"]');if(tr&&!(tr.nextElementSibling&&tr.nextElementSibling.classList.contains('xd'))){const k=OPEN.has(id);toggleX(tr);}else if(!tr)OPEN.delete(id);});}
+document.addEventListener('click',e=>{const tr=e.target.closest('tr.xr');if(tr&&!e.target.closest('a'))toggleX(tr);});
+const bandCells=(bs,n)=>bs.map((c,i)=>'<td'+(c?' style="font-weight:700;background:'+BANDS[i].c+'22"':' class="fl"')+'>'+(c?nf(c)+' <span class="small">('+nf(c/n*100,0)+'%)</span>':'0')+'</td>').join('');
+function renderMocExtras(){
+  const rs=eligRows(inRows(st.from,st.to));
+  /* --- 6b tuyến --- */
+  const m={};
+  rs.forEach(r=>{const k=routeName(r);const o=m[k]||(m[k]={route:k,has:r[4]>=0,rows:[],bs:BANDS.map(()=>0),s:0,prov:r[9],nccs:{}});o.rows.push(r);o.s+=r[2];o.bs[bandOf(r[2])]++;if(r[3]>=0)o.nccs[NCC[r[3]]]=(o.nccs[NCC[r[3]]]||0)+1;});
+  let L=Object.values(m).map(o=>(o.n=o.rows.length,o.f=o.s/o.n/10,o)).sort((a,b)=>a.f-b.f);
+  const q=($('rq2').value||'').trim().toLowerCase();
+  if(q)L=L.filter(o=>o.route.toLowerCase().includes(q)||(RLO[o.route]&&RLO[o.route].lo.toLowerCase().includes(q)));
+  $('rcount2').textContent='Hiện '+L.length+' tuyến · loại 2–4, kỳ '+ddmm(st.from)+' → '+ddmm(st.to);
+  L.forEach((o,i)=>{XPR['rt'+i]=()=>tripTable(o.rows,{title:'Tuyến '+o.route+(RLO[o.route]?' — '+RLO[o.route].lo:'')});});
+  $('routeBands').innerHTML=L.length?'<table><thead><tr><th></th><th class="l">Tuyến</th><th class="l">Chặng chạy (từ đâu → tới đâu)</th><th class="l">Nhà xe</th><th>Chuyến</th>'+BANDS.map(b=>'<th style="background:'+b.c+'">'+b.n.replace(' (quá tải)','')+'</th>').join('')+'<th>Lấp đầy TB</th></tr></thead><tbody>'+
+   L.map((o,i)=>{const f=o.f,col=f<30?'var(--b0)':f<50?'var(--b2)':'var(--b4)';return xrow('rt'+i,0,'<td class="l"><b>'+esc(o.route)+'</b></td><td class="wrap chain">'+(o.has?chainOf(o.route):'<span class="fl">Nhiều lộ trình — bấm ＋ xem từng chuyến</span>')+'</td><td class="l">'+Object.keys(o.nccs).map(esc).join(', ')+'</td><td><b>'+nf(o.n)+'</b></td>'+bandCells(o.bs,o.n)+'<td><b style="color:'+col+'">'+pc(f)+'</b></td>');}).join('')+
+   '</tbody></table>':'<div class="small">Không có tuyến phù hợp.</div>';
+  /* --- 6c xe --- */
+  const v={};
+  rs.forEach(r=>{const pl=PLATES[r[18]]||'(không biển số)';const o=v[pl]||(v[pl]={pl:pl,rows:[],bs:BANDS.map(()=>0),s:0,ncc:{},rt:{}});o.rows.push(r);o.s+=r[2];o.bs[bandOf(r[2])]++;const nn=r[3]>=0?NCC[r[3]]:'—';o.ncc[nn]=(o.ncc[nn]||0)+1;const rn=routeName(r);o.rt[rn]=(o.rt[rn]||0)+1;});
+  let V=Object.values(v).map(o=>(o.n=o.rows.length,o.f=o.s/o.n/10,o)).sort((a,b)=>a.f-b.f);
+  const q2=($('vq').value||'').trim().toLowerCase();
+  if(q2)V=V.filter(o=>o.pl.toLowerCase().includes(q2)||Object.keys(o.ncc).join(' ').toLowerCase().includes(q2));
+  $('vcount').textContent='Hiện '+V.length+' xe · loại 2–4, kỳ '+ddmm(st.from)+' → '+ddmm(st.to);
+  V.forEach((o,i)=>{XPR['vh'+i]=()=>tripTable(o.rows,{title:'Xe '+o.pl});});
+  $('vehBands').innerHTML=V.length?'<table><thead><tr><th></th><th class="l">Biển số</th><th class="l">Nhà xe</th><th class="l">Tuyến đã chạy (số chuyến)</th><th>Chuyến</th>'+BANDS.map(b=>'<th style="background:'+b.c+'">'+b.n.replace(' (quá tải)','')+'</th>').join('')+'<th>Lấp đầy TB</th></tr></thead><tbody>'+
+   V.map((o,i)=>{const f=o.f,col=f<30?'var(--b0)':f<50?'var(--b2)':'var(--b4)';const rts=Object.entries(o.rt).sort((a,b)=>b[1]-a[1]).map(x=>esc(x[0])+' ×'+x[1]).join(' · ');return xrow('vh'+i,0,'<td class="l"><b>'+esc(o.pl)+'</b></td><td class="l">'+Object.keys(o.ncc).map(esc).join(', ')+'</td><td class="wrap chain">'+rts+'</td><td><b>'+nf(o.n)+'</b></td>'+bandCells(o.bs,o.n)+'<td><b style="color:'+col+'">'+pc(f)+'</b></td>');}).join('')+
+   '</tbody></table>':'<div class="small">Không có xe phù hợp.</div>';
+}
 function renderRoutes(){
   const q=($('rq').value||'').trim().toLowerCase();
   let data=window.__routeData.filter(o=>!q||o.route.toLowerCase().includes(q));
   $('rcount').textContent='Hiện '+Math.min(data.length,q?data.length:20)+' / '+window.__routeData.length+' tuyến';
   if(!q)data=data.slice(0,20);
-  $('routes').innerHTML=data.length?'<table><thead><tr><th class="l">Tuyến</th><th class="l">Tỉnh</th><th>Khối xe</th><th>Chuyến (2–4)</th><th>Lấp đầy kỳ này</th><th>Kỳ trước</th><th>Thay đổi</th><th>% chuyến dưới 30%</th><th>Cờ</th></tr></thead><tbody>'+
+  $('routes').innerHTML=data.length?'<table><thead><tr><th class="l">Tuyến</th><th class="l">Chặng chạy (từ đâu → tới đâu)</th><th class="l">Tỉnh</th><th>Khối xe</th><th>Chuyến (2–4)</th><th>Lấp đầy kỳ này</th><th>Kỳ trước</th><th>Thay đổi</th><th>% chuyến dưới 30%</th><th>Cờ</th></tr></thead><tbody>'+
    data.map(o=>{const nb=o.nccs.some(i=>i===GHN),tp=o.nccs.some(i=>i!==GHN);const blk=nb&&tp?'Hỗn hợp':nb?'Nội bộ':'3PL';
      const f=o.cA.fill;const col=f<30?'var(--b0)':f<50?'var(--b2)':'var(--b4)';
-     return '<tr><td class="l"><b>'+esc(o.route)+'</b></td><td class="l">'+PROVS[o.prov]+'</td><td>'+blk+'</td><td>'+nf(o.cA.fn)+'</td><td><b style="color:'+col+'">'+pc(f)+'</b></td><td>'+pc(o.pA.fill)+'</td><td>'+delta(f,o.pA.fill,'good-up',true)+'</td><td>'+pc(o.cA.lowPct)+'</td><td>'+(o.over?'<span class="tag t-warn">'+o.over+' vượt 200%</span>':'')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="small">Không có tuyến phù hợp.</div>';
+     return '<tr><td class="l"><b>'+esc(o.route)+'</b></td><td class="wrap chain">'+chainOf(o.route)+'</td><td class="l">'+PROVS[o.prov]+'</td><td>'+blk+'</td><td>'+nf(o.cA.fn)+'</td><td><b style="color:'+col+'">'+pc(f)+'</b></td><td>'+pc(o.pA.fill)+'</td><td>'+delta(f,o.pA.fill,'good-up',true)+'</td><td>'+pc(o.cA.lowPct)+'</td><td>'+(o.over?'<span class="tag t-warn">'+o.over+' vượt 200%</span>':'')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="small">Không có tuyến phù hợp.</div>';
 }
 
 
@@ -468,7 +542,7 @@ function initControls(){
   const bi=[{label:'Tất cả',v:'all'}].concat(hasNB?[{label:'Nội bộ GHN',v:'nb'}]:[],has3?[{label:'3PL',v:'3pl'}]:[]);
   chips('chipBlock',bi,it=>st.block===it.v,it=>{st.block=it.v;});
   chips('chipCost',[{label:'Gồm chi phí tạm tính',v:false},{label:'Chỉ chi phí chính thức',v:true}],it=>st.costOff===it.v,it=>{st.costOff=it.v;});
-  $('rq').oninput=renderRoutes;
+  $('rq').oninput=renderRoutes;$('rq2').oninput=()=>{renderMocExtras();reopenAll();};$('vq').oninput=()=>{renderMocExtras();reopenAll();};
   const th=$('themeBtn');const ap=t=>{document.documentElement.setAttribute('data-theme',t);th.textContent=t==='dark'?'☀️ Sáng':'🌙 Tối';try{localStorage.setItem('lxbgcrc_theme',t)}catch(e){}};
   let t0='light';try{t0=localStorage.getItem('lxbgcrc_theme')||'light'}catch(e){}ap(t0);
   th.onclick=()=>ap(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
