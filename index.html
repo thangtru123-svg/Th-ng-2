@@ -6618,9 +6618,9 @@ async function sendOdrFailToTelegram(silent){
    · Cột TB 7 ngày = Σ đúng hạn ÷ Σ vol của 7 ngày kết thúc ở ngày xem (gộp theo đơn, không lấy TB các %); kèm ODR từng ngày trong 7 ngày + số ngày dưới mục tiêu.
    · Hôm sau so lại: BC nào THOÁT / Ở LẠI / MỚI VÀO. Đào sâu từng BC: nhóm lỗi + lý do trễ từ sheet "Đơn fail ODR TTS" (chỉ có ngày N-1 mới nhất).
    · Đi kèm (KHÔNG tính vào xếp hạng): %GTC TTS Ca 1 ngày N-1 từ sheet "GTC TTS Ca 1,2 theo BC" (SHEET_GTC_BC_ID/GID, loại 'Hàng Mới Ca 1'); mốc tốt ≥ O7_GTC_T. Dùng để đánh giá lỗi 'Khách hàng':
-     khách chủ đạo (≥50% đơn fail của BC) + GTC TTS Ca 1 ≥75% → nhiều khả năng khách thật; <75% → NGHI VẤN nhân viên hẹn không thật, cần kiểm chứng (dashboard không có log cuộc gọi/giờ bấm hẹn).
+     khách chủ đạo (≥50% đơn fail của BC) + GTC TTS Ca 1 ≥80% → nhiều khả năng khách thật; <80% → NGHI VẤN nhân viên hẹn không thật, cần kiểm chứng (dashboard không có log cuộc gọi/giờ bấm hẹn).
    · Nguồn ODR: SID "ODR TTS - Bưu Cục" (AM0 BC1 Ngày2 Vol3 %Ontime4 Count5 = số đơn đúng hạn). Mục tiêu 94% (cùng p43/p56/p57). */
-const O7_N=7, O7_T=94, O7_MINVOL=30, O7_GTC_T=75;   // O7_GTC_T: mốc %GTC TTS Ca 1 (đại nhân chốt 05/12: từ 75% trở lên là tốt)
+const O7_N=7, O7_T=94, O7_MINVOL=30, O7_GTC_T=80;   // O7_GTC_T: mốc %GTC TTS Ca 1 (đại nhân chốt 05/12: từ 80% trở lên là tốt (nâng từ 75% ngày 05/12))
 async function buildOdr7Page(selDay){
  const el=document.getElementById('p58'); if(!el)return;
  const seq=(window._o7Seq=(window._o7Seq||0)+1);
