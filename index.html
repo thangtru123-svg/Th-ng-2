@@ -223,6 +223,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p43',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">🎯</span>Tổng Quan Target</button>
  <button class="nav-item" onclick="show('p56',this)" style="background:linear-gradient(135deg,rgba(241,93,41,0.22),rgba(251,146,60,0.12));border:1px solid rgba(241,93,41,0.5);font-weight:700"><span class="icon">🎯</span>Điều hành 6 Bưu Cục</button>
  <button class="nav-item" onclick="show('p57',this)" style="background:linear-gradient(135deg,rgba(185,28,28,0.24),rgba(241,93,41,0.12));border:1px solid rgba(185,28,28,0.45);font-weight:700"><span class="icon">🎯</span>Theo dõi 5 BC tệ nhất</button>
+ <button class="nav-item" onclick="show('p58',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.22),rgba(241,93,41,0.1));border:1px solid rgba(220,38,38,0.4);font-weight:700"><span class="icon">🚨</span>ODR 7 BC tệ nhất</button>
  <button class="nav-item" onclick="show('p50',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">📉</span>Phân tích kéo vùng</button>
  <button class="nav-item" onclick="show('p44',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.2),rgba(241,93,41,0.1));border:1px solid rgba(220,38,38,0.4);font-weight:700"><span class="icon">🚨</span>Bưu Cục làm kém bất thường</button>
  <button class="nav-item" onclick="show('p45',this)" style="background:linear-gradient(135deg,rgba(185,28,28,0.24),rgba(241,93,41,0.12));border:1px solid rgba(185,28,28,0.45);font-weight:700"><span class="icon">⚠️</span>Bưu Cục Bất Ổn (Vùng)</button>
@@ -278,6 +279,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p43"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p56"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p57"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
+<div class="page" id="p58"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p44"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p45"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p46"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -3108,6 +3110,17 @@ async function sendAllToTelegram(){
    const _ofR=await sendOdrFailToTelegram(true);
    if(!_ofR||!_ofR.ok)_tgFail('Đơn fail ODR TTS');
   }catch(_e){console.warn('TG Đơn fail ODR lỗi:',_e&&_e.message);_tgFail('Đơn fail ODR TTS');}
+  await new Promise(r=>setTimeout(r,700));
+
+  /* --- P58: ODR TTS 7 BC tệ nhất (ảnh 7 BC + đào sâu, tag AM) → TTS - Vận hành thread --- */
+  try{
+   if(btn)btn.innerHTML='⏳ Đang gửi: ODR 7 BC tệ nhất...';
+   await navTo('p58');
+   await new Promise(r=>setTimeout(r,600));
+   if(!window._ODR7)await buildOdr7Page();
+   const _o7R=await sendOdr7ToTelegram(true);
+   if(!_o7R||!_o7R.ok)_tgFail('ODR 7 BC tệ nhất');
+  }catch(_e){console.warn('TG ODR 7 BC lỗi:',_e&&_e.message);_tgFail('ODR 7 BC tệ nhất');}
   await new Promise(r=>setTimeout(r,700));
 
   /* --- P7: Aging → Aging thread (kèm phân tích cap1-4 như nút Aging riêng) --- */
@@ -6600,6 +6613,184 @@ async function sendOdrFailToTelegram(silent){
  return {ok,err};
 }
 
+/* ===== p58 — ODR TTS 7 BC TỆ NHẤT (Sếp chỉ đạo 05/12/2026: đào thêm ODR từng BC, điều hành sát 7 BC tệ nhất) =====
+   · Xếp hạng 32 BC theo ODR TTS NGÀY N-1 (thấp → cao); BC có < O7_MINVOL đơn bị loại (mẫu nhỏ). 7 BC thấp nhất = danh sách điều hành sát.
+   · Cột TB 7 ngày = Σ đúng hạn ÷ Σ vol của 7 ngày kết thúc ở ngày xem (gộp theo đơn, không lấy TB các %); kèm ODR từng ngày trong 7 ngày + số ngày dưới mục tiêu.
+   · Hôm sau so lại: BC nào THOÁT / Ở LẠI / MỚI VÀO. Đào sâu từng BC: nhóm lỗi + lý do trễ từ sheet "Đơn fail ODR TTS" (chỉ có ngày N-1 mới nhất).
+   · Nguồn ODR: SID "ODR TTS - Bưu Cục" (AM0 BC1 Ngày2 Vol3 %Ontime4 Count5 = số đơn đúng hạn). Mục tiêu 94% (cùng p43/p56/p57). */
+const O7_N=7, O7_T=94, O7_MINVOL=30;
+async function buildOdr7Page(selDay){
+ const el=document.getElementById('p58'); if(!el)return;
+ const seq=(window._o7Seq=(window._o7Seq||0)+1);
+ const esc=_ofEsc, nf=_ofN;
+ const HEAD='<div class="page-header"><div class="page-title">🚨 ODR TTS — 7 BC tệ nhất</div></div>';
+ try{
+  const dt=s=>(String(s==null?'':s).match(/\d{4}-\d{2}-\d{2}/)||[''])[0];
+  const P=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isNaN(n)?null:n;};
+  const fD=iso=>{const p=(iso||'').split('-');return p.length===3?`${p[2]}/${p[1]}`:'—';};
+  const p1=v=>(Math.round(v*10)/10).toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+  const D=window._D||{};
+  if(!D.odrBC||D.odrBC.length<2)throw new Error('chưa có dữ liệu ODR TTS theo Bưu Cục (chờ trang tải xong rồi bấm Tải lại)');
+  // ---- chuỗi ODR theo BC × ngày ----
+  const odrM={},dayTot={};
+  D.odrBC.slice(1).forEach(r=>{const bc=(r[1]||'').trim(),d=dt(r[2]);if(!bc||!d||/grand total/i.test(bc))return;const vol=P(r[3]),p=P(r[4]);if(p==null||!(vol>0))return;
+   const cnt=P(r[5]);const ok=(cnt!=null&&cnt>=0&&cnt<=vol)?cnt:Math.round(vol*p);
+   (odrM[bc]=odrM[bc]||{})[d]={vol,ok};const t=dayTot[d]=dayTot[d]||{vol:0,ok:0};t.vol+=vol;t.ok+=ok;});
+  const allDays=Object.keys(dayTot).sort();
+  if(allDays.length<2)throw new Error('chưa đủ 2 ngày dữ liệu ODR');
+  const days=allDays.slice(-14).reverse();
+  const day=days.includes(selDay)?selDay:days[0];
+  const dPrev=allDays[allDays.indexOf(day)-1]||null;
+  const cc=window._CC_BCAM||{};
+  const amOf=bc=>(cc[bc]&&cc[bc].length)?cc[bc].join(', '):'—';
+  // ---- xếp hạng 1 ngày ----
+  const rankDay=d=>{
+   const i=allDays.indexOf(d), w7=allDays.slice(Math.max(0,i-6),i+1);
+   const rows=[];let small=0;
+   Object.keys(odrM).forEach(bc=>{const x=odrM[bc][d];if(!x)return;if(x.vol<O7_MINVOL){small++;return;}
+    let sv=0,so=0,nb=0;const spark=w7.map(dd=>{const y=odrM[bc][dd];if(!y)return null;sv+=y.vol;so+=y.ok;if(y.vol>=O7_MINVOL&&y.ok/y.vol*100<O7_T)nb++;return y;});
+    const v=x.ok/x.vol*100;
+    rows.push({bc,am:amOf(bc),vol:x.vol,ok:x.ok,fail:x.vol-x.ok,v,avg7:sv?so/sv*100:null,n7:w7.filter(dd=>odrM[bc][dd]).length,spark,w7,nBelow:nb,
+     rescue:Math.max(0,Math.ceil((x.vol-x.ok)-x.vol*(100-O7_T)/100))});});
+   rows.sort((a,b)=>a.v-b.v||(a.avg7-b.avg7)||a.bc.localeCompare(b.bc,'vi'));
+   rows.forEach((r,k)=>{r.rank=k+1;});
+   return {day:d,rows,n:rows.length,small,top:rows.slice(0,O7_N),tot:dayTot[d],w7};};
+  const cur=rankDay(day), prev=dPrev?rankDay(dPrev):null;
+  const curBy={};cur.rows.forEach(r=>{curBy[r.bc]=r;});
+  const prevBy={};if(prev)prev.rows.forEach(r=>{prevBy[r.bc]=r;});
+  const curSet=new Set(cur.top.map(r=>r.bc)), prevSet=new Set(prev?prev.top.map(r=>r.bc):[]);
+  // ---- đơn fail chi tiết (sheet p54; chỉ ngày N-1 mới nhất) ----
+  let det=null,detDay='',detErr='';
+  try{
+   const csv=await (await fetch('https://docs.google.com/spreadsheets/d/'+ODRFAIL_SHEET_ID+'/gviz/tq?tqx=out:csv&gid=0')).text();
+   const rows=parseCSV(csv),H=rows[0]||[],ix=n=>H.findIndex(h=>String(h).trim()===n);
+   const iMa=ix('Mã đơn'),iBC=ix('BC giao'),iGTC=ix('Ngày GTC'),iNh=ix('Nhóm lỗi'),iLy=ix('Lý do trễ');
+   if([iMa,iBC,iGTC,iNh,iLy].some(i=>i<0))throw new Error('sheet đơn fail đổi cấu trúc cột');
+   const L=rows.slice(1).filter(r=>(r[iMa]||'').trim()).map(r=>({bc:(r[iBC]||'').trim(),nh:(r[iNh]||'').trim()||'(không rõ)',ly:(r[iLy]||'').trim()||'(không rõ)',gtc:(r[iGTC]||'').slice(0,10)}));
+   detDay=L.map(x=>x.gtc).filter(Boolean).sort().pop()||'';
+   det={};L.filter(x=>x.gtc===detDay).forEach(x=>{const o=det[x.bc]=det[x.bc]||{n:0,nh:{},ly:{}};o.n++;o.nh[x.nh]=(o.nh[x.nh]||0)+1;o.ly[x.ly]=(o.ly[x.ly]||0)+1;});
+  }catch(e){detErr=e&&e.message||String(e);}
+  if(seq!==window._o7Seq)return;
+  const detOk=!!det&&detDay===day;
+  // ---- style ----
+  const TH='style="background:#1F3864;color:#fff;padding:7px 8px;font-size:12px;font-weight:700;text-align:center;line-height:1.35;border:1px solid #fff"';
+  const THR='style="background:#B91C1C;color:#fff;padding:7px 8px;font-size:12px;font-weight:700;text-align:center;line-height:1.35;border:1px solid #fff"';
+  const TDL='text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;font-weight:600;';
+  const TDN='text-align:center;padding:6px 8px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;';
+  const TDW='text-align:left;padding:6px 10px;font-size:12px;border-bottom:1px solid var(--border);white-space:normal;line-height:1.4;min-width:220px;max-width:380px;';
+  const dl=(a,b,hi)=>{if(b==null)return '';const d=Math.round((a-b)*10)/10;const bad=hi?d<0:d>0;return `<div style="font-size:10.5px;font-weight:700;color:${d===0?'#9CA3AF':bad?'#B91C1C':'#15803D'}">${d===0?'=':(d>0?'▲ ':'▼ ')+Math.abs(d).toFixed(1).replace('.',',')+'%'}</div>`;};
+  const odrCell=(v,pv)=>`<td style="${TDN}${v<O7_T?'background:#FEF2F2;':''}"><b style="color:${v<O7_T?'#B91C1C':'#15803D'}">${p1(v)}</b>${pv==null?'':dl(v,pv,true)}</td>`;
+  const tag=(t,bg,fg)=>`<td style="${TDN}background:${bg};color:${fg};font-weight:800">${t}</td>`;
+  const w7=cur.w7;
+  const sparkHead=w7.map(d=>`<th ${TH}>${fD(d)}</th>`).join('');
+  const sparkCells=r=>r.spark.map(y=>{if(!y)return `<td style="${TDN}color:var(--text-sub);font-size:11.5px">—</td>`;if(y.vol<O7_MINVOL)return `<td style="${TDN}color:var(--text-sub);font-size:11.5px" title="${y.vol} đơn — mẫu nhỏ">·</td>`;const v=y.ok/y.vol*100,b=v<O7_T;return `<td style="${TDN}font-size:11.5px;${b?'background:#FEF2F2;color:#B91C1C;font-weight:700':'color:#15803D'}">${v.toFixed(1).replace('.',',')}</td>`;}).join('');
+  const sparkPad=w7.length<7?'<td></td>'.repeat(7-w7.length):'';
+  const st=r=>prev?(prevSet.has(r.bc)?tag('🔴 Ở lại','#FEE2E2','#B91C1C'):tag('🆕 Mới vào','#FEF3C7','#B45309')):'<td style="'+TDN+'color:var(--text-sub)">—</td>';
+  // ① 7 BC tệ nhất
+  const rowTop=(r,i)=>{const pr=prevBy[r.bc];return `<tr><td style="${TDN}color:var(--text-sub);min-width:36px">${i+1}</td><td style="${TDL}">${esc(r.bc)}</td><td style="${TDL}font-weight:500;color:var(--text-sub)">${esc(r.am)}</td>${st(r)}<td style="${TDN}">${nf(r.vol)}</td>${odrCell(r.v,pr?pr.v:null)}<td style="${TDN}${r.avg7!=null&&r.avg7<O7_T?'background:#FEF2F2;':''}font-weight:700">${r.avg7==null?'—':p1(r.avg7)}</td>${sparkCells(r)}${sparkPad}<td style="${TDN}font-weight:700;color:${r.nBelow>=5?'#B91C1C':'var(--text-main)'}">${r.nBelow}/${r.n7}</td><td style="${TDN}">${nf(r.fail)}</td><td style="${TDN}font-weight:800;color:#C8461A;background:#FFF4EC">${nf(r.rescue)}</td><td style="${TDN}">${r.rank}<span style="color:var(--text-sub)">/${cur.n}</span></td></tr>`;};
+  const tblTop=`<table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>STT</th><th ${TH}>Bưu Cục</th><th ${TH}>AM</th><th ${TH}>Tình trạng</th><th ${TH}>Vol<br>ODR</th><th ${THR}>ODR<br>${fD(day)}</th><th ${TH}>TB 7<br>ngày</th>${sparkHead}${w7.length<7?('<th '+TH+'></th>').repeat(7-w7.length):''}<th ${TH}>Ngày &lt; ${O7_T}%<br>/7 ngày</th><th ${TH}>Đơn<br>fail</th><th ${THR}>Cần cứu<br>để về ${O7_T}%</th><th ${TH}>Hạng tệ<br>/${cur.n} BC</th></tr></thead><tbody>${cur.top.map(rowTop).join('')}</tbody></table>`;
+  // ② 7 BC hôm trước: thoát hay ở lại
+  const rowFollow=(p0,i)=>{const r=curBy[p0.bc],stay=curSet.has(p0.bc);
+   if(!r)return `<tr><td style="${TDN}color:var(--text-sub)">${i+1}</td><td style="${TDL}">${esc(p0.bc)}</td><td style="${TDL}font-weight:500;color:var(--text-sub)">${esc(p0.am)}</td>${tag('Không có số','#F3F4F6','#6B7280')}<td style="${TDN}">${p1(p0.v)}</td><td colspan="4" style="${TDN}color:var(--text-sub)">ngày ${fD(day)} chưa có số ODR (hoặc dưới ${O7_MINVOL} đơn)</td></tr>`;
+   return `<tr><td style="${TDN}color:var(--text-sub)">${i+1}</td><td style="${TDL}">${esc(r.bc)}</td><td style="${TDL}font-weight:500;color:var(--text-sub)">${esc(r.am)}</td>${stay?tag('🔴 Vẫn ở lại','#FEE2E2','#B91C1C'):tag('🟢 Thoát','#DCFCE7','#15803D')}<td style="${TDN}">${p1(p0.v)}</td>${odrCell(r.v,p0.v)}<td style="${TDN}">${p0.rank} → <b>${r.rank}</b><span style="color:var(--text-sub)">/${cur.n}</span></td><td style="${TDN}">${r.avg7==null?'—':p1(r.avg7)}</td></tr>`;};
+  const tblFollow=prev?`<table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>STT</th><th ${TH}>Bưu Cục</th><th ${TH}>AM</th><th ${TH}>Tình trạng</th><th ${TH}>ODR<br>${fD(dPrev)}</th><th ${THR}>ODR<br>${fD(day)}</th><th ${TH}>Hạng tệ<br>${fD(dPrev)} → ${fD(day)}</th><th ${TH}>TB 7<br>ngày</th></tr></thead><tbody>${prev.top.map(rowFollow).join('')}</tbody></table>`:'<div class="analysis-box">Chưa có ngày liền trước để so sánh.</div>';
+  // ③ Đào sâu
+  const NHC={'Khách hàng':'#D97706','BC giao':'#DC2626','Trung chuyển':'#2563EB','BC lấy':'#7C3AED'};
+  const HINT={'BC giao':'Rà đơn không đi giao trong hạn: phân ca/tuyến, chốt giao hết đơn còn hạn trước giờ cắt.','Trung chuyển':'Làm việc với tuyến trung chuyển: chốt giờ hàng về BC giao, đơn về sau hạn.','Khách hàng':'Đơn do khách (hẹn lại, không liên lạc được): xác nhận lịch giao, tránh giao trúng khung khách vắng.','BC lấy':'Lỗi ở BC lấy ngoài cụm: chuyển AM/BC lấy liên quan xử lý.'};
+  const topOf=m=>Object.entries(m).sort((a,b)=>b[1]-a[1]);
+  const rowDive=(r,i)=>{const o=det&&det[r.bc];
+   if(!o)return `<tr><td style="${TDN}color:var(--text-sub)">${i+1}</td><td style="${TDL}">${esc(r.bc)}</td><td style="${TDN}">${nf(r.fail)}</td><td colspan="6" style="${TDN}color:var(--text-sub);text-align:left">Sheet đơn fail không có dòng nào của BC này</td></tr>`;
+   const t=topOf(o.nh)[0],ly=topOf(o.ly).slice(0,2);
+   return `<tr><td style="${TDN}color:var(--text-sub)">${i+1}</td><td style="${TDL}">${esc(r.bc)}</td><td style="${TDN}">${nf(r.fail)}${o.n!==r.fail?`<div style="font-size:10.5px;color:#B45309" title="Sheet ODR TTS - Bưu Cục ghi ${r.fail} đơn fail, sheet chi tiết có ${o.n} đơn">⚠ chi tiết ${nf(o.n)}</div>`:''}</td>${_OF_NH.map(n=>{const v=o.nh[n]||0;return `<td style="${TDN}${v?`background:${NHC[n]}22;font-weight:700`:'color:var(--text-sub)'}">${v?nf(v)+' <span style="font-size:10.5px;color:var(--text-sub)">('+Math.round(v/o.n*100)+'%)</span>':'—'}</td>`;}).join('')}<td style="${TDW}">${ly.map(([k,n])=>esc(_ofLy(k))+' <b>('+nf(n)+')</b>').join('<br>')}</td><td style="${TDW}">${esc(HINT[t[0]]||'')}</td></tr>`;};
+  const tblDive=detOk?`<table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>STT</th><th ${TH}>Bưu Cục</th><th ${TH}>Đơn fail</th>${_OF_NH.map(n=>`<th ${TH}><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${NHC[n]};margin-right:5px"></span>${n}</th>`).join('')}<th ${TH}>Lý do trễ nhiều nhất</th><th ${TH}>Hướng xử lý (gợi ý)</th></tr></thead><tbody>${cur.top.map(rowDive).join('')}</tbody></table>`:`<div class="analysis-box">${detErr?'Không đọc được sheet đơn fail: '+esc(detErr):`Sheet đơn fail hiện là ngày GTC <b>${fD(detDay)}</b>, khác ngày đang xem <b>${fD(day)}</b> — không có chi tiết lỗi cho ngày này (sheet chỉ giữ ngày N-1 mới nhất). Chọn ngày ${fD(detDay)} để xem đào sâu.`}</div>`;
+  // ---- nhận định (mỗi ý 1 dòng; dùng chung web + TG) ----
+  const L=[],nm=r=>`<b>${esc(r.bc)}</b>`;
+  const vOd=cur.tot.ok/cur.tot.vol*100, failV=cur.tot.vol-cur.tot.ok;
+  const t7f=cur.top.reduce((s,r)=>s+r.fail,0), t7v=cur.top.reduce((s,r)=>s+r.vol,0), t7r=cur.top.reduce((s,r)=>s+r.rescue,0);
+  L.push(`<b>Tổng thể (ngày ${fD(day)}):</b> ODR TTS toàn Vùng <b>${p1(vOd)}</b> (${nf(cur.tot.ok)}/${nf(cur.tot.vol)} đơn), ${vOd>=O7_T?`đạt mục tiêu ${O7_T}%`:`thấp hơn mục tiêu ${O7_T}% là ${p1(O7_T-vOd)}`}.`);
+  if(prev){const pv=prev.tot.ok/prev.tot.vol*100,d=vOd-pv;L.push(`${d<0?'📉 Giảm':d>0?'📈 Tăng':'Không đổi'} so với ngày liền trước (${fD(dPrev)}): ${p1(pv)} → ${p1(vOd)} (${d>0?'+':''}${p1(d).replace('%','')}%).`);}
+  if(cur.top.length){
+   L.push(`🔴 <b>${cur.top.length} BC ODR thấp nhất</b> (${cur.top.map(nm).join(' · ')}): ODR từ ${p1(cur.top[0].v)} đến ${p1(cur.top[cur.top.length-1].v)}, tổng <b>${nf(t7f)} đơn fail</b> trên ${nf(t7v)} đơn — chiếm ${p1(t7f/failV*100)} đơn fail toàn Vùng.`);
+   L.push(`🎯 Cần cứu <b>${nf(t7r)} đơn</b> ở ${cur.top.length} BC này để cả 7 BC về ${O7_T}%${t7r>0?`; nếu làm được, ODR Vùng lên ${p1((cur.tot.ok+t7r)/cur.tot.vol*100)}`:''}.`);
+   const per=cur.top.filter(r=>r.n7>=5&&r.nBelow===r.n7);
+   L.push(per.length?`⚠️ Dưới ${O7_T}% suốt ${per.map(r=>r.n7).every(x=>x===7)?'7':'các'} ngày gần nhất (điều hành sát): ${per.map(nm).join(' · ')}.`:`• Không BC nào trong 7 BC dưới ${O7_T}% liên tục suốt 7 ngày.`);
+  }
+  if(prev){
+   const out=prev.top.filter(r=>!curSet.has(r.bc)), stay=prev.top.filter(r=>curSet.has(r.bc)), ent=cur.top.filter(r=>!prevSet.has(r.bc));
+   L.push(`🟢 <b>Thoát</b> khỏi 7 BC tệ nhất (${out.length} BC): ${out.length?out.map(r=>{const c=curBy[r.bc];return c?`${nm(r)} (${p1(r.v)} → ${p1(c.v)})`:nm(r);}).join(' · '):'không có'}.`);
+   L.push(`🔴 <b>Vẫn ở lại</b> (${stay.length} BC): ${stay.length?stay.map(r=>{const c=curBy[r.bc];return `${nm(r)} (${p1(r.v)} → ${p1(c.v)})`;}).join(' · '):'không có'}.`);
+   L.push(`🆕 <b>Mới vào</b> (${ent.length} BC): ${ent.length?ent.map(r=>{const q=prevBy[r.bc];return `${nm(r)} (${q?p1(q.v)+' → ':''}${p1(r.v)})`;}).join(' · '):'không có'}.`);
+   const dd=prev.top.map(r=>({r,c:curBy[r.bc]})).filter(x=>x.c).map(x=>({bc:x.r.bc,d:x.c.v-x.r.v}));
+   if(dd.length){const bi=[...dd].sort((a,b)=>b.d-a.d)[0],bw=[...dd].sort((a,b)=>a.d-b.d)[0],pp=[];
+    if(bi.d>0.05)pp.push(`🟢 Cải thiện nhất trong 7 BC theo dõi: <b>${esc(bi.bc)}</b> (+${p1(bi.d).replace('%','')}%)`);
+    if(bw.d<-0.05)pp.push(`🔴 Tệ đi nhiều nhất: <b>${esc(bw.bc)}</b> (${p1(bw.d).replace('%','')}%)`);
+    if(pp.length)L.push(pp.join(' · ')+'.');}
+  }
+  const notes=[];
+  if(cur.small)notes.push(`${cur.small} BC dưới ${O7_MINVOL} đơn ngày ${fD(day)} bị loại khỏi xếp hạng (mẫu nhỏ)`);
+  if(!detOk&&!detErr)notes.push(`chưa có đào sâu lỗi cho ngày ${fD(day)} (sheet đơn fail đang là ${fD(detDay)})`);
+  if(notes.length)L.push(`<span style="color:#B45309">⚠️ ${notes.join(' · ')}.</span>`);
+  const legend=`<div style="font-size:11.5px;color:var(--text-sub);margin:0 2px 14px;line-height:1.7"><b>Cách xếp:</b> ODR TTS ngày N-1 của từng BC (BC dưới ${O7_MINVOL} đơn bị loại), thấp nhất = tệ nhất. <b>TB 7 ngày</b> = Σ đơn đúng hạn ÷ Σ đơn của 7 ngày kết thúc ở ${fD(day)} (gộp theo đơn). <b>Cần cứu</b> = số đơn fail phải giảm để BC đạt ${O7_T}% (mục tiêu Sếp, cùng p43/p56/p57). Ô đỏ = dưới ${O7_T}%. Nguồn: SID "ODR TTS - Bưu Cục"; đào sâu lỗi từ sheet đơn fail N-1 (p54).</div>`;
+  const card=(id,ic,tt,body,extra)=>`<div class="card" id="${id}" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">${ic}</div>${tt}</div></div><div class="table-wrap" style="overflow-x:auto">${body}</div>${extra||''}</div>`;
+  const opts=days.map(d=>`<option value="${d}"${d===day?' selected':''}>${fD(d)}</option>`).join('');
+  el.innerHTML=`<div class="page-header"><div class="page-title">🚨 ODR TTS — 7 BC tệ nhất</div><div class="page-meta">
+    <span style="background:var(--orange-light);color:var(--orange-dark);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Toàn Vùng ${cur.n} BC · mục tiêu ODR ${O7_T}%</span>
+    <label style="font-size:12px;color:var(--text-sub)">Ngày dữ liệu <select id="o7DaySel" onchange="buildOdr7Page(this.value)" style="padding:3px 8px;border:1px solid var(--border);border-radius:8px;font-size:12.5px">${opts}</select></label>
+    <button style="background:#16A34A;color:#fff;border:1px solid #16A34A;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="buildOdr7Page(document.getElementById('o7DaySel').value)">🔄 Tải lại</button></div></div>
+   <div class="analysis-box" id="o7Ana" style="margin-bottom:16px;line-height:1.8">${L.join('<br>')}</div>${legend}
+   ${card('o7CardTop','🚨',`① ${cur.top.length} BC ODR TTS thấp nhất ngày ${fD(day)} — danh sách điều hành sát`,tblTop)}
+   ${card('o7CardFollow','🔎',`② ${prev?prev.top.length:''} BC theo dõi từ ${prev?fD(dPrev):'—'} — hôm nay thoát hay ở lại`,tblFollow)}
+   ${card('o7CardDive','🔬',`③ Đào sâu 7 BC — nhóm lỗi &amp; lý do trễ (ngày GTC ${fD(detDay||day)})`,tblDive)}`;
+  window._ODR7={day,dPrev,top:cur.top.map(r=>({bc:r.bc,am:r.am})),L,detOk};
+  injectTgBtn('p58',()=>sendOdr7ToTelegram(),'Bắn ODR 7 BC tệ nhất TG');
+ }catch(e){
+  if(seq!==window._o7Seq)return;
+  el.innerHTML=HEAD+'<div class="analysis-box">Không tải được dữ liệu: '+esc(e&&e.message||e)+'</div>';
+ }
+}
+// Bắn ảnh ① (7 BC) + ③ (đào sâu, nếu có) kèm nhận định → nhóm XBG, topic "TTS - Vận hành"; tag AM của 7 BC ở cuối
+async function sendOdr7ToTelegram(silent){
+ const T=window._ODR7; const btn=document.getElementById('tgInpage_p58'); let ok=true,err='';
+ if(!T){ if(!silent)alert('Chưa có dữ liệu ODR 7 BC tệ nhất.'); return {ok:false,err:'chưa có dữ liệu'}; }
+ const _ld=btn?btn.innerHTML:''; if(btn&&!silent){btn.disabled=true;btn.innerHTML='⏳ Đang bắn...';}
+ const tags=_amTags(T.top.map(x=>x.am));
+ const hdr='🚨 <b>ODR TTS — 7 BC TỆ NHẤT</b> (ngày '+T.day.slice(8)+'/'+T.day.slice(5,7)+')';
+ const parts=[['o7CardTop','odr7_top.png',1500,hdr+'\n'+T.L.join('\n').replace(/<b [^>]*>/g,'<b>').replace(/<span[^>]*>|<\/span>/g,''),tags]];
+ if(T.detOk)parts.push(['o7CardDive','odr7_daosau.png',1500,'🔬 <b>ĐÀO SÂU 7 BC — NHÓM LỖI &amp; LÝ DO TRỄ</b> (ngày GTC '+T.day.slice(8)+'/'+T.day.slice(5,7)+')',tags]);
+ try{
+  for(const [cid,fn,w,cap0,tg] of parts){
+   const src=document.getElementById(cid); if(!src){ok=false;err='thiếu '+cid;continue;}
+   const cl=src.cloneNode(true);
+   cl.querySelectorAll('.analysis-box').forEach(e=>e.remove());
+   cl.querySelectorAll('*').forEach(e=>{ if(e.style){ if(e.style.position==='sticky')e.style.position='static'; e.style.left='';e.style.top='';e.style.zIndex=''; } });
+   cl.querySelectorAll('.table-wrap').forEach(e=>{e.style.overflow='visible';e.style.maxHeight='none';e.style.maxWidth='none';});
+   const tmp=document.createElement('div');tmp.id='tg-o7-'+cid;tmp.style.cssText=`position:fixed;top:-9999px;left:0;z-index:-1;width:${w}px;padding:0;background:#fff`;
+   tmp.appendChild(cl);document.body.appendChild(tmp);
+   await new Promise(r=>setTimeout(r,400));
+   try{
+    const img=await _captureEl(tmp.id,2,false,true);
+    if(!img||!img.size)throw new Error('ảnh rỗng');
+    const ls=cap0.split('\n'); let cap=ls[0], li=1;
+    const room=1020-(tg?tg.length+2:0);
+    while(li<ls.length&&(cap+'\n'+ls[li]).length<=room){cap+='\n'+ls[li];li++;}
+    const rest=ls.slice(li).join('\n');
+    const capF=(rest?cap:_capWithTags(cap,tg));
+    let res=await _tgSendPhoto(TG_AGING_CHAT,TG_TTS_THREAD,img,capF);
+    if(!res||!res.ok)res=await _tgSendDoc(TG_AGING_CHAT,TG_TTS_THREAD,img,capF,fn);
+    if(!res||!res.ok){ok=false;err=(res&&res.description)||'TG lỗi';}
+    else if(rest){ await new Promise(r=>setTimeout(r,500)); const r2=await _tgSend(TG_AGING_CHAT,TG_TTS_THREAD,(rest+(tg?'\n\n'+tg:'')).slice(0,4000)); if(r2&&r2.ok===false){ok=false;err=(r2.description)||'TG lỗi (phần tiếp)';} }
+   }catch(e){ok=false;err=e.message;}
+   finally{tmp.remove();}
+   await new Promise(r=>setTimeout(r,800));
+  }
+ }catch(e){ok=false;err=e.message;}
+ if(!silent){
+  if(ok){ if(btn){btn.innerHTML='✅ Đã bắn';setTimeout(()=>{btn.disabled=false;btn.innerHTML=_ld;},2500);} }
+  else{ alert('Lỗi bắn Telegram: '+err); if(btn){btn.disabled=false;btn.innerHTML=_ld;} }
+ }
+ return {ok,err};
+}
+
 /* ===== p55 — Tồn LC - Tồn trả Shop (32 BC Lạng Sơn + Quảng Ninh) — nguồn gtc_live.json.tonLC (scripts/pull_gtc.js, quét 30'/lần) =====
    LC giao + LC trả: từ mốc 36-48h trở lên (nhanh.ghn.vn/lastmile/report/backlog-rotation, cộng 3 kiểu đóng kiện)
    Trả Shop: từ mốc 48-72h trở lên (nhanh.ghn.vn/lastmile/report/backlog-lgt, cộng 3 trạng thái chuyến) */
@@ -7373,6 +7564,8 @@ async function init(){
  buildDieuHanhPage().catch(e=>console.warn('Điều hành 6 BC:',e&&e.message||e));
  // p57 — Theo dõi 5 BC vận hành tệ nhất (cần _D/_FD + _agingRows + _CC_BCAM + tonlc_hist_seed.json/gtc_live.json)
  buildWatchPage().catch(e=>console.warn('Theo dõi 5 BC tệ nhất:',e&&e.message||e));
+ // p58 — ODR TTS 7 BC tệ nhất (cần _D.odrBC + _CC_BCAM + sheet đơn fail p54)
+ buildOdr7Page().catch(e=>console.warn('ODR 7 BC tệ nhất:',e&&e.message||e));
  buildBatThuongPage().catch(e=>console.warn('BC bất thường:',e&&e.message||e));
  // p45 — Bưu Cục Bất Ổn (Vùng tự set %GTC Total<60%) (cần _D/_FD + _agingRows + _CC_BCAM)
  buildBatOnVungPage().catch(e=>console.warn('BC bất ổn Vùng:',e&&e.message||e));
