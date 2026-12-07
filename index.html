@@ -6921,39 +6921,63 @@ async function buildBacklogExportPage(){
  }
 }
 async function exportBacklogXlsx(btn){
+ // ExcelJS (có định dạng: tiêu đề navy chữ trắng đậm, dòng zebra, số căn giữa, dòng TỔNG, lọc + cố định tiêu đề). SheetJS bản free KHÔNG ghi được style.
  const B=window._BKX; if(!B||!B.rows.length){alert('Chưa có dữ liệu để xuất.');return;}
  const old=btn?btn.innerHTML:''; if(btn){btn.disabled=true;btn.innerHTML='⏳ Đang tạo file...';}
  try{
-  if(!window.XLSX){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=()=>rej(new Error('Không tải được thư viện xuất Excel — kiểm tra mạng rồi thử lại.'));setTimeout(()=>rej(new Error('Tải thư viện Excel quá thời gian')),15000);document.head.appendChild(s);});}
-  const X=window.XLSX; const wb=X.utils.book_new();
+  if(!window.ExcelJS){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';s.onload=res;s.onerror=()=>rej(new Error('Không tải được thư viện xuất Excel — kiểm tra mạng rồi thử lại.'));setTimeout(()=>rej(new Error('Tải thư viện Excel quá thời gian')),20000);document.head.appendChild(s);});}
+  const wb=new ExcelJS.Workbook(); wb.creator='Dashboard XBG';
   const short=bc=>String(bc||'').replace(/^\([A-Z]+\)\s*/,'');
   const ORDER={a:0,g:1,t:2,s:3};
   const cmp=(x,y)=>x.am.localeCompare(y.am,'vi')||x.bc.localeCompare(y.bc,'vi')||ORDER[x.k]-ORDER[y.k]||x.ma.localeCompare(y.ma);
   const all=[...B.rows].sort(cmp);
   const stamp=[B.ordTime?'LC giao/LC trả/Trả shop lấy lúc '+B.ordTime+' (nhanh.ghn.vn)':'LC giao/LC trả/Trả shop: chưa có dữ liệu',B.agTime?'Aging theo snapshot sheet lúc '+B.agTime:'Aging: chưa có dữ liệu'].join(' · ');
-  const addSheet=(name,title,hdr,data,widths)=>{
-   const aoa=[[title],[stamp],[],hdr,...data]; const ws=X.utils.aoa_to_sheet(aoa);
-   ws['!cols']=widths.map(w=>({wch:w})); ws['!autofilter']={ref:X.utils.encode_range({s:{r:3,c:0},e:{r:3+data.length,c:hdr.length-1}})};
-   X.utils.book_append_sheet(wb,ws,name); return ws;};
-  // Tổng quan: AM × 4 loại, rồi BC × 4 loại
+  const fnt=(o)=>Object.assign({name:'Arial',size:11},o||{});
+  const fill=hex=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+hex}});
+  const th={style:'thin',color:{argb:'FFD0D7E2'}}, BD={top:th,left:th,bottom:th,right:th};
+  const CENTER={horizontal:'center',vertical:'middle',wrapText:true}, LEFT={horizontal:'left',vertical:'middle',wrapText:true};
+  const LOAICOL={'Aging > 8 ngày':'FEF3C7','Luân chuyển giao > 36h':'EDE9FE','Luân chuyển trả > 36h':'DBEAFE','Trả shop > 48h':'FEE2E2'};
+  const mk=(name,title,widths)=>{const ws=wb.addWorksheet(name,{views:[{showGridLines:false}],properties:{tabColor:{argb:'FF1F3864'}}});
+   widths.forEach((w,i)=>{ws.getColumn(i+1).width=w;});
+   ws.getCell('A1').value=title; ws.getCell('A1').font=fnt({bold:true,size:14,color:{argb:'FFC2410C'}}); ws.getRow(1).height=22;
+   ws.getCell('A2').value=stamp; ws.getCell('A2').font=fnt({size:10,color:{argb:'FF595959'}}); return ws;};
+  // put: bảng có tiêu đề navy; left = cột căn trái; bold = cột in đậm; tot = dòng TỔNG; loaiCol = cột tô màu theo loại backlog
+  const put=(ws,r0,hdr,data,o)=>{o=o||{}; const left=o.left||[],bold=o.bold||[];
+   hdr.forEach((h,j)=>{const c=ws.getCell(r0,j+1);c.value=h;c.font=fnt({bold:true,color:{argb:'FFFFFFFF'}});c.fill=fill('1F3864');c.alignment=CENTER;c.border=BD;});
+   ws.getRow(r0).height=34;
+   data.forEach((row,i)=>{const r=r0+1+i; row.forEach((v,j)=>{const c=ws.getCell(r,j+1);c.value=v;c.font=fnt({bold:bold.includes(j)});c.border=BD;c.alignment=left.includes(j)?LEFT:CENTER;
+     if(typeof v==='number'&&j>0&&!left.includes(j))c.numFmt='#,##0';
+     if(o.loaiCol===j&&LOAICOL[v])c.fill=fill(LOAICOL[v]); else if(i%2===0)c.fill=fill('F5F7FA');}); ws.getRow(r).height=18;});
+   let end=r0+data.length;
+   if(o.tot){end++;o.tot.forEach((v,j)=>{const c=ws.getCell(end,j+1);c.value=v;c.font=fnt({bold:true});c.fill=fill('DCE6F1');c.border=BD;c.alignment=left.includes(j)?LEFT:CENTER;if(typeof v==='number')c.numFmt='#,##0';});ws.getRow(end).height=20;}
+   if(o.filter){ws.autoFilter={from:{row:r0,column:1},to:{row:r0+data.length,column:hdr.length}};ws.views=[{state:'frozen',ySplit:r0,showGridLines:false}];}
+   return end+1;};
+  // ---- Tổng quan: AM × 4 loại, rồi Bưu Cục × 4 loại
   const piv=key=>{const P={};B.rows.forEach(r=>{const k=key(r);const o=P[k]||(P[k]={a:0,g:0,t:0,s:0});o[r.k]++;});return P;};
   const PA=piv(r=>r.am),PB=piv(r=>r.bc); const amOfBc={}; all.forEach(r=>{if(!amOfBc[r.bc])amOfBc[r.bc]=r.am;});
   const tot=o=>o.a+o.g+o.t+o.s; const S={a:0,g:0,t:0,s:0}; B.rows.forEach(r=>S[r.k]++);
-  const ov=[['TỔNG QUAN BACKLOG — AGING > 8 NGÀY · LUÂN CHUYỂN > 36H · TRẢ SHOP > 48H'],[stamp],[],['AM','Aging > 8 ngày','LC giao > 36h','LC trả > 36h','Trả shop > 48h','Tổng đơn'],
-   ...Object.keys(PA).sort((x,y)=>tot(PA[y])-tot(PA[x])||x.localeCompare(y,'vi')).map(k=>[k,PA[k].a,PA[k].g,PA[k].t,PA[k].s,tot(PA[k])]),
-   ['TỔNG',S.a,S.g,S.t,S.s,tot(S)],[],['THEO BƯU CỤC'],['Bưu Cục','AM','Aging > 8 ngày','LC giao > 36h','LC trả > 36h','Trả shop > 48h','Tổng đơn'],
-   ...Object.keys(PB).sort((x,y)=>tot(PB[y])-tot(PB[x])||x.localeCompare(y,'vi')).map(k=>[short(k),amOfBc[k]||'',PB[k].a,PB[k].g,PB[k].t,PB[k].s,tot(PB[k])]),
-   ['TỔNG','',S.a,S.g,S.t,S.s,tot(S)]];
-  const w0=X.utils.aoa_to_sheet(ov); w0['!cols']=[{wch:26},{wch:24},{wch:16},{wch:16},{wch:16},{wch:16},{wch:12}]; X.utils.book_append_sheet(wb,w0,'Tổng quan');
-  // Tổng hợp
-  addSheet('Tổng hợp','TỔNG HỢP TOÀN BỘ ĐƠN BACKLOG — AM · BƯU CỤC · MÃ ĐƠN · LOẠI BACKLOG',['STT','AM','Bưu Cục','Mã đơn','Loại backlog','Mốc / nhóm ngày'],all.map((r,i)=>[i+1,r.am,short(r.bc),r.ma,r.loai,r.c1]),[7,24,22,24,28,22]);
-  const cat=(name,title,k,hdr,fn,w)=>{const L=all.filter(r=>r.k===k); addSheet(name,title,['STT',...hdr],L.map((r,i)=>[i+1,...fn(r)]),w);};
+  const w0=mk('Tổng quan','TỔNG QUAN BACKLOG — AGING > 8 NGÀY · LUÂN CHUYỂN > 36H · TRẢ SHOP > 48H',[26,24,16,16,16,16,13]);
+  let nx=put(w0,4,['AM','Aging > 8 ngày','LC giao > 36h','LC trả > 36h','Trả shop > 48h','Tổng đơn'],
+   Object.keys(PA).sort((x,y)=>tot(PA[y])-tot(PA[x])||x.localeCompare(y,'vi')).map(k=>[k,PA[k].a,PA[k].g,PA[k].t,PA[k].s,tot(PA[k])]),
+   {left:[0],bold:[5],tot:['TỔNG',S.a,S.g,S.t,S.s,tot(S)]});
+  nx++; w0.getCell(nx,1).value='THEO BƯU CỤC'; w0.getCell(nx,1).font=fnt({bold:true,size:12,color:{argb:'FFC2410C'}}); nx++;
+  put(w0,nx,['Bưu Cục','AM','Aging > 8 ngày','LC giao > 36h','LC trả > 36h','Trả shop > 48h','Tổng đơn'],
+   Object.keys(PB).sort((x,y)=>tot(PB[y])-tot(PB[x])||x.localeCompare(y,'vi')).map(k=>[short(k),amOfBc[k]||'',PB[k].a,PB[k].g,PB[k].t,PB[k].s,tot(PB[k])]),
+   {left:[0,1],bold:[6],tot:['TỔNG','',S.a,S.g,S.t,S.s,tot(S)]});
+  // ---- Tổng hợp + 4 sheet hạng mục
+  const wT=mk('Tổng hợp','TỔNG HỢP TOÀN BỘ ĐƠN BACKLOG — AM · BƯU CỤC · MÃ ĐƠN · LOẠI BACKLOG',[7,24,22,24,28,22]);
+  put(wT,4,['STT','AM','Bưu Cục','Mã đơn','Loại backlog','Mốc / nhóm ngày'],all.map((r,i)=>[i+1,r.am,short(r.bc),r.ma,r.loai,r.c1]),{left:[1,2,3,4,5],loaiCol:4,filter:true});
+  const cat=(name,title,k,hdr,fn,w)=>{const L=all.filter(r=>r.k===k); const ws=mk(name,title,w);
+   put(ws,4,['STT',...hdr],L.map((r,i)=>[i+1,...fn(r)]),{left:hdr.map((_,i)=>i+1),loaiCol:4,filter:true});};
   cat('Aging > 8 ngày','ĐƠN AGING > 8 NGÀY (NHÓM NGÀY TỪ 8 NGÀY TRỞ LÊN)','a',['AM','Bưu Cục','Mã đơn','Loại backlog','Nhóm ngày','Tệp khách','Số ngày aging','Thời điểm nhập BC'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1,r.c2,r.sn,r.nhap],[7,24,22,24,28,18,16,14,20]);
   cat('LC giao > 36h','ĐƠN LUÂN CHUYỂN GIAO > 36H','g',['AM','Bưu Cục','Mã đơn','Loại backlog','Mốc tồn'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1],[7,24,22,24,28,16]);
   cat('LC trả > 36h','ĐƠN LUÂN CHUYỂN TRẢ > 36H','t',['AM','Bưu Cục','Mã đơn','Loại backlog','Mốc tồn'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1],[7,24,22,24,28,16]);
   cat('Trả shop > 48h','ĐƠN TRẢ SHOP > 48H','s',['AM','Bưu Cục','Mã đơn','Loại backlog','Mốc tồn'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1],[7,24,22,24,28,16]);
   const d=new Date(); const dd=String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear();
-  X.writeFile(wb,'Backlog_Aging8_LC36h_TraShop48h_'+dd+'.xlsx');
+  const buf=await wb.xlsx.writeBuffer();
+  const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Backlog_Aging8_LC36h_TraShop48h_'+dd+'.xlsx';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
  }catch(e){alert('Lỗi xuất Excel: '+(e&&e.message||e));}
  finally{if(btn){btn.disabled=false;btn.innerHTML=old;}}
 }
