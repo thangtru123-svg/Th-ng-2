@@ -6909,7 +6909,7 @@ async function buildBacklogExportPage(){
     <button style="background:#fff;color:#16A34A;border:1px solid #16A34A;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="buildBacklogExportPage()">🔄 Tải lại số liệu</button></div></div>
    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px">${kpi('⏳','Aging &gt; 8 ngày',T.a,'#B45309')}${kpi('🔁','LC giao &gt; 36h',T.g,'#7C3AED')}${kpi('🔁','LC trả &gt; 36h',T.t,'#7C3AED')}${kpi('↩️','Trả shop &gt; 48h',T.s,'#DC2626')}</div>
    <div style="margin:0 0 14px"><button id="bkxBtn" style="${btnS}" onclick="exportBacklogXlsx(this)">📥 Xuất file Excel (${nf(T.tot)} đơn)</button>
-    <span style="font-size:12px;color:var(--text-sub);margin-left:10px">File gồm: Tổng quan · Tổng hợp · Aging &gt; 8 ngày · LC giao &gt; 36h · LC trả &gt; 36h · Trả shop &gt; 48h</span></div>
+    <span style="font-size:12px;color:var(--text-sub);margin-left:10px">File gồm: Tổng quan · Tổng hợp · mỗi AM 1 sheet riêng (Bưu Cục – Mã đơn – Loại backlog)</span></div>
    ${warns.length?`<div class="analysis-box" style="margin-bottom:14px;line-height:1.7;color:#B45309">${warns.map(w=>'⚠️ '+w).join('<br>')}</div>`:''}
    <div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">👤</div>Tổng đơn theo AM</div></div><div class="table-wrap" style="overflow-x:auto">${tbl}</div>
     <div class="analysis-box" style="margin-top:12px;line-height:1.7">• LC giao / LC trả / Trả shop: ${ordTime?'lấy lúc <b>'+esc(ordTime)+'</b> (Action quét 30 phút/lần, từ trang Tồn đọng luân chuyển / Tồn đọng lấy-giao-trả của GHN).':'<b>chưa có dữ liệu</b>.'}<br>
@@ -6967,12 +6967,19 @@ async function exportBacklogXlsx(btn){
   // ---- Tổng hợp + 4 sheet hạng mục
   const wT=mk('Tổng hợp','TỔNG HỢP TOÀN BỘ ĐƠN BACKLOG — AM · BƯU CỤC · MÃ ĐƠN · LOẠI BACKLOG',[7,24,22,24,28,22]);
   put(wT,4,['STT','AM','Bưu Cục','Mã đơn','Loại backlog','Mốc / nhóm ngày'],all.map((r,i)=>[i+1,r.am,short(r.bc),r.ma,r.loai,r.c1]),{left:[1,2,3,4,5],loaiCol:4,filter:true});
-  const cat=(name,title,k,hdr,fn,w)=>{const L=all.filter(r=>r.k===k); const ws=mk(name,title,w);
-   put(ws,4,['STT',...hdr],L.map((r,i)=>[i+1,...fn(r)]),{left:hdr.map((_,i)=>i+1),loaiCol:4,filter:true});};
-  cat('Aging > 8 ngày','ĐƠN AGING > 8 NGÀY (NHÓM NGÀY TỪ 8 NGÀY TRỞ LÊN)','a',['AM','Bưu Cục','Mã đơn','Loại backlog','Nhóm ngày','Tệp khách','Số ngày aging','Thời điểm nhập BC'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1,r.c2,r.sn,r.nhap],[7,24,22,24,28,18,16,14,20]);
-  cat('LC giao > 36h','ĐƠN LUÂN CHUYỂN GIAO > 36H','g',['AM','Bưu Cục','Mã đơn','Loại backlog','Mốc tồn'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1],[7,24,22,24,28,16]);
-  cat('LC trả > 36h','ĐƠN LUÂN CHUYỂN TRẢ > 36H','t',['AM','Bưu Cục','Mã đơn','Loại backlog','Mốc tồn'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1],[7,24,22,24,28,16]);
-  cat('Trả shop > 48h','ĐƠN TRẢ SHOP > 48H','s',['AM','Bưu Cục','Mã đơn','Loại backlog','Mốc tồn'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1],[7,24,22,24,28,16]);
+  // ---- Mỗi AM 1 sheet (thay cho 4 sheet hạng mục): Bưu Cục · Mã đơn · Loại backlog · Mốc · Ghi chú
+  const byAm={}; all.forEach(r=>{(byAm[r.am]||(byAm[r.am]=[])).push(r);});
+  const usedNames=new Set(['Tổng quan','Tổng hợp']);
+  Object.keys(byAm).sort((x,y)=>x.localeCompare(y,'vi')).forEach(am=>{
+   const L=byAm[am]; let nm=String(am).replace(/[\\\/\?\*\[\]:]/g,' ').trim().slice(0,31)||'AM'; let n2=nm,q=2;
+   while(usedNames.has(n2.toLowerCase())||usedNames.has(n2)){const suf=' ('+(q++)+')'; n2=nm.slice(0,31-suf.length)+suf;} usedNames.add(n2);
+   const ws=mk(n2,'BACKLOG CỦA AM: '+String(am).toUpperCase(),[7,24,24,26,18,40]);
+   const c={a:0,g:0,t:0,s:0}; L.forEach(r=>c[r.k]++);
+   ws.getCell('A3').value='Tổng '+L.length.toLocaleString('vi-VN')+' đơn:  Aging > 8 ngày '+c.a+'  ·  LC giao > 36h '+c.g+'  ·  LC trả > 36h '+c.t+'  ·  Trả shop > 48h '+c.s;
+   ws.getCell('A3').font=fnt({bold:true,size:11,color:{argb:'FF1F3864'}});
+   const note=r=>r.k==='a'?[r.c2,r.sn?'aging '+r.sn+' ngày':'',r.nhap?'nhập BC '+r.nhap:''].filter(Boolean).join(' · '):'';
+   put(ws,4,['STT','Bưu Cục','Mã đơn','Loại backlog','Mốc / nhóm ngày','Ghi chú'],L.map((r,i)=>[i+1,short(r.bc),r.ma,r.loai,r.c1,note(r)]),{left:[1,2,3,4,5],loaiCol:3,filter:true});
+  });
   const d=new Date(); const dd=String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear();
   const buf=await wb.xlsx.writeBuffer();
   const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
