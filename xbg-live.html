@@ -596,7 +596,7 @@ document.getElementById('refresh').onclick=async function(){
 var _n1loaded=false, _scanning=false;
 // ===== Báo cáo 2 Bưu Cục (Đông Kinh · Bình Gia) — 2 sub-tab, bắn khác giờ =====
 var _BCREP=null, _BCSHEET=null, _BCGT=null, _bcSheetTried=false, _bcSub='1';
-var _BC_TG_TOKEN='7471088067:AAGje2KrjUTzlkIiU05h1bm21IUkB0J2J0s', _BC_GK=1747498029; // DM @thangquada
+var _BC_TG_TOKEN='7471088067:AAGje2KrjUTzlkIiU05h1bm21IUkB0J2J0s', _BC_GK=1747498029; // DM @thangvohinh
 var _BCNAMES=['(LSO) Đông Kinh','(LSO) Bình Gia'];
 function bcSub(which){ _bcSub=which; var one=which==='1';
   document.getElementById('bcSubBtn1').classList.toggle('on',one);
@@ -650,7 +650,7 @@ async function renderBcrep(){
       '<div style="font-weight:800;color:#C2410C;font-size:13px;margin:2px 0 6px">① Total các đơn cần phải giao</div>'+_bcAppTbl(hubs,S,false,_BCGT)+
       '<div style="font-weight:800;color:#C2410C;font-size:13px;margin:12px 0 6px">② Total các đơn TTS cần phải giao</div>'+_bcAppTbl(hubs,S,true,_BCGT)+
     '</div>'+
-    '<button onclick="sendBcrep1TG(this)" style="margin-top:12px;width:100%;padding:11px;border:none;border-radius:11px;background:linear-gradient(180deg,#29a3e0,#1e8fcc);color:#fff;font-weight:800;font-size:14px">📤 Bắn Báo cáo 1 (bảng → @thangquada)</button></div>';
+    '<button onclick="sendBcrep1TG(this)" style="margin-top:12px;width:100%;padding:11px;border:none;border-radius:11px;background:linear-gradient(180deg,#29a3e0,#1e8fcc);color:#fff;font-weight:800;font-size:14px">📤 Bắn Báo cáo 1 (bảng → @thangvohinh)</button></div>';
   // --- Sub-tab ② Tồn đọng: từng BC + preview gộp + nút bắn gộp ---
   function kv(l,v){ return '<div class="kv"><span>'+l+'</span><span class="v" style="'+((+v||0)>0?'color:#ff5d6c':'')+'">'+vn(v)+' đơn</span></div>'; }
   var h2='';
@@ -662,7 +662,7 @@ async function renderBcrep(){
   });
   var summed=_bcAppSummed(byName,S,H);
   h2+='<div class="card" style="border:1px dashed var(--orange)"><div class="lbl" style="color:var(--orange)">📤 Nội dung sẽ bắn (gộp 2 BC)</div><div style="font-size:13px;line-height:1.7;margin-top:6px">'+summed.replace(/\n/g,'<br>')+'</div>'+
-    '<button onclick="sendBcrep2TG(this)" style="margin-top:12px;width:100%;padding:11px;border:none;border-radius:11px;background:linear-gradient(180deg,#29a3e0,#1e8fcc);color:#fff;font-weight:800;font-size:14px">📤 Bắn Báo cáo 2 (gộp → @thangquada)</button></div>';
+    '<button onclick="sendBcrep2TG(this)" style="margin-top:12px;width:100%;padding:11px;border:none;border-radius:11px;background:linear-gradient(180deg,#29a3e0,#1e8fcc);color:#fff;font-weight:800;font-size:14px">📤 Bắn Báo cáo 2 (gộp → @thangvohinh)</button></div>';
   b2.innerHTML=h2;
   bcSub(_bcSub);
 }
@@ -682,7 +682,7 @@ async function _bcCapture(srcId){
 async function _bcTgSendPhoto(blob,caption){ var fd=new FormData(); fd.append('chat_id',_BC_GK); fd.append('caption',caption); fd.append('parse_mode','HTML'); fd.append('photo',blob,'baocao1.png'); return fetch('https://api.telegram.org/bot'+_BC_TG_TOKEN+'/sendPhoto',{method:'POST',body:fd}).then(function(r){return r.json();}); }
 async function sendBcrep1TG(btn){
   if(!_BCREP||!_BCREP.hubs){alert('Chưa có dữ liệu.');return;}
-  if(!confirm('Bắn Báo cáo 1 (bảng cần giao) lên Telegram @thangquada?'))return;
+  if(!confirm('Bắn Báo cáo 1 (bảng cần giao) lên Telegram @thangvohinh?'))return;
   var H=_BCREP.hourVN!=null?_BCREP.hourVN:new Date().getHours();
   var ot=btn.textContent; btn.disabled=true; btn.textContent='⏳ Đang chụp & bắn…';
   try{ var blob=await _bcCapture('bcCap1'); if(!blob)throw new Error('không chụp được bảng');
@@ -693,7 +693,7 @@ async function sendBcrep1TG(btn){
 }
 async function sendBcrep2TG(btn){
   if(!_BCREP||!_BCREP.hubs){alert('Chưa có dữ liệu.');return;}
-  if(!confirm('Bắn Báo cáo 2 (gộp 2 BC) lên Telegram @thangquada?'))return;
+  if(!confirm('Bắn Báo cáo 2 (gộp 2 BC) lên Telegram @thangvohinh?'))return;
   if(!_bcSheetTried){ try{var j=await fetch('/api/bc-report-sheet?t='+Date.now()).then(function(r){return r.json();}); if(j&&j.ok)_BCSHEET=j.bc;}catch(e){} _bcSheetTried=true; }
   var S=function(n){return (_BCSHEET&&_BCSHEET[n])||{};};
   var H=_BCREP.hourVN!=null?_BCREP.hourVN:new Date().getHours();

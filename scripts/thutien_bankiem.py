@@ -17,7 +17,7 @@ INPUT = os.environ.get('THUTIEN_INPUT')   # dữ liệu đã quét bằng Chrome
 if not SES and not os.environ.get('THUTIEN_FIXTURE') and not INPUT: print('THIEU env GHN_SESSION (hoac THUTIEN_INPUT)'); sys.exit(1)
 TG_TOKEN = os.environ.get('TG_TOKEN') or '7471088067:AAGje2KrjUTzlkIiU05h1bm21IUkB0J2J0s'
 TG_GROUP = int(os.environ.get('TG_CHAT') or -1003802272887)   # nhóm XBG; topic "Vấn đề chung" = General → không kèm thread
-TG_ADMIN = 1747498029                                          # @thangquada
+TG_ADMIN = 1747498029                                          # @thangvohinh
 TINH = ['Lạng Sơn', 'Quảng Ninh']
 DRY = '--dry' in sys.argv
 OUT = sys.argv[sys.argv.index('--dry') + 1] if DRY and len(sys.argv) > sys.argv.index('--dry') + 1 else os.path.join(ROOT, 'out_thutien')
@@ -29,7 +29,7 @@ vnow = lambda: datetime.datetime.utcnow() + datetime.timedelta(hours=7)
 _n = vnow(); _m = _n.hour * 60 + _n.minute
 IN_WIN = (23 * 60 <= _m < 23 * 60 + 45)   # khung chốt đại nhân đặt: quét trong 23h00–23h30 (nới tới 23h45 vì workflow khởi động trễ vài phút sau khi cron ngoài kích hoạt)
 _dd = (_n - datetime.timedelta(days=1)) if _n.hour < 6 else _n
-GROUP_MODE = (not DRY) and (bool(os.environ.get('TG_CHAT')) or (EVENT in ('schedule', 'workflow_dispatch') and IN_WIN))   # trong khung → bắn nhóm; chạy tay NGOÀI khung = chạy thử → chỉ DM @thangquada
+GROUP_MODE = (not DRY) and (bool(os.environ.get('TG_CHAT')) or (EVENT in ('schedule', 'workflow_dispatch') and IN_WIN))   # trong khung → bắn nhóm; chạy tay NGOÀI khung = chạy thử → chỉ DM @thangvohinh
 if EVENT == 'schedule' and not IN_WIN and not DRY:
     print(f'[thutien] lịch GitHub chạy TRỄ quá khung 23h00–23h45 (bây giờ {_n:%H:%M}) → bỏ qua, không bắn.'); sys.exit(0)
 if GROUP_MODE:
@@ -193,7 +193,7 @@ ERR_LN = ('\n⚠️ Không quét được ' + str(len(errs)) + ' BC (lỗi GHN):
 HDR1 = f'💵 <b>THU TIỀN - BẮN KIỂM — LẠNG SƠN + QUẢNG NINH</b>\n🕒 Chốt {STAMP}\n\n'
 HDR2 = f'📷 <b>Tình trạng BẮN KIỂM</b> — chốt {STAMP}\n\n'
 # Tag @AM (đại nhân cấp 15/11/2026) — mỗi chú thích tag đúng các AM còn tồn ở mục đó, ĐẶT CUỐI chú thích (khớp _amTags trong index.html)
-AM_TG = {'Phạm Đức Thắng': 'thangquada', 'Chu Mạnh Dũng': 'DUNG_AM', 'Vi Văn Trịnh': 'trinhvv', 'Cao Xuân Minh': 'CaoXuanMinh', 'Vũ Hồng Thái': 'thai4568',
+AM_TG = {'Phạm Đức Thắng': 'thangvohinh', 'Chu Mạnh Dũng': 'DUNG_AM', 'Vi Văn Trịnh': 'trinhvv', 'Cao Xuân Minh': 'CaoXuanMinh', 'Vũ Hồng Thái': 'thai4568',
          'Nguyễn Phú Hưởng': 'NguyenphuHuongz3sz3', 'Lê Văn Lâm': 'lailalamday', 'Trần Thu Ba': 'ThuBaTheMoon', 'Cao Văn Đức': 'Duc_QN', 'Hạ Thị Lan Anh': 'mslananh8x'}
 def am_tags(rows):
     out = []
@@ -206,7 +206,7 @@ def cap_tags(cap, tags): return (cap[:1020 - len(tags) - 2] + '\n\n' + tags) if 
 PARTS = []   # (ảnh, chú thích, tag AM)
 if PT: PARTS.append((IMG1, HDR1 + LN_PT + ('' if BK else '\n' + LN_BK), am_tags(PT)))
 if BK: PARTS.append((IMG2, (HDR2 if PT else HDR1 + LN_PT + '\n\n') + LN_BK, am_tags(BK)))
-CAP = (HDR1 + LN_PT + '\n' + LN_BK + ERR_LN)[:1020]   # dùng cho tin chữ (cả hai mục xong hết) / log / báo @thangquada khi 0 dòng
+CAP = (HDR1 + LN_PT + '\n' + LN_BK + ERR_LN)[:1020]   # dùng cho tin chữ (cả hai mục xong hết) / log / báo @thangvohinh khi 0 dòng
 
 def tg(method, fields, files=None):
     if 'caption' in fields or 'text' in fields: fields = {**fields, 'parse_mode': 'HTML', 'disable_web_page_preview': 'true'}
@@ -230,8 +230,8 @@ def tg(method, fields, files=None):
 [print(re.sub(r'<[^>]+>', '', cap_tags(c + (ERR_LN if k == 0 else ''), t)) + '\n-----') for k, (_, c, t) in enumerate(PARTS)] or print(re.sub(r'<[^>]+>', '', CAP))
 if DRY: print('DRY — không gửi'); sys.exit(0)
 chat = TG_GROUP if GROUP_MODE else TG_ADMIN
-if not GROUP_MODE: print('[thutien] CHẠY THỬ (ngoài khung chốt) → gửi riêng @thangquada')
-# Không có dòng nào + không lỗi = có thể thật sự xong hết, nhưng cũng là dấu hiệu token trả rỗng → không tự khẳng định với nhóm, chỉ báo @thangquada kiểm tra
+if not GROUP_MODE: print('[thutien] CHẠY THỬ (ngoài khung chốt) → gửi riêng @thangvohinh')
+# Không có dòng nào + không lỗi = có thể thật sự xong hết, nhưng cũng là dấu hiệu token trả rỗng → không tự khẳng định với nhóm, chỉ báo @thangvohinh kiểm tra
 if n_rows == 0 and chat == TG_GROUP:
     chat = TG_ADMIN; CAP = 'KIỂM TRA: quét Thu tiền - Bắn kiểm ra 0 dòng ở cả ' + str(hubs_ok) + ' BC. Có thể toàn vùng đã xong, cũng có thể token GHN trả rỗng — đại nhân xem lại rồi mới báo nhóm.\n' + CAP
 sent = []

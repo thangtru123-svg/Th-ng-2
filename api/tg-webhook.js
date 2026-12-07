@@ -14,7 +14,7 @@ export default async function handler(req, res) {
     if (typeof u === "string") { try { u = JSON.parse(u); } catch (e) { u = {}; } }
     const m = (u && u.message) || {};
     const frm = ((m.from || {}).username || "").toLowerCase();
-    // DM riêng với bot từ @anhthuvu123: báo chat_id về @thangquada để gắn vào dashboard (p51 "Tình hình BC N-1")
+    // DM riêng với bot từ @anhthuvu123: báo chat_id về @thangvohinh để gắn vào dashboard (p51 "Tình hình BC N-1")
     if (m.chat && m.chat.type === "private" && frm === "anhthuvu123") {
       const send = (chat_id, text) => fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id, text })

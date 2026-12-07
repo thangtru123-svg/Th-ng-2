@@ -335,7 +335,7 @@ const TG_PICKUP_THREAD = 7; // topic "Pickup / Luân chuyển"
 const TG_TTS_THREAD   = 3; // topic "TTS - Vận hành"
 const TG_VANDE_THREAD = null; // topic "Vấn đề chung" = General topic → gửi KHÔNG kèm thread (thread 1 báo "not found")
 /* Tag @AM trên Telegram (đại nhân cấp 15/11/2026) — tin theo AM/BC thì tag đúng các AM liên quan ở CUỐI tin */
-const AM_TG={'Phạm Đức Thắng':'thangquada','Chu Mạnh Dũng':'DUNG_AM','Vi Văn Trịnh':'trinhvv','Cao Xuân Minh':'CaoXuanMinh','Vũ Hồng Thái':'thai4568','Nguyễn Phú Hưởng':'NguyenphuHuongz3sz3','Lê Văn Lâm':'lailalamday','Trần Thu Ba':'ThuBaTheMoon','Cao Văn Đức':'Duc_QN','Hạ Thị Lan Anh':'mslananh8x'};
+const AM_TG={'Phạm Đức Thắng':'thangvohinh','Chu Mạnh Dũng':'DUNG_AM','Vi Văn Trịnh':'trinhvv','Cao Xuân Minh':'CaoXuanMinh','Vũ Hồng Thái':'thai4568','Nguyễn Phú Hưởng':'NguyenphuHuongz3sz3','Lê Văn Lâm':'lailalamday','Trần Thu Ba':'ThuBaTheMoon','Cao Văn Đức':'Duc_QN','Hạ Thị Lan Anh':'mslananh8x'};
 // names: mảng tên AM (mỗi phần tử có thể là "A, B"); trả "@a @b" không trùng, giữ thứ tự xuất hiện; tên chưa có @ thì bỏ qua
 function _amTags(names){const out=[];(names||[]).forEach(n=>String(n==null?'':n).split(/[,;]/).forEach(x=>{const h=AM_TG[x.trim()];if(h&&!out.includes('@'+h))out.push('@'+h);}));return out.join(' ');}
 // ghép chú thích ≤1020 ký tự mà KHÔNG cắt mất dòng tag ở cuối
@@ -3229,12 +3229,12 @@ async function sendAllToTelegram(){
   }else{
    if(btn){btn.innerHTML='✅ Đã gửi xong!';setTimeout(()=>{btn.innerHTML='<span id="tgSidebarIcon">📤</span> Bắn dữ liệu lên Telegram';btn.disabled=false;},3000);}
   }
-  // Đại nhân dặn (06/11): bắn đồng loạt xong mà ĐÃ bắn báo cáo cho @anhthuvu123 → nhắn riêng @thangquada xác nhận
+  // Đại nhân dặn (06/11): bắn đồng loạt xong mà ĐÃ bắn báo cáo cho @anhthuvu123 → nhắn riêng @thangvohinh xác nhận
   if((_tv1Res&&_tv1Res.n>0)||(_tv2Res&&_tv2Res.n>0)){
    try{
     const _t2n=((window._TINHHINH&&window._TINHHINH.rows)||[]).filter(r=>!r.noData&&r.send).map(r=>r.bc);
     await _tgSend(GK_TG,undefined,`Đã bắn xong cho Thư Vũ (@anhthuvu123):\n• Tin 1 — GTC 9h: ${_tv1Res&&_tv1Res.n>0?_tv1Res.n+' BC diện chị nằm trong top 10 GTC N-1 thấp nhất Vùng':'không có BC diện chị nào trong top 10 thấp nhất Vùng nên không bắn'}\n• Tin 2 — Năng suất 10h: ${_tv2Res&&_tv2Res.n>0?_tv2Res.n+' BC — '+_t2n.join(', '):'không có BC nào <'+TINHHINH_NGUONG+'% nên không bắn'}.`);
-   }catch(_e){console.warn('Nhắn xác nhận @thangquada lỗi:',_e&&_e.message);}
+   }catch(_e){console.warn('Nhắn xác nhận @thangvohinh lỗi:',_e&&_e.message);}
   }
  }catch(e){
   console.error('sendAllToTelegram error:',e);
@@ -4592,7 +4592,7 @@ async function sendTruyThuToTelegram(btn){
 /* ===== p39: BÁO CÁO GTC KHU VỰC 13 BƯU CỤC ===== */
 const GK_SID='1Ec4qUpehq5ruroCTmw20cRDzkQiGmj9GLpS5f18UFE8';
 const GK_NS_GID='1723871284', GK_DB_GID='1185230434';
-const GK_TG=1747498029; // DM @thangquada
+const GK_TG=1747498029; // DM @thangvohinh
 const GK_BCS=['(HPH) An Hải','(HDU) Kẻ Sặt','(HPH) Hồng An','(QNI) Cao Xanh','(HDU) Phú Thái','(HDU) Tân Hưng','(HDU) Tứ Kỳ','(HPH) Hải An 2','(BGI) Tân Yên','(HDU) Chu Văn An','(BGI) Yên Dũng','(HPH) Lưu Kiếm','(BGI) Lục Nam'];
 function _gkEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function _gkNum(s){const v=parseFloat((s==null?'':String(s)).replace(/,/g,''));return isFinite(v)?v:0;}
@@ -5905,7 +5905,7 @@ async function _tvSendMsgs(msgs,chatId){
   await new Promise(r=>setTimeout(r,650));
  }
 }
-/* Tin 1/2: chatId mặc định = Thư Vũ; truyền GK_TG để GỬI THỬ cho @thangquada. silent=true: dùng cho "Bắn tất cả" (ném lỗi, không alert). */
+/* Tin 1/2: chatId mặc định = Thư Vũ; truyền GK_TG để GỬI THỬ cho @thangvohinh. silent=true: dùng cho "Bắn tất cả" (ném lỗi, không alert). */
 async function sendTin1ThuVu(btn,silent,chatId){
  const _t=btn?btn.textContent:''; if(btn){btn.disabled=true;btn.textContent='⏳ Đang bắn...';}
  try{
@@ -5913,7 +5913,7 @@ async function sendTin1ThuVu(btn,silent,chatId){
   const T=await _tvLoadTop10(); const msgs=_tvTin1Msgs(T);
   if(!msgs.length){if(silent)return {ok:true,n:0}; alert('Không có BC diện chị Thư nào nằm trong 10 BC GTC N-1 thấp nhất Vùng — không bắn Tin 1.');return {ok:true,n:0};}
   await _tvSendMsgs(msgs,dest);
-  if(!silent)alert('✅ Đã bắn Tin 1 ('+T.keep.length+' BC, '+msgs.length+' tin) cho '+(dest===TG_ANHTHU_ID?'@anhthuvu123':'@thangquada (gửi thử)')+'.');
+  if(!silent)alert('✅ Đã bắn Tin 1 ('+T.keep.length+' BC, '+msgs.length+' tin) cho '+(dest===TG_ANHTHU_ID?'@anhthuvu123':'@thangvohinh (gửi thử)')+'.');
   return {ok:true,n:T.keep.length,msgs:msgs.length};
  }catch(e){ if(silent)throw e; alert('Lỗi bắn Tin 1: '+(e&&e.message||e)); }
  finally{ if(btn){btn.disabled=false;btn.textContent=_t;} }
@@ -5928,7 +5928,7 @@ async function sendTin2ThuVu(btn,silent,chatId){
   if(!msgs.length){if(silent)return {ok:true,n:0}; alert('Không có BC nào có %GTC N-1 < '+TINHHINH_NGUONG+'% — không bắn Tin 2.');return {ok:true,n:0};}
   await _tvSendMsgs(msgs,dest);
   const n=window._TINHHINH.rows.filter(r=>!r.noData&&r.send).length;
-  if(!silent)alert('✅ Đã bắn Tin 2 ('+n+' BC, '+msgs.length+' tin) cho '+(dest===TG_ANHTHU_ID?'@anhthuvu123':'@thangquada (gửi thử)')+'.');
+  if(!silent)alert('✅ Đã bắn Tin 2 ('+n+' BC, '+msgs.length+' tin) cho '+(dest===TG_ANHTHU_ID?'@anhthuvu123':'@thangvohinh (gửi thử)')+'.');
   return {ok:true,n,msgs:msgs.length};
  }catch(e){ if(silent)throw e; alert('Lỗi bắn Tin 2: '+(e&&e.message||e)); }
  finally{ if(btn){btn.disabled=false;btn.textContent=_t;} }
@@ -5953,7 +5953,7 @@ function _tvPanelHtml(){
   <div style="color:var(--text-sub);font-size:12px;margin:3px 0 9px;line-height:1.5">${sub}</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
    <button class="tg-inpage-btn" style="background:#475569;border-color:#475569" onclick="previewTinThuVu(${n},this)">👁 Xem trước</button>
-   <button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="sendTin${n}ThuVu(this,false,GK_TG)">🧪 Gửi thử @thangquada</button>
+   <button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="sendTin${n}ThuVu(this,false,GK_TG)">🧪 Gửi thử @thangvohinh</button>
    <button class="tg-inpage-btn" onclick="if(confirm('Bắn Tin ${n} cho Thư Vũ (@anhthuvu123)?'))sendTin${n}ThuVu(this,false)">📤 Bắn @anhthuvu123</button>
   </div>
   <pre id="tvPreview${n}" style="display:none;white-space:pre-wrap;font-family:inherit;font-size:12.5px;line-height:1.6;background:#F8FAFC;border:1px dashed var(--border);border-radius:8px;padding:10px 12px;margin:10px 0 0;max-height:420px;overflow:auto"></pre>
@@ -7215,7 +7215,7 @@ async function buildBcRep1Page(){
   el.innerHTML=`<div class="page-header"><div class="page-title">📋 Báo Cáo 1 — Các đơn cần phải giao</div>
    <div class="page-meta"><span style="color:var(--text-sub);font-size:13px"><b>(LSO) Đông Kinh</b> · <b>(LSO) Bình Gia</b> — Total + TTS. Đơn mới: ${rep.moiMode==='0-12h'?'0-6h+6-12h (chiều)':'0-6h (sáng)'}.</span>${_bcMetaChip(rep,H)}
    <button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="window._bcRep1Render&&window._bcRep1Render()">🔄 Tải lại</button>
-   <button class="tg-inpage-btn" onclick="sendBcRep1TG(this)">📤 Bắn Báo cáo 1 (bảng → @thangquada)</button>${serr?`<span style="color:#DC2626;font-size:12px">⚠️ Sheet lỗi: ${serr}</span>`:''}</div></div>
+   <button class="tg-inpage-btn" onclick="sendBcRep1TG(this)">📤 Bắn Báo cáo 1 (bảng → @thangvohinh)</button>${serr?`<span style="color:#DC2626;font-size:12px">⚠️ Sheet lỗi: ${serr}</span>`:''}</div></div>
    ${tripNA?'<div class="analysis-box" style="margin-bottom:12px">⚠️ GHN đang khoá chữ ký API chuyến đi (reqsig) — cột <b>Tổng gán / %Gán / Đơn tồn ngày N-1 / SL NVPTTT</b> tạm thời "không có dữ liệu" (—). Chưa gán, Đơn mới và <b>Đã gán chưa giao xong</b> (đơn đã vào chuyến nhưng chưa giao xong — số tồn hiện tại, <u>không phải</u> tổng gán trong ngày) vẫn cập nhật bình thường.</div>':''}
    <div id="bcrep1Capture" style="background:#fff;padding:6px 4px">
     <div style="font-weight:800;font-size:15px;color:var(--orange-dark);margin:6px 2px 7px">① Total các đơn cần phải giao</div>${_bcTbl(hubs,S,false,gt)}
@@ -7252,7 +7252,7 @@ async function buildBcRep2Page(){
   el.innerHTML=`<div class="page-header"><div class="page-title">📊 Báo Cáo 2 — Tồn đọng (Aging / 48h / LC / Hàng trả Shop)</div>
    <div class="page-meta"><span style="color:var(--text-sub);font-size:13px">Bắn Telegram sẽ <b>gộp tổng 2 Bưu Cục</b> thành 1 tin "AM Thắng báo cáo".</span>${_bcMetaChip(rep,H)}
    <button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="window._bcRep2Render&&window._bcRep2Render()">🔄 Tải lại</button>
-   <button class="tg-inpage-btn" onclick="sendBcRep2TG(this)">📤 Bắn Báo cáo 2 (gộp → @thangquada)</button>${serr?`<span style="color:#DC2626;font-size:12px">⚠️ Sheet lỗi: ${serr}</span>`:''}</div></div>
+   <button class="tg-inpage-btn" onclick="sendBcRep2TG(this)">📤 Bắn Báo cáo 2 (gộp → @thangvohinh)</button>${serr?`<span style="color:#DC2626;font-size:12px">⚠️ Sheet lỗi: ${serr}</span>`:''}</div></div>
    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:16px">${hubs.map(bc2Block).join('')}</div>
    <div class="card" style="background:#F8FAFC;border:1px dashed var(--orange)"><div style="font-weight:800;color:var(--orange-dark);margin-bottom:6px">📤 Nội dung sẽ bắn Telegram (gộp 2 BC):</div><div style="font-size:13.5px;line-height:1.75">${summed.replace(/\n/g,'<br>')}</div></div>
    ${serr?'<div class="analysis-box" style="margin-top:12px">⚠️ Aging lấy từ Sheet đang lỗi ('+serr+') — số realtime vẫn đúng.</div>':''}`;
@@ -7262,23 +7262,23 @@ async function buildBcRep2Page(){
 }
 async function sendBcRep1TG(btn){
  const C=_bcCache; if(!C||!C.rep){alert('Chưa có dữ liệu — mở trang và chờ tải.');return;}
- if(!confirm('Bắn Báo cáo 1 (bảng cần giao) lên Telegram @thangquada?'))return;
+ if(!confirm('Bắn Báo cáo 1 (bảng cần giao) lên Telegram @thangvohinh?'))return;
  if(btn){btn.dataset.t=btn.innerHTML;btn.disabled=true;btn.innerHTML='⏳ Đang bắn…';}
  try{ const blob=await _captureEl('bcrep1Capture',2,false); if(!blob)throw new Error('không chụp được bảng');
   await _tgSendPhoto(GK_TG,null,blob,'📋 <b>BÁO CÁO 1 — CÁC ĐƠN CẦN PHẢI GIAO</b> — mốc '+C.H+'h\n(LSO) Đông Kinh · (LSO) Bình Gia');
-  alert('Đã bắn Báo cáo 1 (bảng) lên @thangquada ✓');
+  alert('Đã bắn Báo cáo 1 (bảng) lên @thangvohinh ✓');
  }catch(e){ alert('Lỗi bắn TG: '+(e&&e.message||e)); }
- finally{ if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t||'📤 Bắn Báo cáo 1 (bảng → @thangquada)';} }
+ finally{ if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t||'📤 Bắn Báo cáo 1 (bảng → @thangvohinh)';} }
 }
 async function sendBcRep2TG(btn){
  const C=_bcCache; if(!C||!C.rep){alert('Chưa có dữ liệu — mở trang và chờ tải.');return;}
- if(!confirm('Bắn Báo cáo 2 (gộp 2 BC) lên Telegram @thangquada?'))return;
+ if(!confirm('Bắn Báo cáo 2 (gộp 2 BC) lên Telegram @thangvohinh?'))return;
  if(btn){btn.dataset.t=btn.innerHTML;btn.disabled=true;btn.innerHTML='⏳ Đang bắn…';}
  try{ const S=n=>(C.sheet&&C.sheet[n])||{}; const hubs=_bcHubs(C.rep);
   await _tgSend(GK_TG,null,_bcRep2Summed(hubs,S,C.H));
-  alert('Đã bắn Báo cáo 2 (gộp "AM Thắng báo cáo") lên @thangquada ✓');
+  alert('Đã bắn Báo cáo 2 (gộp "AM Thắng báo cáo") lên @thangvohinh ✓');
  }catch(e){ alert('Lỗi bắn TG: '+(e&&e.message||e)); }
- finally{ if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t||'📤 Bắn Báo cáo 2 (gộp → @thangquada)';} }
+ finally{ if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t||'📤 Bắn Báo cáo 2 (gộp → @thangvohinh)';} }
 }
 /* ===== ĐƠN TTS CÒN HẠN GIAO (đại nhân bổ sung 26/11) — sheet "Đơn TTS còn hạn giao" (file ODRFAIL_SHEET_ID, gid 1471152378; Data team cập nhật ~1 giờ/lần) =====
    Mỗi dòng = 1 đơn TTS còn hạn giao tại thời điểm snapshot (cột run_datetime). "Nhóm hạn": 2_hom_nay (hết hạn trong ngày) · 3_con_2 · 4_con_3 · 5_con_gt3 · 0_hoan_hoac_khac (hoàn/khác — KHÔNG tính còn hạn).
@@ -7482,7 +7482,7 @@ async function buildGKPage(){
     <div class="page-meta">
      <span style="background:var(--orange-light);color:var(--orange-dark);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">📅 Ngày số liệu: ${dl}</span>
      <button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="refreshGK(this)">🔄 Cập nhật dữ liệu</button>
-     <button class="tg-inpage-btn" onclick="sendGKToTelegram(this)">📤 Bắn Telegram (@thangquada)</button>
+     <button class="tg-inpage-btn" onclick="sendGKToTelegram(this)">📤 Bắn Telegram (@thangvohinh)</button>
     </div>
    </div>
    <div class="kpis" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
@@ -7515,13 +7515,13 @@ function _gkReportParts(){const data=window._GK;const dl=(data.date||'').split('
  if((cur+'\n\n'+tong).length>3900){parts.push(cur);cur=tong;}else cur+='\n\n'+tong;parts.push(cur);return parts;}
 async function sendGKToTelegram(btn){
  if(!window._GK){alert('Chưa có dữ liệu, bấm Cập nhật trước.');return;}
- if(!confirm('Bắn Báo cáo GTC khu vực 13 BC lên Telegram @thangquada?'))return;
+ if(!confirm('Bắn Báo cáo GTC khu vực 13 BC lên Telegram @thangvohinh?'))return;
  if(btn){btn.disabled=true;btn.dataset.t=btn.innerHTML;btn.innerHTML='⏳ Đang gửi…';}
  try{const parts=_gkReportParts();let ok=0;
   for(let i=0;i<parts.length;i++){const r=await _tgSend(GK_TG,undefined,parts[i]);if(!r||!r.ok)throw new Error('Phần '+(i+1)+' lỗi: '+((r&&r.description)||'?'));ok++;await new Promise(z=>setTimeout(z,500));}
-  alert('Đã bắn '+ok+'/'+parts.length+' tin Báo cáo GTC khu vực lên @thangquada ✓');
+  alert('Đã bắn '+ok+'/'+parts.length+' tin Báo cáo GTC khu vực lên @thangvohinh ✓');
  }catch(e){alert('Lỗi bắn Telegram: '+(e&&e.message||e));}
- finally{if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t||'📤 Bắn Telegram (@thangquada)';}}
+ finally{if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t||'📤 Bắn Telegram (@thangvohinh)';}}
 }
 
 /* ===== p46 — THU NHẬP NV (sheet Luong_NVBC) ===== */
@@ -10076,7 +10076,7 @@ const VY_BCS=['(BGI) Việt Yên','(BGI) Lạng Giang','(BGI) Lục Nam','(BGI) 
 let VY_BC=(VY_BCS.includes(localStorage.getItem('vy_bc')||''))?localStorage.getItem('vy_bc'):VY_BCS[0];
 const TG_BATON_BOT_CHAT=-5520203386; // group "BOT báo cáo bưu cục bất ổn"
 const VY_DFT_BC={'(BGI) Việt Yên':{trongTuyen:'Xã Hương Mai và Xã Việt Tiến với volume đơn mới về trung bình hàng ngày 180-230 đơn/day',ctvGoi:'Có',ctvGoiChiTiet:'Đang sử dụng 1 ID CTV gọi - Để NVXL gọi các đơn quá hạn, khách từ chối'}};
-const VY_TAG={'(BGI) Việt Yên':'@DuyenDP','(BGI) Lạng Giang':'@SUBG92','(BGI) Lục Nam':'@longlucngan','(BGI) Chũ':'@longlucngan','(BGI) Hiệp Hòa':'@SUBG92','(BGI) Nếnh':'@thangquada','(BGI) Yên Dũng':'@DUYBG','(BGI) Tân Yên':'@DuyenDP','(BGI) Nhã Nam':'@DuyenDP','(HPH) An Hải':'@QuangBX_3098460','(HPH) Hải An 1':'@TuanNB0','(HPH) Phù Liễn':'@QuangBX_3098460','(BGI) Trường Sơn':'@longlucngan','(BGI) Xuân Cẩm':'@SUBG92'};
+const VY_TAG={'(BGI) Việt Yên':'@DuyenDP','(BGI) Lạng Giang':'@SUBG92','(BGI) Lục Nam':'@longlucngan','(BGI) Chũ':'@longlucngan','(BGI) Hiệp Hòa':'@SUBG92','(BGI) Nếnh':'@thangvohinh','(BGI) Yên Dũng':'@DUYBG','(BGI) Tân Yên':'@DuyenDP','(BGI) Nhã Nam':'@DuyenDP','(HPH) An Hải':'@QuangBX_3098460','(HPH) Hải An 1':'@TuanNB0','(HPH) Phù Liễn':'@QuangBX_3098460','(BGI) Trường Sơn':'@longlucngan','(BGI) Xuân Cẩm':'@SUBG92'};
 const VY_AMNAME={'(BGI) Việt Yên':'Đỗ Phú Duyên','(BGI) Lạng Giang':'Giáp Hải Sự','(BGI) Lục Nam':'Nguyễn Văn Long','(BGI) Chũ':'Nguyễn Văn Long','(BGI) Hiệp Hòa':'Giáp Hải Sự','(BGI) Nếnh':'Phạm Đức Thắng','(BGI) Yên Dũng':'Triệu Ngọc Duy','(BGI) Tân Yên':'Đỗ Phú Duyên','(BGI) Nhã Nam':'Đỗ Phú Duyên','(HPH) An Hải':'Bùi Xuân Quang','(HPH) Hải An 1':'Nguyễn Bá Tuấn','(HPH) Phù Liễn':'Bùi Xuân Quang','(BGI) Trường Sơn':'Nguyễn Văn Long','(BGI) Xuân Cẩm':'Giáp Hải Sự'};
 function _vyShort(bc){return (bc||'').replace(/^\([^)]*\)\s*/,'');}
 function _vyPickBC(bc){if(!VY_BCS.includes(bc))return;VY_BC=bc;localStorage.setItem('vy_bc',bc);buildVietYenPage();}
