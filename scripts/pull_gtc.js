@@ -636,23 +636,61 @@ async function pool(items, n, fn) {
       throw new Error('API rỗng/lỗi: ' + p.split('/').pop() + ' → ' + lastBad);
     };
     const TL_HUBS = HUBS.filter(h => COD_TINH.includes(h.tinh));
+    // MÃ ĐƠN từng ô (đại nhân đặt 07/12 — file Excel backlog AM–BC–Mã đơn–Loại): mỗi ô có inventory.code → get-backlog-transport-detail-by-code (LC) /
+    // get-detail-by-code (trả Shop) trả data.order_codes. Lỗi 1 ô KHÔNG làm hỏng số đếm của hub — ghi vào ordErr, frontend so với số đếm để cảnh báo thiếu.
+    const detApi = async (p, body) => {
+      for (let k = 0; k < 4; k++) {
+        const j = await api(p, body);
+        if (j && j.data && Array.isArray(j.data.order_codes)) return j.data.order_codes;
+        await sleep(600 * (k + 1));
+      }
+      return null;
+    };
     async function tonLcFor(h) {
       const id = String(h.id);
       let lcGiao = LC_B.map(() => 0), lcTra = LC_B.map(() => 0), traShop = TRA_B.map(() => 0);
+      const ords = []; let ordErr = 0;   // ords: [loại 'g'|'t'|'s', mốc, mã đơn]
       for (const pt of ['UNPACKED', 'PACKED', 'NO_NEED_TO_PACK']) {
         const j = await okApi('/api/core/oss/v1/report/get-backlog-transport-info', { hub_ids: [id], packing_type: pt });
-        ((j.data[0] || {}).general_infos || []).forEach(g => {
-          if (g.order_type === 'TRANSPORT_DELIVERY') lcGiao = addArr(lcGiao, bkArr(g.order_inventories, LC_B));
-          else if (g.order_type === 'TRANSPORT_RETURN') lcTra = addArr(lcTra, bkArr(g.order_inventories, LC_B));
-        });
+        for (const g of ((j.data[0] || {}).general_infos || [])) {
+          const isG = g.order_type === 'TRANSPORT_DELIVERY', isT = g.order_type === 'TRANSPORT_RETURN';
+          if (isG) lcGiao = addArr(lcGiao, bkArr(g.order_inventories, LC_B));
+          else if (isT) lcTra = addArr(lcTra, bkArr(g.order_inventories, LC_B));
+          else continue;
+          for (const x of (g.order_inventories || [])) {
+            if (!LC_B.includes(x.duration) || !(x.total_order > 0)) continue;
+            const oc = await detApi('/api/core/oss/v1/report/get-backlog-transport-detail-by-code', { code: x.code, packing_type: pt });
+            if (!oc) { ordErr += x.total_order; continue; }
+            oc.forEach(c => ords.push([isG ? 'g' : 't', x.duration, c]));
+            if (oc.length !== x.total_order) ordErr += Math.abs(x.total_order - oc.length);
+          }
+        }
       }
       for (const st of STATES3) {
         const j = await okApi('/api/core/oss/v1/report/get-general-info', { hub_ids: [id], view_mode: 'CLIENT', order_type: st });
-        ((j.data[0] || {}).general_infos || []).forEach(g => { if (/^RETURN/.test(g.order_type)) traShop = addArr(traShop, bkArr(g.order_inventories, TRA_B)); });
+        for (const g of ((j.data[0] || {}).general_infos || [])) {
+          if (!/^RETURN/.test(g.order_type)) continue;
+          traShop = addArr(traShop, bkArr(g.order_inventories, TRA_B));
+          for (const x of (g.order_inventories || [])) {
+            if (!TRA_B.includes(x.duration) || !(x.total_order > 0)) continue;
+            const oc = await detApi('/api/core/oss/v1/report/get-detail-by-code', { code: x.code, view_mode: 'CLIENT', order_type: st });
+            if (!oc) { ordErr += x.total_order; continue; }
+            oc.forEach(c => ords.push(['s', x.duration, c]));
+            if (oc.length !== x.total_order) ordErr += Math.abs(x.total_order - oc.length);
+          }
+        }
       }
-      return { name: h.name, hubId: id, am: h.am, tinh: h.tinh, lcGiao, lcTra, traShop };
+      return { name: h.name, hubId: id, am: h.am, tinh: h.tinh, lcGiao, lcTra, traShop, _ords: ords, _ordErr: ordErr };
     }
     const tlRes = await pool(TL_HUBS, 4, async (h) => { try { return await tonLcFor(h); } catch (e) { if (e.auth) throw e; return { name: h.name, hubId: String(h.id), am: h.am, tinh: h.tinh, lcGiao: null, lcTra: null, traShop: null, err: String((e && e.message) || e) }; } });
+    // tách mã đơn ra khỏi tonLC.hubs → out.tonLCOrders {rows:[[tên BC, loại g|t|s, mốc, mã đơn]], errHubs:{tên BC: số đơn thiếu mã}} (nguồn file Excel backlog)
+    const tlOrdRows = [], tlOrdErr = {};
+    tlRes.forEach(x => {
+      if (x._ords) x._ords.forEach(o => tlOrdRows.push([x.name, o[0], o[1], o[2]]));
+      if (x._ordErr) tlOrdErr[x.name] = x._ordErr;
+      delete x._ords; delete x._ordErr;
+    });
+    out.tonLCOrders = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, rows: tlOrdRows, errHubs: tlOrdErr };
     out.tonLC = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, buckets: { lc: LC_B, tra: TRA_B }, hubs: tlRes };
     const _sm = (k) => tlRes.reduce((s2, x) => s2 + (x[k] ? x[k].reduce((a, b) => a + b, 0) : 0), 0);
     console.log(`[tonlc] ${tlRes.length} hub — LC giao ≥36h ${_sm('lcGiao')} · LC trả ≥36h ${_sm('lcTra')} · Trả Shop ≥48h ${_sm('traShop')} · lỗi ${tlRes.filter(x => x.err).length}`);

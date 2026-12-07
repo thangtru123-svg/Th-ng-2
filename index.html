@@ -239,6 +239,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p53',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.3);font-weight:700"><span class="icon">💵</span>Thu tiền - Bắn kiểm</button>
  <button class="nav-item" onclick="show('p54',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.3);font-weight:700"><span class="icon">❌</span>Đơn fail ODR TTS</button>
  <button class="nav-item" onclick="show('p55',this)" style="background:linear-gradient(135deg,rgba(124,58,237,0.14),rgba(167,139,250,0.08));border:1px solid rgba(124,58,237,0.3);font-weight:700"><span class="icon">🔁</span>Tồn LC - Tồn trả Shop</button>
+ <button class="nav-item" onclick="show('p59',this)" style="background:linear-gradient(135deg,rgba(22,163,74,0.18),rgba(34,197,94,0.08));border:1px solid rgba(22,163,74,0.4);font-weight:700"><span class="icon">📥</span>Xuất file Backlog (Excel)</button>
  <button class="nav-item" onclick="show('p48',this)" style="background:linear-gradient(135deg,rgba(234,88,12,0.16),rgba(249,115,22,0.09));border:1px solid rgba(234,88,12,0.33);font-weight:700"><span class="icon">📋</span>Báo Cáo 1 — Cần giao (ĐK·BG)</button>
  <button class="nav-item" onclick="show('p49',this)" style="background:linear-gradient(135deg,rgba(234,88,12,0.16),rgba(249,115,22,0.09));border:1px solid rgba(234,88,12,0.33);font-weight:700"><span class="icon">📊</span>Báo Cáo 2 — Tồn đọng (ĐK·BG)</button>
  <div class="nav-section">GTC</div>
@@ -280,6 +281,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p56"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p57"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p58"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
+<div class="page" id="p59"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p44"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p45"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p46"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -6831,6 +6833,131 @@ async function sendOdr7ToTelegram(silent){
  return {ok,err};
 }
 
+/* ===== p59 — XUẤT FILE BACKLOG (đại nhân đặt 07/12/2026): 1 nút → Excel gồm Aging > 8 ngày · LC giao > 36h · LC trả > 36h · Trả shop > 48h
+   Mỗi đơn 1 dòng: AM – Bưu Cục – Mã đơn – Loại backlog. File có sheet Tổng quan + Tổng hợp + 4 sheet hạng mục.
+   Nguồn: LC giao/LC trả/Trả shop = gtc_live.json.tonLCOrders (scripts/pull_gtc.js, quét 30'/lần, mã đơn từng ô của trang Tồn đọng GHN);
+          Aging > 8 ngày = tab "Aging> 5 Ngày" (per-đơn) lọc nhóm ngày ≠ 5-7 (cùng cách p7, _ttsBucket). Không có số thì ghi rõ, KHÔNG bịa. */
+const _BKX_LOAI={g:'Luân chuyển giao > 36h',t:'Luân chuyển trả > 36h',s:'Trả shop > 48h',a:'Aging > 8 ngày'};
+const _BKX_MOC={'36_48':'36 - 48h','48_72':'48 - 72h','72_96':'72 - 96h','96_120':'96 - 120h','120_192':'120 - 192h','192':'> 192h'};
+// Đọc tab per-đơn "Aging> 5 Ngày" (parseCsvRaw đã bỏ dòng tiêu đề → KHÔNG slice(1) thêm, nếu không mất đơn đầu tiên)
+async function _bkxFetchAging(){
+ const resp=await fetch(`https://docs.google.com/spreadsheets/d/${AGING_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(AGING_RAW_SHEET)}`);
+ if(!resp.ok)throw new Error('HTTP '+resp.status);
+ const arr=parseCsvRaw(await resp.text());
+ return (arr&&arr.length)?arr:null;
+}
+async function buildBacklogExportPage(){
+ const el=document.getElementById('p59'); if(!el)return;
+ const seq=(window._bkxSeq=(window._bkxSeq||0)+1);   // kết quả fetch cũ không ghi đè lần tải mới
+ const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const nf=n=>Math.round(n).toLocaleString('vi-VN');
+ const HEAD='<div class="page-header"><div class="page-title">📥 Xuất file Backlog (Excel)</div></div>';
+ try{
+  el.innerHTML=HEAD+'<div class="loading"><div class="spinner"></div><div class="loading-text">Đang đọc số liệu backlog...</div></div>';
+  const live=await fetch('gtc_live.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error('gtc_live.json HTTP '+r.status);return r.json();});
+  let agRaw=null,agErr='';
+  try{agRaw=await _bkxFetchAging();}catch(e){agErr=(e&&e.message)||String(e);}
+  if(seq!==window._bkxSeq)return;
+  const TL=live&&live.tonLC, TO=live&&live.tonLCOrders;
+  const cc=window._CC_BCAM||{};
+  const amOfHub={}; ((TL&&TL.hubs)||[]).forEach(h=>{amOfHub[h.name]=(cc[h.name]&&cc[h.name].length)?cc[h.name].join(', '):(h.am||'(chưa map AM)');});
+  const rows=[]; // {am,bc,ma,loai,k,c1,c2}  k: g|t|s|a
+  const warns=[]; let ordTime='';
+  if(!TO||!Array.isArray(TO.rows)||(TL&&TL.err)){
+   warns.push('Chưa có mã đơn LC giao / LC trả / Trả shop: Action quét 30 phút/lần chưa ghi danh sách mã đơn'+(TL&&TL.err?' ('+esc(TL.err)+')':'')+'. Ba hạng mục này sẽ trống trong file cho đến khi có số.');
+  } else {
+   ordTime=new Date(TO.generatedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'});
+   const cnt={}; TO.rows.forEach(o=>{const bc=o[0],k=o[1],mo=_BKX_MOC[o[2]]||o[2];
+    rows.push({am:amOfHub[bc]||'(chưa map AM)',bc,ma:o[3],loai:_BKX_LOAI[k],k,c1:mo,c2:''});
+    const key=bc+'|'+k; cnt[key]=(cnt[key]||0)+1;});
+   // đối chiếu với số đếm của trang Tồn LC (cùng lần quét) — lệch thì cảnh báo, không im lặng
+   const sum=a=>a?a.reduce((x,y)=>x+y,0):0; const lech=[];
+   ((TL&&TL.hubs)||[]).forEach(h=>{ if(h.err||!h.lcGiao)return;
+    [['g',sum(h.lcGiao)],['t',sum(h.lcTra)],['s',sum(h.traShop)]].forEach(([k,n])=>{const c=cnt[h.name+'|'+k]||0; if(c!==n)lech.push(`${h.name} ${_BKX_LOAI[k]}: ${c}/${n} đơn`);});});
+   const eh=TO.errHubs||{}; Object.keys(eh).forEach(b=>{if(!lech.some(x=>x.startsWith(b)))lech.push(`${b}: thiếu ${eh[b]} mã đơn`);});
+   const errHub=((TL&&TL.hubs)||[]).filter(h=>h.err).map(h=>h.name);
+   if(lech.length)warns.push('Có ô chưa lấy đủ mã đơn so với số đếm: '+lech.map(esc).join(' · ')+' — file đang thiếu các đơn này.');
+   if(errHub.length)warns.push('BC quét lỗi, chưa có số (không có trong file): '+errHub.map(esc).join(', ')+'.');
+  }
+  // Aging > 8 ngày: nhóm ngày ≠ 5-7 (g2/g3/g4 của _ttsBucket), 2 tỉnh LSO+QNI, loại Kho Giao Hàng Nặng
+  let agTime='',nAg=0;
+  if(!agRaw){warns.push('Không đọc được sheet Aging'+(agErr?' ('+esc(agErr)+')':'')+' — hạng mục Aging > 8 ngày sẽ trống.');}
+  else {
+   agRaw.forEach(r=>{ if(!r||!(r[4]||'').trim())return; const tinh=(r[1]||'').trim(); if(tinh!=='Lạng Sơn'&&tinh!=='Quảng Ninh')return; if((r[3]||'').indexOf('Nặng')>=0)return;
+    if(!agTime&&r[8])agTime=r[8];
+    const g=_ttsBucket(r[11]); if(g!=='g2'&&g!=='g3'&&g!=='g4')return;
+    const bc=(r[3]||'').trim(); const am=((r[10]||'').trim())||((cc[bc]&&cc[bc][0])||'(chưa map AM)');
+    rows.push({am,bc,ma:r[4].trim(),loai:_BKX_LOAI.a,k:'a',c1:(r[11]||'').replace(/^Nhóm\s*/,'').trim(),c2:(r[5]||'').trim(),sn:(r[7]||'').trim(),nhap:(r[6]||'').split('.')[0].trim()}); nAg++;});
+   if(agTime){const d=new Date(agTime.replace(' ','T')); agTime=isNaN(d)?agTime:d.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'});}
+  }
+  window._BKX={rows,ordTime,agTime};
+  const ORDER={a:0,g:1,t:2,s:3};
+  const byAM={}; rows.forEach(r=>{const o=byAM[r.am]||(byAM[r.am]={am:r.am,a:0,g:0,t:0,s:0,tot:0});o[r.k]++;o.tot++;});
+  const amRows=Object.values(byAM).sort((x,y)=>y.tot-x.tot||x.am.localeCompare(y.am,'vi'));
+  const T={a:0,g:0,t:0,s:0,tot:0}; rows.forEach(r=>{T[r.k]++;T.tot++;});
+  const TH='style="background:#1F3864;color:#fff;padding:7px 10px;font-size:12px;font-weight:700;text-align:center;line-height:1.35;border:1px solid #fff"';
+  const TDL='text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;font-weight:600;';
+  const TDN='text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;min-width:90px;';
+  const c=v=>`<td style="${TDN}${v===0?'color:#9CA3AF;':''}">${v===0?'–':nf(v)}</td>`;
+  const tbl=`<table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>AM</th><th ${TH}>Aging<br>&gt; 8 ngày</th><th ${TH}>LC giao<br>&gt; 36h</th><th ${TH}>LC trả<br>&gt; 36h</th><th ${TH}>Trả shop<br>&gt; 48h</th><th ${TH}>Tổng đơn</th></tr></thead><tbody>`
+   +amRows.map(o=>`<tr><td style="${TDL}">${esc(o.am)}</td>${c(o.a)}${c(o.g)}${c(o.t)}${c(o.s)}<td style="${TDN}font-weight:800;background:#FFF4EC;color:#C8461A">${nf(o.tot)}</td></tr>`).join('')
+   +`<tr style="background:#DCE6F1"><td style="${TDL}font-weight:800">TỔNG</td>${[T.a,T.g,T.t,T.s].map(v=>`<td style="${TDN}font-weight:800">${nf(v)}</td>`).join('')}<td style="${TDN}font-weight:800">${nf(T.tot)}</td></tr></tbody></table>`;
+  const kpi=(ic,lb,v,col)=>`<div style="background:var(--card);border-radius:12px;padding:16px 14px;text-align:center;box-shadow:var(--shadow-sm);border-top:3px solid ${col}"><div style="font-size:22px">${ic}</div><div style="font-size:12px;color:var(--text-sub);margin:4px 0">${lb}</div><div style="font-size:26px;font-weight:800;color:${col}">${nf(v)}</div><div style="font-size:11px;color:var(--text-sub)">đơn</div></div>`;
+  const btnS='background:#16A34A;color:#fff;border:1px solid #16A34A;border-radius:10px;padding:11px 22px;font-size:14px;font-weight:800;cursor:pointer';
+  el.innerHTML=`<div class="page-header"><div class="page-title">📥 Xuất file Backlog (Excel)</div><div class="page-meta">
+    <span style="background:#EFF6FF;color:#1D4ED8;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Lạng Sơn + Quảng Ninh</span>
+    <button style="background:#fff;color:#16A34A;border:1px solid #16A34A;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="buildBacklogExportPage()">🔄 Tải lại số liệu</button></div></div>
+   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px">${kpi('⏳','Aging &gt; 8 ngày',T.a,'#B45309')}${kpi('🔁','LC giao &gt; 36h',T.g,'#7C3AED')}${kpi('🔁','LC trả &gt; 36h',T.t,'#7C3AED')}${kpi('↩️','Trả shop &gt; 48h',T.s,'#DC2626')}</div>
+   <div style="margin:0 0 14px"><button id="bkxBtn" style="${btnS}" onclick="exportBacklogXlsx(this)">📥 Xuất file Excel (${nf(T.tot)} đơn)</button>
+    <span style="font-size:12px;color:var(--text-sub);margin-left:10px">File gồm: Tổng quan · Tổng hợp · Aging &gt; 8 ngày · LC giao &gt; 36h · LC trả &gt; 36h · Trả shop &gt; 48h</span></div>
+   ${warns.length?`<div class="analysis-box" style="margin-bottom:14px;line-height:1.7;color:#B45309">${warns.map(w=>'⚠️ '+w).join('<br>')}</div>`:''}
+   <div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">👤</div>Tổng đơn theo AM</div></div><div class="table-wrap" style="overflow-x:auto">${tbl}</div>
+    <div class="analysis-box" style="margin-top:12px;line-height:1.7">• LC giao / LC trả / Trả shop: ${ordTime?'lấy lúc <b>'+esc(ordTime)+'</b> (Action quét 30 phút/lần, từ trang Tồn đọng luân chuyển / Tồn đọng lấy-giao-trả của GHN).':'<b>chưa có dữ liệu</b>.'}<br>
+    • Aging &gt; 8 ngày: ${agTime?'snapshot sheet Aging lúc <b>'+esc(agTime)+'</b> (nhóm ngày từ 8 ngày trở lên, theo cột Nhóm — cùng cách trang Aging).':'<b>chưa có dữ liệu</b>.'}<br>
+    • Mỗi đơn 1 dòng: AM – Bưu Cục – Mã đơn – Loại backlog. Một đơn có thể nằm ở nhiều hạng mục (VD vừa Aging vừa Luân chuyển) thì xuất mỗi hạng mục 1 dòng.</div></div>`;
+ }catch(e){
+  if(seq!==window._bkxSeq)return;
+  el.innerHTML=HEAD+'<div class="analysis-box">Không tải được dữ liệu: '+esc(e&&e.message||e)+'</div>';
+ }
+}
+async function exportBacklogXlsx(btn){
+ const B=window._BKX; if(!B||!B.rows.length){alert('Chưa có dữ liệu để xuất.');return;}
+ const old=btn?btn.innerHTML:''; if(btn){btn.disabled=true;btn.innerHTML='⏳ Đang tạo file...';}
+ try{
+  if(!window.XLSX){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=res;s.onerror=()=>rej(new Error('Không tải được thư viện xuất Excel — kiểm tra mạng rồi thử lại.'));setTimeout(()=>rej(new Error('Tải thư viện Excel quá thời gian')),15000);document.head.appendChild(s);});}
+  const X=window.XLSX; const wb=X.utils.book_new();
+  const short=bc=>String(bc||'').replace(/^\([A-Z]+\)\s*/,'');
+  const ORDER={a:0,g:1,t:2,s:3};
+  const cmp=(x,y)=>x.am.localeCompare(y.am,'vi')||x.bc.localeCompare(y.bc,'vi')||ORDER[x.k]-ORDER[y.k]||x.ma.localeCompare(y.ma);
+  const all=[...B.rows].sort(cmp);
+  const stamp=[B.ordTime?'LC giao/LC trả/Trả shop lấy lúc '+B.ordTime+' (nhanh.ghn.vn)':'LC giao/LC trả/Trả shop: chưa có dữ liệu',B.agTime?'Aging theo snapshot sheet lúc '+B.agTime:'Aging: chưa có dữ liệu'].join(' · ');
+  const addSheet=(name,title,hdr,data,widths)=>{
+   const aoa=[[title],[stamp],[],hdr,...data]; const ws=X.utils.aoa_to_sheet(aoa);
+   ws['!cols']=widths.map(w=>({wch:w})); ws['!autofilter']={ref:X.utils.encode_range({s:{r:3,c:0},e:{r:3+data.length,c:hdr.length-1}})};
+   X.utils.book_append_sheet(wb,ws,name); return ws;};
+  // Tổng quan: AM × 4 loại, rồi BC × 4 loại
+  const piv=key=>{const P={};B.rows.forEach(r=>{const k=key(r);const o=P[k]||(P[k]={a:0,g:0,t:0,s:0});o[r.k]++;});return P;};
+  const PA=piv(r=>r.am),PB=piv(r=>r.bc); const amOfBc={}; all.forEach(r=>{if(!amOfBc[r.bc])amOfBc[r.bc]=r.am;});
+  const tot=o=>o.a+o.g+o.t+o.s; const S={a:0,g:0,t:0,s:0}; B.rows.forEach(r=>S[r.k]++);
+  const ov=[['TỔNG QUAN BACKLOG — AGING > 8 NGÀY · LUÂN CHUYỂN > 36H · TRẢ SHOP > 48H'],[stamp],[],['AM','Aging > 8 ngày','LC giao > 36h','LC trả > 36h','Trả shop > 48h','Tổng đơn'],
+   ...Object.keys(PA).sort((x,y)=>tot(PA[y])-tot(PA[x])||x.localeCompare(y,'vi')).map(k=>[k,PA[k].a,PA[k].g,PA[k].t,PA[k].s,tot(PA[k])]),
+   ['TỔNG',S.a,S.g,S.t,S.s,tot(S)],[],['THEO BƯU CỤC'],['Bưu Cục','AM','Aging > 8 ngày','LC giao > 36h','LC trả > 36h','Trả shop > 48h','Tổng đơn'],
+   ...Object.keys(PB).sort((x,y)=>tot(PB[y])-tot(PB[x])||x.localeCompare(y,'vi')).map(k=>[short(k),amOfBc[k]||'',PB[k].a,PB[k].g,PB[k].t,PB[k].s,tot(PB[k])]),
+   ['TỔNG','',S.a,S.g,S.t,S.s,tot(S)]];
+  const w0=X.utils.aoa_to_sheet(ov); w0['!cols']=[{wch:26},{wch:24},{wch:16},{wch:16},{wch:16},{wch:16},{wch:12}]; X.utils.book_append_sheet(wb,w0,'Tổng quan');
+  // Tổng hợp
+  addSheet('Tổng hợp','TỔNG HỢP TOÀN BỘ ĐƠN BACKLOG — AM · BƯU CỤC · MÃ ĐƠN · LOẠI BACKLOG',['STT','AM','Bưu Cục','Mã đơn','Loại backlog','Mốc / nhóm ngày'],all.map((r,i)=>[i+1,r.am,short(r.bc),r.ma,r.loai,r.c1]),[7,24,22,24,28,22]);
+  const cat=(name,title,k,hdr,fn,w)=>{const L=all.filter(r=>r.k===k); addSheet(name,title,['STT',...hdr],L.map((r,i)=>[i+1,...fn(r)]),w);};
+  cat('Aging > 8 ngày','ĐƠN AGING > 8 NGÀY (NHÓM NGÀY TỪ 8 NGÀY TRỞ LÊN)','a',['AM','Bưu Cục','Mã đơn','Loại backlog','Nhóm ngày','Tệp khách','Số ngày aging','Thời điểm nhập BC'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1,r.c2,r.sn,r.nhap],[7,24,22,24,28,18,16,14,20]);
+  cat('LC giao > 36h','ĐƠN LUÂN CHUYỂN GIAO > 36H','g',['AM','Bưu Cục','Mã đơn','Loại backlog','Mốc tồn'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1],[7,24,22,24,28,16]);
+  cat('LC trả > 36h','ĐƠN LUÂN CHUYỂN TRẢ > 36H','t',['AM','Bưu Cục','Mã đơn','Loại backlog','Mốc tồn'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1],[7,24,22,24,28,16]);
+  cat('Trả shop > 48h','ĐƠN TRẢ SHOP > 48H','s',['AM','Bưu Cục','Mã đơn','Loại backlog','Mốc tồn'],r=>[r.am,short(r.bc),r.ma,r.loai,r.c1],[7,24,22,24,28,16]);
+  const d=new Date(); const dd=String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear();
+  X.writeFile(wb,'Backlog_Aging8_LC36h_TraShop48h_'+dd+'.xlsx');
+ }catch(e){alert('Lỗi xuất Excel: '+(e&&e.message||e));}
+ finally{if(btn){btn.disabled=false;btn.innerHTML=old;}}
+}
+
 /* ===== p55 — Tồn LC - Tồn trả Shop (32 BC Lạng Sơn + Quảng Ninh) — nguồn gtc_live.json.tonLC (scripts/pull_gtc.js, quét 30'/lần) =====
    LC giao + LC trả: từ mốc 36-48h trở lên (nhanh.ghn.vn/lastmile/report/backlog-rotation, cộng 3 kiểu đóng kiện)
    Trả Shop: từ mốc 48-72h trở lên (nhanh.ghn.vn/lastmile/report/backlog-lgt, cộng 3 trạng thái chuyến) */
@@ -7590,6 +7717,8 @@ async function init(){
  buildOdrFailPage().catch(e=>console.warn('Đơn fail ODR TTS:',e&&e.message||e));
  // p55 — Tồn LC - Tồn trả Shop (gtc_live.json.tonLC, quét 30' cùng hàng mới)
  buildTonLCPage().catch(e=>console.warn('Tồn LC - Tồn trả Shop:',e&&e.message||e));
+ // p59 — Xuất file Backlog (Excel): Aging > 8 ngày + LC giao/trả > 36h + Trả shop > 48h (gtc_live.json.tonLCOrders + tab Aging> 5 Ngày)
+ buildBacklogExportPage().catch(e=>console.warn('Xuất file Backlog:',e&&e.message||e));
  // p48/p49 — Báo Cáo 1 (cần giao) + Báo Cáo 2 (tồn đọng) ĐK·BG (realtime bcReport + sheet /api/bc-report-sheet)
  buildBcRep1Page().catch(e=>console.warn("BC Report 1:",e&&e.message||e));
  buildBcRep2Page().catch(e=>console.warn("BC Report 2:",e&&e.message||e));
