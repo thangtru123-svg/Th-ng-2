@@ -25,7 +25,7 @@ const HOUR = nowVN.getUTCHours();
 const EXCL06 = HOUR >= 18; // 6h-18h giữ 0-6h; sau 18h loại
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-let AUTH_BAD = 0, AUTH_OK = 0; // số phản hồi "không có quyền" / số phản hồi có data
+let AUTH_BAD = 0, AUTH_OK = 0, NET_FAIL = 0; // số phản hồi "không có quyền" / số phản hồi có data / số lượt gọi hỏng mạng (fetch throw hết cả 5 lần thử — KHÔNG phải server trả về rỗng thật)
 async function api(p, body, tries = 5) {
   for (let k = 0; k < tries; k++) {
     try {
@@ -55,6 +55,10 @@ async function api(p, body, tries = 5) {
       await sleep(300 * (k + 1));
     }
   }
+  // Hết cả "tries" lần mà KHÔNG lần nào return được (luôn throw ở catch) → lỗi MẠNG (DNS/timeout/ECONNREFUSED...),
+  // KHÔNG phải server trả lời hợp lệ 0 kết quả. Trả {data:[]} để code gọi không vỡ, nhưng đếm riêng để
+  // không bị coi là "quét xong, đúng là 0 đơn" (xem check AUTH_BAD/NET_FAIL phía dưới trước khi ghi đè file).
+  NET_FAIL++;
   return { data: [] };
 }
 
@@ -312,6 +316,11 @@ async function pool(items, n, fn) {
   catch (e) { if (e.auth) { console.error('TOKEN GHN het han / khong hop le — can cap nhat GHN_SESSION'); process.exit(2); } throw e; }
 
   if (AUTH_BAD > 0 && AUTH_OK === 0) { console.error(`TOKEN GHN het han: ${AUTH_BAD} phan hoi "Khong co quyen truy cap" (code 1004/401), 0 phan hoi hop le — KHONG ghi de du lieu. Can cap nhat GHN_SESSION.`); process.exit(2); }
+  // 08/12: vu "chot COD ra toan so 0" — ca AUTH_BAD lan AUTH_OK deu = 0 vi loi la loi MANG (fetch throw het 5 lan,
+  // khong phai HTTP 401/403 hay JSON code 1003/1004) nen check tren khong bat duoc, api() am tham tra {data:[]}
+  // va code phia tren coi la "da quet, dung la 0 don". Them NET_FAIL: AUTH_OK===0 ma co loi mang > 0 thi KHONG
+  // the biet ket qua that, tuyet doi khong ghi de bang 0 — dung lai, giu file cu, bao loi ro rang.
+  if (NET_FAIL > 0 && AUTH_OK === 0) { console.error(`LOI MANG khi goi API GHN: ${NET_FAIL} luot goi that bai het ca 5 lan thu (DNS/timeout/ket noi), 0 phan hoi hop le trong suot luot quet — KHONG the phan biet "0 don that" voi "mang hong", nen KHONG ghi de du lieu. Thu lai sau.`); process.exit(2); }
   hubs = res.filter(r => !r.err);
   errN = res.length - hubs.length;
   // tổng hợp
