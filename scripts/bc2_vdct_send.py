@@ -99,6 +99,34 @@ td.old{background:#FEE2E2;color:#991B1B;font-weight:700} td.mid{background:#FEF3
 
 def page(inner): return f'<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet"><style>{CSS}</style></head><body><div id="card">{inner}</div></body></html>'
 
+# ---------- CỐ ĐỊNH tổng cần giao từ mốc 15h (đại nhân chốt 09/12) ----------
+# Mốc 15h: chốt tổng đơn cần giao của từng BC = đã gán + chưa gán (số thật tại 15h) → lưu data_bc2/NGÀY.json["frozen"].
+# Từ 15h trở đi (18h · 21h · 23h30): tổng cần giao CỐ ĐỊNH = số đã chốt, KHÔNG cộng thêm đơn nhập sau đó → %GTC Total = GTC ÷ số cố định; chưa gán = cố định − đã gán.
+# Chưa có số chốt (vd mốc 15h bị lỡ) → dùng luật dự phòng theo mốc tuổi hàng (không tính đơn nhập sau 15h) của bc2_vdct.js.
+try: FROZEN = (json.load(open(STATE, encoding='utf-8')).get('frozen')) or {}
+except Exception: FROZEN = {}
+NEW_FROZEN = {}
+_tdec = _n.hour + _n.minute / 60 + (24 if _n.hour < 6 else 0)
+AFTER15 = _tdec >= 15
+def calc(h):
+    d = h.get('drivers') or []; sg = sum(x['ganGiao'] for x in d); live = h.get('chuaGan'); ci = h.get('chuaGanInfo') or {}
+    fz = FROZEN.get(h['id']) if AFTER15 else None
+    if fz and fz.get('canGiao') is not None:
+        can = fz['canGiao']; return {'sg': sg, 'chua': max(0, can - sg), 'can': can, 'mode': 'freeze', 'fz': fz}
+    if live is None: return {'sg': sg, 'chua': None, 'can': None, 'mode': 'none'}
+    if SLOT == (15, 0) and not FORCE and not DRY:
+        tot = ci.get('total') if ci.get('total') is not None else live
+        NEW_FROZEN[h['id']] = {'canGiao': sg + tot, 'daGan': sg, 'chuaGan': tot, 'at': stamp}
+        return {'sg': sg, 'chua': tot, 'can': sg + tot, 'mode': 'snap15'}
+    return {'sg': sg, 'chua': live, 'can': sg + live, 'mode': 'bucket' if AFTER15 else 'live'}
+def can_note(h, c):
+    if c['mode'] == 'freeze':
+        fz = c['fz']; over = ' Đã gán hiện vượt mức cố định (đơn nhập sau 15h được gán thêm) nên chưa gán = 0.' if c['sg'] > c['can'] else ''
+        return f' Từ mốc 15h tổng đơn cần giao của Bưu Cục được CỐ ĐỊNH = {vn(c["can"])} đơn (chốt lúc {fz.get("at", "15h")}, không cộng thêm đơn nhập sau đó); chưa gán = cố định − đã gán.{over}'
+    if c['mode'] == 'snap15': return ' Mốc 15h: số này được chốt làm tổng đơn cần giao CỐ ĐỊNH cho các mốc sau (18h · 21h · 23h30).'
+    if c['mode'] == 'bucket': return cut_note(h)
+    return ' Trước 15h: chưa gán = đơn chưa có chuyến, tính đầy đủ; từ mốc 15h tổng cần giao sẽ được cố định.'
+
 BK_LBL = {'0_6': '0-6h', '6_12': '6-12h', '12_24': '12-24h', '24_36': '24-36h', '36_48': '36-48h', '48_72': '48-72h', '72_96': '72-96h', '96_120': '96-120h', '120_192': '120-192h', '192': '>192h'}
 def cut_note(h):   # chú thích luật "không tính đơn nhập sau 15h" (theo mốc tuổi hàng, KHÔNG có giờ nhập từng đơn)
     ci = h.get('chuaGanInfo')
@@ -108,7 +136,7 @@ def cut_note(h):   # chú thích luật "không tính đơn nhập sau 15h" (the
     if st: out += '. Mốc ' + ', '.join(f'{BK_LBL.get(x["b"], x["b"])} ({vn(x["n"])} đơn, {"đã loại" if x["excluded"] else "giữ lại"})' for x in st) + ' lẫn đơn nhập trước/sau 15h nên tính theo quá nửa mốc, GHN không có giờ nhập từng đơn'
     return out
 def tbl_nhansu(h):
-    d = h['drivers']; chua = h.get('chuaGan')
+    d = h['drivers']; c = calc(h); chua = c['chua']
     ltc_ok = all(x.get('ltc') is not None for x in d) if d else False
     rows = []
     for i, x in enumerate(d):
@@ -116,22 +144,22 @@ def tbl_nhansu(h):
         rows.append(f'<tr class="{"z" if i % 2 == 0 else ""}"><td>{H.escape(x["id"] or "—")}</td><td class="l">{H.escape(x["name"] or "(không rõ)")}</td><td>{H.escape(tn_lbl(x.get("tn")))}</td>'
                     f'<td>{vn(x["ganGiao"])}</td><td>{vn(x["ganLay"])}</td><td><b>{vn(x["gtc"])}</b></td><td>{vn(x["ltc"]) if x.get("ltc") is not None else "<span class=na>—</span>"}</td>'
                     f'<td style="color:{pcol(p)};font-weight:800">{pcs(p)}</td></tr>')
-    sg = sum(x['ganGiao'] for x in d); sl = sum(x['ganLay'] for x in d); sgt = sum(x['gtc'] for x in d); sltc = sum(x.get('ltc') or 0 for x in d)
+    sg = c['sg']; sl = sum(x['ganLay'] for x in d); sgt = sum(x['gtc'] for x in d); sltc = sum(x.get('ltc') or 0 for x in d)
     if chua is not None:
-        lbl_ug = 'Tồn giao chưa gán' + (' (đã loại đơn nhập sau 15h)' if (h.get('chuaGanInfo') or {}).get('excluded') else '')
+        lbl_ug = 'Tồn giao chưa gán' + (' (cố định theo mốc 15h)' if c['mode'] == 'freeze' else (' (đã loại đơn nhập sau 15h)' if (c['mode'] == 'bucket' and (h.get('chuaGanInfo') or {}).get('excluded')) else ''))
         rows.append(f'<tr class="un"><td>—</td><td class="l">{lbl_ug}</td><td>—</td><td>{vn(chua)}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>')
-        can = sg + chua; ptot = pc(sgt, can)
+        can = c['can']; ptot = pc(sgt, can)
     else:
         rows.append('<tr class="un"><td>—</td><td class="l" colspan="7">Tồn giao chưa gán: không có dữ liệu</td></tr>')
         can = None; ptot = None
     rows.append(f'<tr class="tot"><td colspan="3" class="l">TỔNG {H.escape(short_name(h["name"]).upper())} ({len(d)} NV)</td><td>{vn(can) if can is not None else vn(sg)}</td><td>{vn(sl)}</td><td>{vn(sgt)}</td>'
                 f'<td>{vn(sltc) if ltc_ok else "<span class=na>—</span>"}</td><td style="color:{pcol(ptot)}">{pcs(ptot)}</td></tr>')
-    foot = (f'%GTC Total = GTC ÷ (đã gán + chưa gán) = {vn(sgt)} ÷ {vn(can)}' if can is not None else '%GTC Total chưa tính được vì thiếu số đơn chưa gán')
+    foot = (f'%GTC Total = GTC ÷ tổng đơn cần giao = {vn(sgt)} ÷ {vn(can)}' if can is not None else '%GTC Total chưa tính được vì thiếu số đơn chưa gán')
     inner = (f'<div class="ttl">VẬN HÀNH BƯU CỤC {H.escape(h["name"].upper())}</div>'
              f'<div class="sub">Năng suất nhân sự realtime · {slot_txt} · cập nhật {stamp}</div>'
              '<table><thead><tr><th style="width:92px">ID</th><th style="width:240px">Tên nhân viên</th><th style="width:170px">Thâm niên</th><th>Số đơn<br>gán giao</th><th>Số đơn<br>gán lấy</th><th>Số đơn<br>GTC</th><th>Số đơn<br>LTC</th><th>Tỉ lệ<br>GTC</th></tr></thead><tbody>'
              + ''.join(rows) + '</tbody></table>'
-             f'<div class="note">{foot}. Tỉ lệ GTC từng NV = GTC ÷ đơn gán giao của NV. Chưa gán = đơn chưa có chuyến' + cut_note(h) + '.<br>'
+             f'<div class="note">{foot}. Tỉ lệ GTC từng NV = GTC ÷ đơn gán giao của NV. Chưa gán = đơn chưa có chuyến.' + can_note(h, c) + '<br>'
              'Màu tỉ lệ: xanh ≥ 65% · cam 50-65% · đỏ &lt; 50%.' + ('' if doc.get('tenureOk') else ' Thâm niên: không đọc được sheet, tạm để —.') + (' LTC: nguồn dự phòng không có LTC.' if not ltc_ok else '') + f'<br>Nguồn: {H.escape(doc.get("sourceNote") or "")}.</div>')
     return page(inner)
 
@@ -186,9 +214,10 @@ print('[bc2] đã dựng', len(IMGS), 'ảnh →', OUT)
 def hub_line(h):
     d = h.get('drivers')
     if not d: return f'{H.escape(short_name(h["name"]))}: không có dữ liệu nhân sự'
-    sg = sum(x['ganGiao'] for x in d); gt = sum(x['gtc'] for x in d); chua = h.get('chuaGan')
-    if chua is None: return f'{H.escape(short_name(h["name"]))}: GTC {vn(gt)} đơn · đã gán {vn(sg)} đơn · chưa có số đơn chưa gán'
-    return f'{H.escape(short_name(h["name"]))}: cần giao {vn(sg + chua)} đơn (gán {vn(sg)} + chưa gán {vn(chua)}) · GTC {vn(gt)} đơn · %GTC Total {pcs(pc(gt, sg + chua))}'
+    c = calc(h); gt = sum(x['gtc'] for x in d); nm = H.escape(short_name(h['name']))
+    if c['chua'] is None: return f'{nm}: GTC {vn(gt)} đơn · đã gán {vn(c["sg"])} đơn · chưa có số đơn chưa gán'
+    tag = ' (cố định từ 15h)' if c['mode'] == 'freeze' else ''
+    return f'{nm}: cần giao {vn(c["can"])} đơn{tag} (gán {vn(c["sg"])} + chưa gán {vn(c["chua"])}) · GTC {vn(gt)} đơn · %GTC Total {pcs(pc(gt, c["can"]))}'
 HEAD = f'<b>VẬN HÀNH BC VÂN ĐỒN 1 + CÔ TÔ 1 — {slot_txt.upper()}</b>\nCập nhật {stamp}' + ('' if GROUP_MODE else '\n[CHẠY THỬ — chỉ gửi riêng đại nhân]')
 # mỗi ảnh nhân sự kèm 1 dòng tên BC; ảnh backlog kèm tiêu đề
 CAPS = []
@@ -211,5 +240,6 @@ if GROUP_MODE and not FORCE and sent and all(sent):
     try: st = json.load(open(STATE, encoding='utf-8'))
     except Exception: st = {}
     st.setdefault('slots', {})[SLOT_KEY] = datetime.datetime.utcnow().isoformat() + 'Z'
+    for _k, _v in NEW_FROZEN.items(): st.setdefault('frozen', {}).setdefault(_k, _v)   # chốt tổng cần giao mốc 15h (chỉ ghi lần đầu trong ngày)
     json.dump(st, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
 if not all(sent): sys.exit(4)
