@@ -133,7 +133,7 @@ tr.amchild td:first-child{padding-left:16px;font-size:12.5px}
   <div id="tabLive">
   <div class="subtabs" id="subtabsLive">
     <div class="subtab on" onclick="setSub('L','ov',this)">📊 Tổng quan</div>
-    <div class="subtab" onclick="setSub('L','ton',this)">📦 Tồn đọng BC</div>
+    <div class="subtab" onclick="setSub('L','ttsov',this)">📦 Tổng quan TTS</div>
     <div class="subtab" onclick="setSub('L','ambc',this)">👤 Theo AM / BC</div>
     <div class="subtab" onclick="setSub('L','hang',this)">🧳 Chuyến treo</div>
     <div class="subtab" onclick="setSub('L','cod',this)">💰 Check COD</div>
@@ -200,17 +200,31 @@ tr.amchild td:first-child{padding-left:16px;font-size:12.5px}
   </div>
   </div><!-- /L-ov -->
 
-  <div class="subpage hidden" data-sub="L-ton">
+  <div class="subpage hidden" data-sub="L-ttsov">
   <div class="card">
-    <div class="sect">🏬 Top BC tồn giao > 8 ngày</div>
-    <div class="scrollbox"><table><thead><tr><th>Bưu Cục</th><th>AM</th><th>Số đơn</th></tr></thead><tbody id="topGiao8"></tbody></table></div>
+    <div class="lbl">🎯 %GTC TTS toàn vùng · tới hiện tại</div>
+    <div class="big" id="pctBigT">—<span>%</span></div>
+    <div class="bar"><i id="barT" style="width:0"></i></div>
+    <div class="mut" id="progLineT">—</div>
+  </div>
+
+  <div class="card" id="kpisT">
+    <div class="kv"><span>Đơn GTC TTS</span><span class="v" id="kGtcT">—</span></div>
+    <div class="kv"><span>Đã gán TTS</span><span class="v" id="kGanT">—</span></div>
+    <div class="kv"><span>Chưa gán TTS</span><span class="v" id="kChuaT">—</span></div>
+    <div class="kv"><span>Cần giao TTS</span><span class="v" id="kCanT">—</span></div>
+    <div class="kv"><span>So cùng giờ hôm qua</span><span class="v" id="kYdayT">—</span></div>
   </div>
 
   <div class="card">
-    <div class="sect">↩️ Top BC tồn trả > 48h</div>
-    <div class="scrollbox"><table><thead><tr><th>Bưu Cục</th><th>AM</th><th>Số đơn</th></tr></thead><tbody id="topTra48"></tbody></table></div>
+    <div class="sect">⚡ Điểm nóng chú ý (TTS)</div>
+    <div class="kv"><span>🔴 Chưa gán TTS cao nhất (BC)</span><span class="v" id="hotChuaT">—</span></div>
+    <div class="kv"><span>🟠 AM yếu nhất (%GTC TTS)</span><span class="v" id="hotAMT">—</span></div>
+    <div class="kv"><span>🏬 Bưu cục %GTC TTS &lt; 50%</span><span class="v" id="hotBc50T">—</span></div>
+    <div class="kv"><span>✅ Bưu cục TTS đạt (≥50%)</span><span class="v" id="hotBcOkT">—</span></div>
   </div>
-  </div><!-- /L-ton -->
+  <div class="mut" style="padding:0 2px" id="ttsOvNote"></div>
+  </div><!-- /L-ttsov -->
 
   <div class="subpage hidden" data-sub="L-ambc">
   <div class="card">
@@ -534,13 +548,7 @@ function render(d){
   document.getElementById('hotBc50').innerHTML='<span class="lo">'+lo50+' BC</span>';
   document.getElementById('hotBcOk').innerHTML='<span class="ok">'+ok50+' BC</span>';
 
-  // Top BC tồn đọng
-  var tg8=document.getElementById('topGiao8'); tg8.innerHTML='';
-  bc.filter(function(b){return (b.dGiao8||0)>0;}).sort(function(a,b){return (b.dGiao8||0)-(a.dGiao8||0);}).forEach(function(b){ tg8.insertAdjacentHTML('beforeend','<tr><td>'+b.bc+'</td><td class="mut">'+b.am+'</td><td class="lo" style="font-weight:800">'+vn(b.dGiao8)+'</td></tr>'); });
-  if(!tg8.innerHTML) tg8.innerHTML='<tr><td colspan="3" class="mut">Không có đơn tồn >8 ngày 👍</td></tr>';
-  var tt48=document.getElementById('topTra48'); tt48.innerHTML='';
-  bc.filter(function(b){return (b.dTra48||0)>0;}).sort(function(a,b){return (b.dTra48||0)-(a.dTra48||0);}).forEach(function(b){ tt48.insertAdjacentHTML('beforeend','<tr><td>'+b.bc+'</td><td class="mut">'+b.am+'</td><td class="lo" style="font-weight:800">'+vn(b.dTra48)+'</td></tr>'); });
-  if(!tt48.innerHTML) tt48.innerHTML='<tr><td colspan="3" class="mut">Không có đơn trả >48h 👍</td></tr>';
+  renderTtsOv(d, bc);
 
   // BC table (bảng Theo AM đã bỏ — bảng Bưu Cục theo AM đã gom đủ)
   window._bc=bc; renderBC();
@@ -549,6 +557,39 @@ function render(d){
   // Chuyến treo qua ngày
   if(v.hang!=null)document.getElementById('hangTotal').innerHTML=vn(v.hang)+'<span style="font-size:20px"> chuyến</span>';
   renderHang();
+}
+// ===== Tổng quan TTS (thay cho "Tồn đọng BC" cũ — nay đã có ở các ô xổ danh sách trong Tổng quan) =====
+// Gộp client-side từ d.bc[].tts (mỗi BC đã có sẵn tts:{chuaGan,daGan,gtc,err} do scripts/pull_gtc.js tính —
+// không gọi thêm API). "So cùng giờ hôm qua" đọc gtc_history.json qua yesterdaySameHour() — field ttsGtc/
+// ttsDaGan chỉ bắt đầu được ghi từ 08/12 nên các ngày trước đó sẽ hiện "chưa đủ lịch sử" cho tới khi đủ dữ liệu.
+function renderTtsOv(d, bc){
+  var sumC=0,sumD=0,sumG=0,errN=0;
+  bc.forEach(function(b){ if(b.tts){ sumC+=b.tts.chuaGan||0; sumD+=b.tts.daGan||0; sumG+=b.tts.gtc||0; if(b.tts.err)errN++; } });
+  var canGiao=sumC+sumD, p=pct(sumG,canGiao);
+  document.getElementById('pctBigT').innerHTML=pstr(p).replace('%','')+'<span>%</span>';
+  document.getElementById('barT').style.width=Math.min(100,p)+'%';
+  document.getElementById('progLineT').innerHTML='<div><b style="color:var(--green)">'+vn(sumG)+'</b> / '+vn(canGiao)+' cần giao TTS · <b style="color:var(--orange)">%GTC TTS '+pstr(p)+'</b></div>';
+  document.getElementById('kGtcT').textContent=vn(sumG)+' đơn';
+  document.getElementById('kGanT').textContent=vn(sumD)+' đơn';
+  document.getElementById('kChuaT').textContent=vn(sumC)+' đơn';
+  document.getElementById('kCanT').textContent=vn(canGiao)+' đơn';
+  var yd=yesterdaySameHour(d);
+  if(yd && yd.ttsGtc!=null && yd.ttsDaGan!=null){
+    var ydP=pct(yd.ttsGtc, yd.ttsDaGan), dp=p-ydP;
+    document.getElementById('kYdayT').innerHTML='%GTC TTS '+pstr(ydP)+'<span class="delta '+(dp>=0?'dup':'ddn')+'">'+(dp>=0?'+':'')+dp.toFixed(1).replace('.',',')+'đ</span>';
+  } else document.getElementById('kYdayT').textContent='chưa đủ lịch sử';
+  var ttsBc=bc.filter(function(b){return b.tts;});
+  var chuaMax=ttsBc.map(function(b){return {bc:b.bc,c:(b.tts.chuaGan||0)};}).sort(function(a,b){return b.c-a.c;})[0];
+  document.getElementById('hotChuaT').textContent=chuaMax?(nm(chuaMax.bc)+' ('+vn(chuaMax.c)+')'):'—';
+  var amAgg={};
+  ttsBc.forEach(function(b){ var a=amAgg[b.am]||(amAgg[b.am]={am:b.am,daGan:0,gtc:0}); a.daGan+=b.tts.daGan||0; a.gtc+=b.tts.gtc||0; });
+  var amW=Object.keys(amAgg).map(function(k){return amAgg[k];}).filter(function(a){return a.daGan>=100;}).map(function(a){return {am:a.am,p:pct(a.gtc,a.daGan)};}).sort(function(a,b){return a.p-b.p;})[0];
+  document.getElementById('hotAMT').textContent=amW?(amW.am+' ('+pstr(amW.p)+')'):'—';
+  var lo50=ttsBc.filter(function(b){return (b.tts.daGan||0)>=100 && pct(b.tts.gtc,b.tts.daGan)<50;}).length;
+  var ok50=ttsBc.filter(function(b){return (b.tts.daGan||0)>=100 && pct(b.tts.gtc,b.tts.daGan)>=50;}).length;
+  document.getElementById('hotBc50T').innerHTML='<span class="lo">'+lo50+' BC</span>';
+  document.getElementById('hotBcOkT').innerHTML='<span class="ok">'+ok50+' BC</span>';
+  var note=document.getElementById('ttsOvNote'); if(note)note.textContent = errN ? (errN+' Bưu Cục lỗi quét TTS, chưa tính vào tổng trên.') : '';
 }
 function hangTripTable(trips){
   if(!trips||!trips.length)return '<div class="mut" style="padding:6px">Không có chuyến treo</div>';

@@ -357,12 +357,17 @@ async function pool(items, n, fn) {
     (h.codFail || []).forEach(o => { if (okAll.has(o.ma) || pendMap.has(o.ma)) return; codMap.set(o.ma, { ma: o.ma, cod: o.cod, nv: o.nv, idnv: o.idnv, bc: h.name, am: h.am, tinh: h.tinh, note: o.note }); });
     for (const k in sum) sum[k] += h[k] || 0;
   }
+  // 08/12: Vùng TTS — cộng tts.chuaGan/daGan/gtc của từng BC (bcL[].tts đã có sẵn, chỉ 32 BC LSO+QNI nên hub nào
+  // cũng wantTts=true) cho trang "Tổng quan TTS" (app xbg-live) — không gọi thêm API, chỉ gộp số đã quét.
+  let ttsChuaGanV = 0, ttsDaGanV = 0, ttsGtcV = 0, ttsErrN = 0;
+  bcL.forEach(b => { if (b.tts) { ttsChuaGanV += b.tts.chuaGan || 0; ttsDaGanV += b.tts.daGan || 0; ttsGtcV += b.tts.gtc || 0; if (b.tts.err) ttsErrN++; } });
   const vung = {
     canGiao: sum.chuaGan + sum.daGan, daGan: sum.daGan, gtc: sum.gtc, chuaGan: sum.chuaGan,
     nTrip: sum.nTripToday, nChuaXong: sum.nChuaXong,
     kgPick: Math.round(sum.wPick), kgDeliver: Math.round(sum.wDeliver), kgReturn: Math.round(sum.wReturn),
     oLay: sum.oPick, oGiao: sum.canGiaoSnap, oTra: sum.oReturn,
-    dGiao5: sum.dGiao5, dGiao8: sum.dGiao8, dTra48: sum.dTra48, hang: hangTotal
+    dGiao5: sum.dGiao5, dGiao8: sum.dGiao8, dTra48: sum.dTra48, hang: hangTotal,
+    tts: { canGiao: ttsChuaGanV + ttsDaGanV, daGan: ttsDaGanV, gtc: ttsGtcV, chuaGan: ttsChuaGanV, hubsErr: ttsErrN }
   };
   out = {
     updatedAt: new Date().toISOString(), excl06: EXCL06, hourVN: HOUR, hubsOk: hubs.length, hubsErr: errN,
@@ -755,7 +760,7 @@ async function pool(items, n, fn) {
   if (!TRIP_BLOCKED) {
     const hp = path.join(ROOT, 'gtc_history.json');
     let hist = []; try { hist = JSON.parse(fs.readFileSync(hp, 'utf8')); } catch (e) { hist = []; }
-    hist.push({ t: out.updatedAt, hourVN: HOUR, gtc: out.vung.gtc, daGan: out.vung.daGan, canGiao: out.vung.canGiao });
+    hist.push({ t: out.updatedAt, hourVN: HOUR, gtc: out.vung.gtc, daGan: out.vung.daGan, canGiao: out.vung.canGiao, ttsGtc: out.vung.tts.gtc, ttsDaGan: out.vung.tts.daGan });
     const cutoff = Date.now() - 15 * 86400000;
     hist = hist.filter(x => new Date(x.t).getTime() >= cutoff);
     fs.writeFileSync(hp, JSON.stringify(hist));
