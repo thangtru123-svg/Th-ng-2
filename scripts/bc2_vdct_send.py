@@ -99,6 +99,14 @@ td.old{background:#FEE2E2;color:#991B1B;font-weight:700} td.mid{background:#FEF3
 
 def page(inner): return f'<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet"><style>{CSS}</style></head><body><div id="card">{inner}</div></body></html>'
 
+BK_LBL = {'0_6': '0-6h', '6_12': '6-12h', '12_24': '12-24h', '24_36': '24-36h', '36_48': '36-48h', '48_72': '48-72h', '72_96': '72-96h', '96_120': '96-120h', '120_192': '120-192h', '192': '>192h'}
+def cut_note(h):   # chú thích luật "không tính đơn nhập sau 15h" (theo mốc tuổi hàng, KHÔNG có giờ nhập từng đơn)
+    ci = h.get('chuaGanInfo')
+    if not ci or not doc.get('ageCut'): return ' (trước 15h nên chưa loại đơn nào; luật: không tính đơn nhập sau 15h)'
+    out = f' (không tính đơn nhập sau 15h: đã loại {vn(ci["excluded"])} đơn mốc ' + ', '.join(BK_LBL.get(b, b) for b in ci['exclB']) + ')' if ci['excluded'] else ' (không tính đơn nhập sau 15h: chưa có đơn nào bị loại)'
+    st = [x for x in ci.get('straddle', [])]
+    if st: out += '. Mốc ' + ', '.join(f'{BK_LBL.get(x["b"], x["b"])} ({vn(x["n"])} đơn, {"đã loại" if x["excluded"] else "giữ lại"})' for x in st) + ' lẫn đơn nhập trước/sau 15h nên tính theo quá nửa mốc, GHN không có giờ nhập từng đơn'
+    return out
 def tbl_nhansu(h):
     d = h['drivers']; chua = h.get('chuaGan')
     ltc_ok = all(x.get('ltc') is not None for x in d) if d else False
@@ -110,7 +118,8 @@ def tbl_nhansu(h):
                     f'<td style="color:{pcol(p)};font-weight:800">{pcs(p)}</td></tr>')
     sg = sum(x['ganGiao'] for x in d); sl = sum(x['ganLay'] for x in d); sgt = sum(x['gtc'] for x in d); sltc = sum(x.get('ltc') or 0 for x in d)
     if chua is not None:
-        rows.append(f'<tr class="un"><td>—</td><td class="l">Tồn giao chưa gán</td><td>—</td><td>{vn(chua)}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>')
+        lbl_ug = 'Tồn giao chưa gán' + (' (đã loại đơn nhập sau 15h)' if (h.get('chuaGanInfo') or {}).get('excluded') else '')
+        rows.append(f'<tr class="un"><td>—</td><td class="l">{lbl_ug}</td><td>—</td><td>{vn(chua)}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>')
         can = sg + chua; ptot = pc(sgt, can)
     else:
         rows.append('<tr class="un"><td>—</td><td class="l" colspan="7">Tồn giao chưa gán: không có dữ liệu</td></tr>')
@@ -122,7 +131,7 @@ def tbl_nhansu(h):
              f'<div class="sub">Năng suất nhân sự realtime · {slot_txt} · cập nhật {stamp}</div>'
              '<table><thead><tr><th style="width:92px">ID</th><th style="width:240px">Tên nhân viên</th><th style="width:170px">Thâm niên</th><th>Số đơn<br>gán giao</th><th>Số đơn<br>gán lấy</th><th>Số đơn<br>GTC</th><th>Số đơn<br>LTC</th><th>Tỉ lệ<br>GTC</th></tr></thead><tbody>'
              + ''.join(rows) + '</tbody></table>'
-             f'<div class="note">{foot}. Tỉ lệ GTC từng NV = GTC ÷ đơn gán giao của NV. Chưa gán = đơn chưa có chuyến' + (' (từ 18h loại đơn mới 0-6h)' if doc.get('excl06') else '') + '.<br>'
+             f'<div class="note">{foot}. Tỉ lệ GTC từng NV = GTC ÷ đơn gán giao của NV. Chưa gán = đơn chưa có chuyến' + cut_note(h) + '.<br>'
              'Màu tỉ lệ: xanh ≥ 65% · cam 50-65% · đỏ &lt; 50%.' + ('' if doc.get('tenureOk') else ' Thâm niên: không đọc được sheet, tạm để —.') + (' LTC: nguồn dự phòng không có LTC.' if not ltc_ok else '') + f'<br>Nguồn: {H.escape(doc.get("sourceNote") or "")}.</div>')
     return page(inner)
 

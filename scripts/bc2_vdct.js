@@ -22,7 +22,14 @@ const HOUR = nowVN.getUTCHours();
 // Khung 23h30 có thể chạy trễ qua 00h → vẫn tính ngày HÔM TRƯỚC (cùng cách pull_gtc.js COD_ONLY)
 const dayVN = (HOUR < 6) ? new Date(nowVN.getTime() - 86400000) : nowVN;
 const DAY_ISO = process.env.DAY_ISO || dayVN.toISOString().slice(0, 10);       // DAY_ISO chỉ để kiểm đối chiếu ngày cũ
-const EXCL06 = HOUR >= 18;   // cùng luật pull_gtc.js: 6h-18h giữ đơn mới 0-6h trong "chưa gán"; từ 18h loại
+// Luật CHƯA GÁN (đại nhân chốt 09/12): KHÔNG tính đơn NHẬP SAU 15h. GHN chỉ cho số theo MỐC TUỔI hàng (0-6h, 6-12h, 12-24h…), không có giờ nhập từng đơn
+// (tra từng đơn phải gọi /api/lastmile/* — bị khoá chữ ký reqsig từ máy chủ) → làm theo mốc: tại thời điểm T, đơn nhập sau 15h có tuổi < A = T − 15h.
+//  · mốc nằm TRỌN trong [0, A) → loại hẳn (chắc chắn nhập sau 15h)
+//  · mốc bị A cắt ngang → lẫn đơn trước/sau 15h: loại nếu A ≥ điểm giữa mốc (quá nửa mốc nhập sau 15h), ngược lại giữ — sai số tối đa nửa mốc, ghi rõ trong ảnh
+const CUT_HOUR = 15;
+const T_DEC = HOUR + nowVN.getUTCMinutes() / 60 + (HOUR < 6 ? 24 : 0);
+const A_AGE = T_DEC - CUT_HOUR;   // ≤ 0 (trước 15h) → chưa có đơn nào nhập sau 15h → không loại gì
+const EDGE = { '0_6': [0, 6], '6_12': [6, 12], '12_24': [12, 24], '24_36': [24, 36], '36_48': [36, 48], '48_72': [48, 72], '72_96': [72, 96], '96_120': [96, 120], '120_192': [120, 192], '192': [192, 1e9] };
 
 // ----- gọi API GHN nghiêm ngặt: lỗi mạng / token chết / phản hồi rỗng → THROW (không trả {data:[]} giả) -----
 async function apiStrict(p, body, tries = 5) {
@@ -102,17 +109,23 @@ function driversFromLive() {
   return { drivers: out, at: j.updatedAt };
 }
 
-// Chưa gán (get-general-info, chưa có chuyến) — cùng định nghĩa dashboard: DELIVER + DELIVER_PRIORITY (từ 18h loại mốc 0-6h)
+// Chưa gán (get-general-info, chưa có chuyến): DELIVER + DELIVER_PRIORITY, đã trừ đơn nhập sau 15h theo luật mốc ở trên
 async function chuaGanOf(hubId) {
   const j = await apiStrict('/api/core/oss/v1/report/get-general-info', { hub_ids: [hubId], view_mode: 'CLIENT', order_type: 'DAILY_TRIP_NONE' });
-  let n = 0;
+  const bucketN = {}; let total = 0;
   (((j.data[0] || {}).general_infos) || []).forEach(g => {
     if (!/^DELIVER/.test(g.order_type)) return;
-    const tot = g.total_order || 0; let u6 = 0;
-    (g.order_inventories || []).forEach(x => { if (x.duration === '0_6') u6 += x.total_order || 0; });
-    n += EXCL06 ? (tot - u6) : tot;
+    total += g.total_order || 0;
+    (g.order_inventories || []).forEach(x => { bucketN[x.duration] = (bucketN[x.duration] || 0) + (x.total_order || 0); });
   });
-  return n;
+  let excluded = 0; const exclB = [], straddle = [];
+  Object.keys(bucketN).forEach(k => {
+    const e = EDGE[k]; const n = bucketN[k]; if (!e || !(n > 0) || !(A_AGE > e[0])) return;   // mốc chưa bị cắt → giữ
+    const whole = e[1] <= A_AGE;
+    if (whole || A_AGE >= (e[0] + e[1]) / 2) { excluded += n; exclB.push(k); }
+    if (!whole) straddle.push({ b: k, n, excluded: A_AGE >= (e[0] + e[1]) / 2 });
+  });
+  return { kept: total - excluded, total, excluded, exclB, straddle };
 }
 
 // Backlog (đại nhân chốt 08/12: lấy TẤT CẢ mốc từ 0-6h trở lên, gồm cả LẤY): Luân chuyển giao + Luân chuyển trả (get-backlog-transport-info, cộng 3 kiểu đóng kiện)
@@ -151,8 +164,8 @@ async function loadTenure() {
 }
 
 (async () => {
-  const doc = { generatedAt: new Date().toISOString(), day: DAY_ISO, hourVN: HOUR, minuteVN: nowVN.getUTCMinutes(), excl06: EXCL06, source: null, sourceNote: '', errs: [], hubs: [] };
-  console.log(`[bc2] ngay=${DAY_ISO} gio VN=${HOUR}:${String(nowVN.getUTCMinutes()).padStart(2, '0')} excl06=${EXCL06}`);
+  const doc = { generatedAt: new Date().toISOString(), day: DAY_ISO, hourVN: HOUR, minuteVN: nowVN.getUTCMinutes(), cutHour: CUT_HOUR, ageCut: Math.max(0, +A_AGE.toFixed(2)), source: null, sourceNote: '', errs: [], hubs: [] };
+  console.log(`[bc2] ngay=${DAY_ISO} gio VN=${HOUR}:${String(nowVN.getUTCMinutes()).padStart(2, '0')} cat15h: tuoi<${Math.max(0, +A_AGE.toFixed(2))}h`);
 
   // 1) tài xế: Data API → dự phòng gtc_live.json
   let drivers = null;
@@ -170,7 +183,7 @@ async function loadTenure() {
   for (const h of HUBS) {
     const o = { id: h.id, name: h.name, drivers: drivers[h.id] || null, chuaGan: null, backlog: null, err: [] };
     if (!o.drivers) o.err.push('không có số liệu tài xế');
-    try { o.chuaGan = await chuaGanOf(h.id); } catch (e) { o.err.push('chưa gán: ' + String(e && e.message || e).slice(0, 100)); if (e.fatal) throw e; }
+    try { const cg = await chuaGanOf(h.id); o.chuaGan = cg.kept; o.chuaGanInfo = cg; } catch (e) { o.err.push('chưa gán: ' + String(e && e.message || e).slice(0, 100)); if (e.fatal) throw e; }
     try { o.backlog = await backlogOf(h.id); } catch (e) { o.err.push('backlog: ' + String(e && e.message || e).slice(0, 100)); if (e.fatal) throw e; }
     if (o.drivers) {
       o.drivers = o.drivers.filter(d => d.ganGiao > 0 || d.ganLay > 0 || d.gtc > 0 || (d.ltc || 0) > 0)
@@ -178,7 +191,7 @@ async function loadTenure() {
         .sort((a, b) => b.gtc - a.gtc || b.ganGiao - a.ganGiao);
     }
     doc.hubs.push(o);
-    console.log(`[bc2] ${h.name}: ${o.drivers ? o.drivers.length + ' NV' : 'KHONG CO NV'} · chua gan=${o.chuaGan} · backlog=${o.backlog ? 'OK' : 'LOI'}${o.err.length ? ' · loi: ' + o.err.join(' | ') : ''}`);
+    console.log(`[bc2] ${h.name}: ${o.drivers ? o.drivers.length + ' NV' : 'KHONG CO NV'} · chua gan=${o.chuaGan}${o.chuaGanInfo && o.chuaGanInfo.excluded ? ' (da loai ' + o.chuaGanInfo.excluded + ' don nhap sau 15h)' : ''} · backlog=${o.backlog ? 'OK' : 'LOI'}${o.err.length ? ' · loi: ' + o.err.join(' | ') : ''}`);
   }
   doc.tenureOk = !!tenure;
   fs.writeFileSync(path.join(ROOT, 'bc2_vdct_data.json'), JSON.stringify(doc));
