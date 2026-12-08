@@ -131,7 +131,10 @@ export default async function handler(req, res) {
       let incomeSum = 0, incomeNV = 0;
       for (const cd in incCode) { if (incCode[cd].gtc < 1) continue; let lg = null; for (const dd of ds) { const v = luongIdx[dd + '|' + cd]; if (v != null) lg = (lg || 0) + v; } if (lg != null) { incomeSum += lg; incomeNV++; } }
       const incomeAvg = incomeNV > 0 ? Math.round(incomeSum / incomeNV) : null;
-      const vung = { vol: vVol, gan: vVol > 0 ? r1(vGan / vVol * 100) : 0, pct: vVol > 0 ? r1(vNgtc / vVol * 100) : 0, ngtc: vNgtc, fdTotal: vungFD.total, fdSme: vungFD.sme, fdTts: vungFD.tts, fdShopee: vungFD.shopee, gtcTts: vGtcTts, odrTts: vOdr, oprTts: vOpr, incomeSum, incomeNV, incomeAvg };
+      // TB thu nhập/đơn (đại nhân đặt 08/12): Tổng thu nhập toàn Vùng ÷ Tổng đơn GTC toàn Vùng (vNgtc — "Số đơn GTC" đã hiển thị ở ô GTC Total),
+      // KHÔNG chia theo incomeNV/incomeSum riêng NV như incomeAvg (đó là TB/1 NV, đây là TB/1 đơn GTC).
+      const incomePerOrder = vNgtc > 0 ? Math.round(incomeSum / vNgtc) : null;
+      const vung = { vol: vVol, gan: vVol > 0 ? r1(vGan / vVol * 100) : 0, pct: vVol > 0 ? r1(vNgtc / vVol * 100) : 0, ngtc: vNgtc, fdTotal: vungFD.total, fdSme: vungFD.sme, fdTts: vungFD.tts, fdShopee: vungFD.shopee, gtcTts: vGtcTts, odrTts: vOdr, oprTts: vOpr, incomeSum, incomeNV, incomeAvg, incomePerOrder };
       return { vung, am };
     }
 
