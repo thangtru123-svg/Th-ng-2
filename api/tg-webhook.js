@@ -25,7 +25,8 @@ const KNOWN_CHATS = new Set([
   -5386795695,    // TG_KTNS_CHAT
   -5155148023,    // TG_KTNS_HP_CHAT
   1747498029,     // ADMIN_CHAT — DM @thangvohinh
-  5420832446      // TG_ANHTHU_ID — DM @anhthuvu123
+  5420832446,     // TG_ANHTHU_ID — DM @anhthuvu123
+  -5462665350     // Room "AM Hưởng - Thảo luận - vận hành - BC Vân đồn-cô tô" (đại nhân báo chat_id 08/12)
 ]);
 let _reportedThisWarm = new Set(); // chỉ để đỡ báo trùng nhiều lần trong lúc function còn "ấm" — reset khi cold start, không cần bền
 
