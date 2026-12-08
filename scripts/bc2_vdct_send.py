@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+# bc2_vdct_send.py — dựng 3 ảnh bảng (năng suất nhân sự Vân Đồn 1 · năng suất nhân sự Cô Tô 1 · backlog LC giao/LC trả/trả Shop theo mốc giờ)
+# từ bc2_vdct_data.json (do scripts/bc2_vdct.js quét realtime) rồi bắn vào nhóm "AM Hưởng - Thảo luận - vận hành - BC Vân đồn-Cô Tô".
+# Đại nhân đặt 08/12/2026: bắn 9h · 12h · 15h · 18h · 21h · 23h30 hàng ngày.
+# Dùng:  python3 scripts/bc2_vdct_send.py            → theo luật khung giờ (xem dưới)
+#        python3 scripts/bc2_vdct_send.py --dry DIR  → chỉ dựng ảnh vào DIR, KHÔNG gửi
+# Luật gửi: chạy (schedule/workflow_dispatch) TRONG 50' kể từ 1 mốc → bắn NHÓM + đánh dấu đã bắn mốc đó (data_bc2/NGÀY.json, chống bắn trùng);
+#           chạy NGOÀI mọi mốc (chạy tay) → chỉ gửi riêng @thangvohinh (chạy thử); schedule GitHub trễ quá khung → bỏ qua, KHÔNG bắn.
+#           Env TG_CHAT ép đích gửi (kiểm thử).
+import json, os, sys, io, re, time, datetime, uuid, html as H, urllib.request, urllib.error
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TG_TOKEN = os.environ.get('TG_TOKEN') or '7471088067:AAGje2KrjUTzlkIiU05h1bm21IUkB0J2J0s'
+TG_GROUP = -5462665350            # room "AM Hưởng - Thảo luận - vận hành - BC Vân đồn-cô tô" (đại nhân báo chat_id 08/12)
+TG_ADMIN = 1747498029             # @thangvohinh
+EVENT = os.environ.get('GITHUB_EVENT_NAME', '')
+DRY = '--dry' in sys.argv
+OUT = sys.argv[sys.argv.index('--dry') + 1] if DRY and len(sys.argv) > sys.argv.index('--dry') + 1 else os.path.join(ROOT, 'out_bc2')
+os.makedirs(OUT, exist_ok=True)
+
+SLOTS = [(9, 0), (12, 0), (15, 0), (18, 0), (21, 0), (23, 30)]
+vnow = lambda: datetime.datetime.utcnow() + datetime.timedelta(hours=7)
+_n = vnow(); _m = _n.hour * 60 + _n.minute + (1440 if _n.hour < 1 else 0)   # 23h30 chạy trễ qua 00h vẫn thuộc mốc 23h30 hôm trước
+SLOT = next(((h, mi) for h, mi in SLOTS if 0 <= _m - (h * 60 + mi) < 50), None)
+SLOT_DAY = (_n - datetime.timedelta(days=1)) if _n.hour < 1 else _n
+SLOT_KEY = f'{SLOT[0]:02d}:{SLOT[1]:02d}' if SLOT else None
+FORCE = os.environ.get('TG_CHAT')
+if EVENT == 'schedule' and SLOT is None and not DRY and not FORCE:
+    print(f'[bc2] lịch GitHub chạy TRỄ quá khung các mốc (bây giờ {_n:%H:%M}) → bỏ qua, không bắn.'); sys.exit(0)
+GROUP_MODE = (not DRY) and (bool(FORCE) or (EVENT in ('schedule', 'workflow_dispatch') and SLOT is not None))
+CHAT = int(FORCE) if FORCE else (TG_GROUP if GROUP_MODE else TG_ADMIN)
+STATE = os.path.join(ROOT, 'data_bc2', SLOT_DAY.strftime('%Y-%m-%d') + '.json')
+if GROUP_MODE and not FORCE:
+    try: _st = json.load(open(STATE, encoding='utf-8'))
+    except Exception: _st = {}
+    if SLOT_KEY in (_st.get('slots') or {}):
+        print(f'[bc2] mốc {SLOT_KEY} ngày {SLOT_DAY:%Y-%m-%d} ĐÃ bắn rồi → không bắn lần 2.'); sys.exit(0)
+
+doc = json.load(open(os.path.join(ROOT, 'bc2_vdct_data.json'), encoding='utf-8'))
+HUBS = doc['hubs']
+
+def tg(method, fields, files=None):
+    if 'caption' in fields or 'text' in fields: fields = {**fields, 'parse_mode': 'HTML', 'disable_web_page_preview': 'true'}
+    b = uuid.uuid4().hex; body = io.BytesIO()
+    for k, v in fields.items(): body.write(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    for k, (name, data, ctype) in (files or {}).items():
+        body.write(f'--{b}\r\nContent-Disposition: form-data; name="{k}"; filename="{name}"\r\nContent-Type: {ctype}\r\n\r\n'.encode()); body.write(data); body.write(b'\r\n')
+    body.write(f'--{b}--\r\n'.encode())
+    last = None
+    for k in range(6):
+        req = urllib.request.Request(f'https://api.telegram.org/bot{TG_TOKEN}/{method}', data=body.getvalue(), headers={'Content-Type': f'multipart/form-data; boundary={b}'})
+        try: return json.loads(urllib.request.urlopen(req, timeout=60).read())
+        except urllib.error.HTTPError as e:
+            t = e.read().decode('utf-8', 'ignore')
+            if e.code == 429: time.sleep(int((json.loads(t).get('parameters') or {}).get('retry_after', 5)) + 1); continue
+            if e.code >= 500: last = f'HTTP {e.code}'; time.sleep(3 * (k + 1)); continue
+            raise RuntimeError(f'Telegram {method} HTTP {e.code}: {t[:200]}')
+        except (TimeoutError, OSError, urllib.error.URLError) as e: last = repr(e)[:120]; time.sleep(3 * (k + 1))
+    raise RuntimeError(f'Telegram {method} thất bại: {last}')
+
+# ---------- kiểm tra dữ liệu trước khi bắn NHÓM: không có số liệu thật thì chỉ báo @thangvohinh, KHÔNG bắn bảng rỗng/giả ----------
+no_drv = [h['name'] for h in HUBS if not h.get('drivers')]
+if len(no_drv) == len(HUBS):
+    msg = 'BÁO CÁO VÂN ĐỒN 1 + CÔ TÔ 1 mốc ' + (SLOT_KEY or 'chạy thử') + ' KHÔNG BẮN ĐƯỢC: không lấy được số liệu nhân sự của cả 2 Bưu Cục.\nLỗi: ' + '; '.join(doc.get('errs') or ['không rõ'])
+    print(msg)
+    if not DRY: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(msg)})
+    sys.exit(3)
+
+# ---------- định dạng ----------
+def vn(n): return f'{int(round(n)):,}'.replace(',', '.')
+def pc(a, b): return None if not b else a / b * 100
+def pcs(p): return '—' if p is None else (f'{p:.1f}'.replace('.', ',') + '%')
+def pcol(p): return '#6B7280' if p is None else ('#15803D' if p >= 65 else ('#C2410C' if p >= 50 else '#B91C1C'))
+def tn_lbl(s):
+    if not s: return '—'
+    return s.split(':', 1)[1].strip() if ':' in s else s
+def short_name(n): return re.sub(r'^\(\w+\)\s*', '', n)
+stamp = f"{doc['hourVN']:02d}:{doc['minuteVN']:02d} {doc['day'][8:10]}/{doc['day'][5:7]}/{doc['day'][0:4]}"
+slot_txt = (f"mốc {SLOT[0]}h" + ('30' if SLOT[1] else '')) if SLOT else 'chạy thử'
+
+CSS = """
+*{box-sizing:border-box} body{margin:0;background:#fff;font-family:'Be Vietnam Pro','Inter','Segoe UI',Roboto,'DejaVu Sans',Arial,sans-serif;color:#111}
+#card{width:1060px;padding:22px 24px 18px;background:#fff}
+.ttl{font-size:23px;font-weight:800;color:#C2410C;letter-spacing:.2px}
+.sub{font-size:13.5px;color:#4B5563;margin:5px 0 14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{background:#1F3864;color:#fff;padding:10px 8px;font-weight:700;text-align:center;border:1px solid #fff;line-height:1.3}
+td{padding:8px 8px;text-align:center;border-bottom:1px solid #E5E7EB}
+td.l{text-align:left}
+tr.z td{background:#F5F7FA}
+tr.un td{background:#FEF2F2;color:#991B1B;font-style:italic}
+tr.tot td{background:#DCE6F1;font-weight:800;border-top:2px solid #1F3864}
+tr.grp td{background:#FFF4EC;font-weight:800;color:#C2410C;text-align:left}
+tr.sub td{background:#EEF2F7;font-weight:700}
+td.old{background:#FEE2E2;color:#991B1B;font-weight:700} td.mid{background:#FEF3C7;color:#92400E;font-weight:700}
+.na{color:#9CA3AF}
+.note{font-size:12.5px;color:#4B5563;margin-top:12px;line-height:1.6}
+"""
+
+def page(inner): return f'<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet"><style>{CSS}</style></head><body><div id="card">{inner}</div></body></html>'
+
+def tbl_nhansu(h):
+    d = h['drivers']; chua = h.get('chuaGan')
+    ltc_ok = all(x.get('ltc') is not None for x in d) if d else False
+    rows = []
+    for i, x in enumerate(d):
+        p = pc(x['gtc'], x['ganGiao'])
+        rows.append(f'<tr class="{"z" if i % 2 == 0 else ""}"><td>{H.escape(x["id"] or "—")}</td><td class="l">{H.escape(x["name"] or "(không rõ)")}</td><td>{H.escape(tn_lbl(x.get("tn")))}</td>'
+                    f'<td>{vn(x["ganGiao"])}</td><td>{vn(x["ganLay"])}</td><td><b>{vn(x["gtc"])}</b></td><td>{vn(x["ltc"]) if x.get("ltc") is not None else "<span class=na>—</span>"}</td>'
+                    f'<td style="color:{pcol(p)};font-weight:800">{pcs(p)}</td></tr>')
+    sg = sum(x['ganGiao'] for x in d); sl = sum(x['ganLay'] for x in d); sgt = sum(x['gtc'] for x in d); sltc = sum(x.get('ltc') or 0 for x in d)
+    if chua is not None:
+        rows.append(f'<tr class="un"><td>—</td><td class="l">Tồn giao chưa gán</td><td>—</td><td>{vn(chua)}</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>')
+        can = sg + chua; ptot = pc(sgt, can)
+    else:
+        rows.append('<tr class="un"><td>—</td><td class="l" colspan="7">Tồn giao chưa gán: không có dữ liệu</td></tr>')
+        can = None; ptot = None
+    rows.append(f'<tr class="tot"><td colspan="3" class="l">TỔNG {H.escape(short_name(h["name"]).upper())} ({len(d)} NV)</td><td>{vn(can) if can is not None else vn(sg)}</td><td>{vn(sl)}</td><td>{vn(sgt)}</td>'
+                f'<td>{vn(sltc) if ltc_ok else "<span class=na>—</span>"}</td><td style="color:{pcol(ptot)}">{pcs(ptot)}</td></tr>')
+    foot = (f'%GTC Total = GTC ÷ (đã gán + chưa gán) = {vn(sgt)} ÷ {vn(can)}' if can is not None else '%GTC Total chưa tính được vì thiếu số đơn chưa gán')
+    inner = (f'<div class="ttl">VẬN HÀNH BƯU CỤC {H.escape(h["name"].upper())}</div>'
+             f'<div class="sub">Năng suất nhân sự realtime · {slot_txt} · cập nhật {stamp}</div>'
+             '<table><thead><tr><th style="width:92px">ID</th><th style="width:240px">Tên nhân viên</th><th style="width:170px">Thâm niên</th><th>Số đơn<br>gán giao</th><th>Số đơn<br>gán lấy</th><th>Số đơn<br>GTC</th><th>Số đơn<br>LTC</th><th>Tỉ lệ<br>GTC</th></tr></thead><tbody>'
+             + ''.join(rows) + '</tbody></table>'
+             f'<div class="note">{foot}. Tỉ lệ GTC từng NV = GTC ÷ đơn gán giao của NV. Chưa gán = đơn chưa có chuyến' + (' (từ 18h loại đơn mới 0-6h)' if doc.get('excl06') else '') + '.<br>'
+             'Màu tỉ lệ: xanh ≥ 65% · cam 50-65% · đỏ &lt; 50%.' + ('' if doc.get('tenureOk') else ' Thâm niên: không đọc được sheet, tạm để —.') + (' LTC: nguồn dự phòng không có LTC.' if not ltc_ok else '') + f'<br>Nguồn: {H.escape(doc.get("sourceNote") or "")}.</div>')
+    return page(inner)
+
+BK_COLS = ['36-48h', '48-72h', '72-96h', '96-120h', '120-192h', '>192h']
+def cells(arr, shift=0):   # arr độ dài 6 (LC) hoặc 5 (trả Shop, thiếu mốc 36-48h)
+    out = []
+    vals = ([None] + list(arr)) if shift else list(arr)
+    for i, v in enumerate(vals):
+        if v is None: out.append('<td class="na">—</td>'); continue
+        cls = 'old' if (i >= 4 and v > 0) else ('mid' if (i == 3 and v > 0) else '')
+        out.append(f'<td class="{cls}">{vn(v) if v else "–"}</td>')
+    return ''.join(out), sum(v for v in vals if v)
+
+def tbl_backlog():
+    rows = []; agg = {'g': [0] * 6, 't': [0] * 6, 's': [0] * 6}; any_ok = False
+    names = {'g': 'Luân chuyển giao (≥36h)', 't': 'Luân chuyển trả (≥36h)', 's': 'Hàng trả Shop (≥48h)'}
+    for h in HUBS:
+        rows.append(f'<tr class="grp"><td colspan="9">{H.escape(h["name"])}</td></tr>')
+        b = h.get('backlog')
+        if not b:
+            rows.append('<tr class="un"><td colspan="9" class="l">Không có dữ liệu backlog (quét lỗi)</td></tr>'); continue
+        any_ok = True; tot_b = 0
+        for k, key, sh in (('g', 'lcGiao', 0), ('t', 'lcTra', 0), ('s', 'traShop', 1)):
+            c, s = cells(b[key], sh); tot_b += s
+            vals = ([0] + list(b[key])) if sh else list(b[key])
+            agg[k] = [a + v for a, v in zip(agg[k], vals)]
+            rows.append(f'<tr><td></td><td class="l">{names[k]}</td>{c}<td><b>{vn(s)}</b></td></tr>')
+        rows.append(f'<tr class="sub"><td></td><td class="l">Tổng tồn {H.escape(short_name(h["name"]))}</td>' + ''.join('<td></td>' for _ in BK_COLS) + f'<td>{vn(tot_b)}</td></tr>')
+    if all(h.get('backlog') for h in HUBS):
+        rows.append('<tr class="grp"><td colspan="9">TỔNG 2 BƯU CỤC</td></tr>'); grand = 0
+        for k, sh in (('g', 0), ('t', 0), ('s', 1)):
+            a = agg[k]; c = ''.join(('<td class="na">—</td>' if (sh and i == 0) else f'<td class="{"old" if (i >= 4 and v > 0) else ("mid" if (i == 3 and v > 0) else "")}">{vn(v) if v else "–"}</td>') for i, v in enumerate(a))
+            s = sum(a); grand += s
+            rows.append(f'<tr class="tot"><td></td><td class="l">{names[k]}</td>{c}<td>{vn(s)}</td></tr>')
+        rows.append('<tr class="tot"><td></td><td class="l">TỔNG BACKLOG 2 BC</td>' + ''.join('<td></td>' for _ in BK_COLS) + f'<td>{vn(grand)}</td></tr>')
+    inner = (f'<div class="ttl">BACKLOG LUÂN CHUYỂN &amp; TRẢ SHOP — VÂN ĐỒN 1 · CÔ TÔ 1</div>'
+             f'<div class="sub">Tồn theo mốc giờ · {slot_txt} · cập nhật {stamp}</div>'
+             '<table><thead><tr><th style="width:30px"></th><th style="width:250px">Loại tồn</th>' + ''.join(f'<th>{c}</th>' for c in BK_COLS) + '<th>Tổng</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
+             '<div class="note">Luân chuyển giao / trả: các đơn đang tồn từ mốc 36-48h trở lên (cộng cả 3 kiểu đóng kiện). Hàng trả Shop: đơn Trả từ mốc 48-72h trở lên (cộng cả 3 trạng thái chuyến). Đơn vị: đơn.<br>'
+             'Màu ô: cam = mốc 96-120h · đỏ = từ 120h trở lên. Nguồn: nhanh.ghn.vn (Tồn đọng luân chuyển / Tồn đọng lấy-giao-trả) realtime.</div>')
+    return page(inner)
+
+# ---------- dựng ảnh bằng Playwright ----------
+PAGES = [(f'bc2_nhansu_{h["id"]}.png', tbl_nhansu(h)) for h in HUBS if h.get('drivers')] + [('bc2_backlog.png', tbl_backlog())]
+IMGS = []
+from playwright.sync_api import sync_playwright
+with sync_playwright() as pw:
+    try: br = pw.chromium.launch(channel='chrome')
+    except Exception: br = pw.chromium.launch()
+    for fn, html in PAGES:
+        pg = br.new_page(viewport={'width': 1120, 'height': 900}, device_scale_factor=2)
+        pg.set_content(html, wait_until='networkidle'); pg.evaluate('document.fonts && document.fonts.ready'); pg.wait_for_timeout(600)
+        pth = os.path.join(OUT, fn); pg.query_selector('#card').screenshot(path=pth); IMGS.append(pth); pg.close()
+    br.close()
+print('[bc2] đã dựng', len(IMGS), 'ảnh →', OUT)
+
+# ---------- chú thích ----------
+def hub_line(h):
+    d = h.get('drivers')
+    if not d: return f'{H.escape(short_name(h["name"]))}: không có dữ liệu nhân sự'
+    sg = sum(x['ganGiao'] for x in d); gt = sum(x['gtc'] for x in d); chua = h.get('chuaGan')
+    if chua is None: return f'{H.escape(short_name(h["name"]))}: GTC {vn(gt)} đơn · đã gán {vn(sg)} đơn · chưa có số đơn chưa gán'
+    return f'{H.escape(short_name(h["name"]))}: cần giao {vn(sg + chua)} đơn (gán {vn(sg)} + chưa gán {vn(chua)}) · GTC {vn(gt)} đơn · %GTC Total {pcs(pc(gt, sg + chua))}'
+HEAD = f'<b>VẬN HÀNH BC VÂN ĐỒN 1 + CÔ TÔ 1 — {slot_txt.upper()}</b>\nCập nhật {stamp}' + ('' if GROUP_MODE else '\n[CHẠY THỬ — chỉ gửi riêng đại nhân]')
+# mỗi ảnh nhân sự kèm 1 dòng tên BC; ảnh backlog kèm tiêu đề
+CAPS = []
+for i, (fn, _) in enumerate(PAGES):
+    if fn.endswith('backlog.png'): CAPS.append('<b>Backlog luân chuyển giao · luân chuyển trả · hàng trả Shop</b> — theo từng mốc giờ')
+    elif i == 0: CAPS.append(HEAD + '\n\n' + '\n'.join('- ' + hub_line(h) for h in HUBS))
+    else: CAPS.append('')
+if DRY: print('DRY — không gửi'); [print(re.sub(r'<[^>]+>', '', c) + '\n-----') for c in CAPS]; sys.exit(0)
+
+sent = []
+for (fn, _), cap in zip(PAGES, CAPS):
+    pth = os.path.join(OUT, fn)
+    f = {'chat_id': CHAT}
+    if cap: f['caption'] = cap[:1020]
+    sent.append(bool(tg('sendPhoto', f, {'photo': (fn, open(pth, 'rb').read(), 'image/png')}).get('ok')))
+    time.sleep(1.2)
+print('[bc2] đã gửi', sent, '→ chat', CHAT)
+if GROUP_MODE and not FORCE and sent and all(sent):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    try: st = json.load(open(STATE, encoding='utf-8'))
+    except Exception: st = {}
+    st.setdefault('slots', {})[SLOT_KEY] = datetime.datetime.utcnow().isoformat() + 'Z'
+    json.dump(st, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
+if not all(sent): sys.exit(4)
