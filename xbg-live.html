@@ -41,6 +41,16 @@ body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#241a3a 0%,var
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--orange),#ffd166)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .chip{flex:1;min-width:30%;background:var(--card2);border-radius:12px;padding:10px}
+.chip.lctap{cursor:pointer;position:relative}
+.chip.lctap::after{content:'▾';position:absolute;top:8px;right:8px;font-size:10px;color:var(--sub)}
+.chip.lctap.on{outline:1px solid var(--orange)}
+.chip.lctap.on::after{content:'▴';color:var(--orange)}
+.lcdetail-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#14172a;border-radius:10px;padding:8px 10px}
+.lcdetail-wrap table{width:auto;white-space:nowrap}
+.lcdetail-wrap th{font-size:9.5px;padding:5px 6px;text-align:center}
+.lcdetail-wrap th:first-child{text-align:left}
+.lcdetail-wrap td{font-size:11.5px;padding:5px 6px;text-align:center}
+.lcdetail-wrap td:first-child{text-align:left}
 .chip b{display:block;font-size:18px}
 .chip .c{font-size:11px;color:var(--sub)}
 .kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -139,21 +149,25 @@ tr.amchild td:first-child{padding-left:16px;font-size:12.5px}
   </div>
 
   <div class="card">
-    <div class="lbl">⚖️ Tồn kho (kg thực)</div>
+    <div class="lbl">🔁 Tồn Luân chuyển · Trả Shop (chưa luân chuyển) · Lạng Sơn + Quảng Ninh</div>
     <div class="row" style="margin-top:8px">
-      <div class="chip"><span class="c">📥 Lấy</span><b id="kgPick">—</b></div>
-      <div class="chip"><span class="c">🚚 Giao</span><b id="kgDeliver">—</b></div>
-      <div class="chip"><span class="c">↩️ Trả</span><b id="kgReturn">—</b></div>
+      <div class="chip lctap" id="chipLcGiao" onclick="toggleLc('g')"><span class="c">📥 LC giao</span><b id="lcGiaoN">—</b></div>
+      <div class="chip lctap" id="chipLcTra" onclick="toggleLc('t')"><span class="c">↩️ LC trả</span><b id="lcTraN">—</b></div>
+      <div class="chip lctap" id="chipTraShop" onclick="toggleLc('s')"><span class="c">🔙 Trả Shop</span><b id="traShopN">—</b></div>
     </div>
+    <div class="mut" id="lcUpdAt" style="margin-top:6px"></div>
+    <div id="lcDetail" class="hidden" style="margin-top:8px"></div>
   </div>
 
   <div class="card">
     <div class="lbl">📦 Tồn đọng chờ xử lý</div>
     <div class="row" style="margin-top:8px">
-      <div class="chip"><span class="c">🔴 Giao >5 ngày</span><b id="dGiao5">—</b></div>
-      <div class="chip"><span class="c">🔴 Giao >8 ngày</span><b id="dGiao8">—</b></div>
+      <div class="chip lctap" id="chipGiao5" onclick="toggleBcList('dGiao5','giao5Detail')"><span class="c">🔴 Giao >5 ngày</span><b id="dGiao5">—</b></div>
+      <div class="chip lctap" id="chipGiao8" onclick="toggleBcList('dGiao8','giao8Detail')"><span class="c">🔴 Giao >8 ngày</span><b id="dGiao8">—</b></div>
       <div class="chip"><span class="c">↩️ Trả >48h</span><b id="dTra48">—</b></div>
     </div>
+    <div id="giao5Detail" class="hidden" style="margin-top:8px"></div>
+    <div id="giao8Detail" class="hidden" style="margin-top:8px"></div>
   </div>
 
   <div class="card" id="kpis">
@@ -386,6 +400,66 @@ var pct = function(a,b){ return b>0 ? (a/b*100) : 0; };
 var pstr = function(x){ return x.toFixed(1).replace('.',',')+'%'; };
 var cls = function(p){ return p>=50?'ok':(p>=35?'mid':'lo'); };
 
+// ===== Tồn Luân chuyển / Trả Shop (p55 thu gọn cho app) + Tồn đọng Giao >5/>8 ngày: bấm chip xổ danh sách theo Bưu Cục =====
+var _tonLC=null;           // d.tonLC — {generatedAt,buckets:{lc:[...],tra:[...]},hubs:[{name,am,tinh,lcGiao,lcTra,traShop,err}]} — chỉ 32 BC Lạng Sơn+Quảng Ninh
+var _lcOpen=null;          // 'g'|'t'|'s'|null — loại đang mở (chỉ 1 loại mở cùng lúc)
+var _bkLbl={'36_48':'36-48h','48_72':'48-72h','72_96':'72-96h','96_120':'96-120h','120_192':'120-192h','192':'>192h'};
+var _sumArr=function(a){ return (a||[]).reduce(function(s,x){return s+(x||0);},0); };
+function renderLcChips(){
+  var TL=_tonLC;
+  if(!TL||TL.err||!Array.isArray(TL.hubs)||!TL.hubs.length){
+    document.getElementById('lcGiaoN').textContent='—'; document.getElementById('lcTraN').textContent='—'; document.getElementById('traShopN').textContent='—';
+    document.getElementById('lcUpdAt').textContent='Chưa có dữ liệu'+(TL&&TL.err?' ('+TL.err+')':'');
+    if(_lcOpen){ document.getElementById('lcDetail').innerHTML='<div class="mut" style="padding:6px">Chưa có dữ liệu</div>'; }
+    return;
+  }
+  var ok=TL.hubs.filter(function(h){return !h.err;});
+  var sG=0,sT=0,sS=0; ok.forEach(function(h){ sG+=_sumArr(h.lcGiao); sT+=_sumArr(h.lcTra); sS+=_sumArr(h.traShop); });
+  document.getElementById('lcGiaoN').textContent=vn(sG)+' đơn';
+  document.getElementById('lcTraN').textContent=vn(sT)+' đơn';
+  document.getElementById('traShopN').textContent=vn(sS)+' đơn';
+  var at=TL.generatedAt?new Date(TL.generatedAt):null;
+  document.getElementById('lcUpdAt').textContent = at&&!isNaN(at) ? ('Quét lúc '+at.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+' · '+ok.length+'/'+TL.hubs.length+' BC có số') : '';
+  if(_lcOpen) lcShow(_lcOpen); // đang mở panel nào thì làm mới luôn nội dung panel đó theo số liệu mới
+}
+function lcTableHtml(kind){
+  var TL=_tonLC; if(!TL||TL.err||!TL.hubs) return '<div class="mut" style="padding:6px">Chưa có dữ liệu</div>';
+  var key = kind==='g'?'lcGiao':(kind==='t'?'lcTra':'traShop');
+  var bks = kind==='s' ? TL.buckets.tra : TL.buckets.lc;
+  var rows=TL.hubs.filter(function(h){return !h.err && h[key];}).map(function(h){ return {bc:h.name,am:h.am,arr:h[key],tot:_sumArr(h[key])}; }).filter(function(r){return r.tot>0;}).sort(function(a,b){return b.tot-a.tot;});
+  if(!rows.length) return '<div class="mut" style="padding:6px">Không có Bưu Cục nào tồn 👍</div>';
+  var head='<tr><th>Bưu Cục</th>'+bks.map(function(b){return '<th>'+_bkLbl[b]+'</th>';}).join('')+'<th>Tổng</th></tr>';
+  var body=rows.map(function(r){ return '<tr><td>'+r.bc+'<div class="mut" style="font-size:9px">'+r.am+'</div></td>'+r.arr.map(function(x){return '<td>'+(x?vn(x):'–')+'</td>';}).join('')+'<td style="font-weight:800;color:var(--orange)">'+vn(r.tot)+'</td></tr>'; }).join('');
+  return '<div class="lcdetail-wrap"><table>'+head+body+'</table></div>';
+}
+function lcShow(kind){ document.getElementById('lcDetail').innerHTML = lcTableHtml(kind); }
+function toggleLc(kind){
+  var box=document.getElementById('lcDetail');
+  ['chipLcGiao','chipLcTra','chipTraShop'].forEach(function(id){ document.getElementById(id).classList.remove('on'); });
+  if(_lcOpen===kind){ box.classList.add('hidden'); _lcOpen=null; return; }
+  lcShow(kind); box.classList.remove('hidden'); _lcOpen=kind;
+  var chipId = kind==='g'?'chipLcGiao':(kind==='t'?'chipLcTra':'chipTraShop');
+  document.getElementById(chipId).classList.add('on');
+}
+function bcListTableHtml(field){
+  var bc=window._bc||[];
+  var rows=bc.filter(function(b){return (b[field]||0)>0;}).sort(function(a,b){return (b[field]||0)-(a[field]||0);});
+  if(!rows.length) return '<div class="mut" style="padding:6px">Không có đơn tồn 👍</div>';
+  return '<div class="nvwrap"><table><thead><tr><th>Bưu Cục</th><th>AM</th><th style="text-align:right">Số đơn</th></tr></thead><tbody>'+
+   rows.map(function(b){return '<tr><td>'+b.bc+'</td><td class="mut">'+b.am+'</td><td class="lo" style="font-weight:800;text-align:right">'+vn(b[field])+'</td></tr>';}).join('')+
+   '</tbody></table></div>';
+}
+function toggleBcList(field, boxId){
+  var box=document.getElementById(boxId);
+  var chipId = field==='dGiao5'?'chipGiao5':'chipGiao8';
+  var otherBoxId = boxId==='giao5Detail'?'giao8Detail':'giao5Detail';
+  var otherChipId = boxId==='giao5Detail'?'chipGiao8':'chipGiao5';
+  document.getElementById(otherBoxId).classList.add('hidden'); document.getElementById(otherChipId).classList.remove('on');
+  var isOpen = !box.classList.contains('hidden');
+  if(isOpen){ box.classList.add('hidden'); document.getElementById(chipId).classList.remove('on'); return; }
+  box.innerHTML = bcListTableHtml(field); box.classList.remove('hidden'); document.getElementById(chipId).classList.add('on');
+}
+
 // ===== Bỏ PIN — mở thẳng app =====
 open();
 function open(){ var p=document.getElementById('pin'); if(p)p.classList.add('hidden'); document.getElementById('app').classList.remove('hidden'); document.getElementById('refresh').classList.remove('hidden'); load(); }
@@ -412,10 +486,8 @@ function render(d){
     '<div style="margin-top:3px"><b style="color:var(--green)">'+vn(v.gtc)+'</b> / '+vn(v.canGiao)+' cần giao · <b style="color:var(--orange)">Total '+pstr(pct(v.gtc,v.canGiao))+'</b></div>';
   var dt=new Date(d.updatedAt); var hh=(dt.getUTCHours()+7)%24;
   document.getElementById('updAt').textContent = ('0'+hh).slice(-2)+':'+('0'+dt.getUTCMinutes()).slice(-2)+' · '+('0'+dt.getUTCDate()).slice(-2)+'/'+('0'+(dt.getUTCMonth()+1)).slice(-2);
-  var kgTxt=function(kg,don){ return ton(kg)+(don!=null?'<span style="display:block;font-size:11px;color:var(--sub);font-weight:600;margin-top:2px">'+vn(don)+' đơn</span>':''); };
-  document.getElementById('kgPick').innerHTML=kgTxt(v.kgPick||0, v.oLay);
-  document.getElementById('kgDeliver').innerHTML=kgTxt(v.kgDeliver||0, v.oGiao);
-  document.getElementById('kgReturn').innerHTML=kgTxt(v.kgReturn||0, v.oTra);
+  _tonLC = d.tonLC||null;
+  renderLcChips();
   document.getElementById('dGiao5').textContent=vn(v.dGiao5||0)+' đơn';
   document.getElementById('dGiao8').textContent=vn(v.dGiao8||0)+' đơn';
   document.getElementById('dTra48').textContent=vn(v.dTra48||0)+' đơn';
@@ -450,6 +522,8 @@ function render(d){
 
   // BC table (bảng Theo AM đã bỏ — bảng Bưu Cục theo AM đã gom đủ)
   window._bc=bc; renderBC();
+  // nếu đang mở panel Giao>5/>8 ngày thì làm mới luôn theo số liệu mới tải
+  ['giao5Detail','giao8Detail'].forEach(function(boxId){ var box=document.getElementById(boxId); if(box&&!box.classList.contains('hidden')) box.innerHTML=bcListTableHtml(boxId==='giao5Detail'?'dGiao5':'dGiao8'); });
   // Chuyến treo qua ngày
   if(v.hang!=null)document.getElementById('hangTotal').innerHTML=vn(v.hang)+'<span style="font-size:20px"> chuyến</span>';
   renderHang();
