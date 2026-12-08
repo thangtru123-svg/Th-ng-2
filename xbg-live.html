@@ -156,7 +156,10 @@ tr.amchild td:first-child{padding-left:16px;font-size:12.5px}
       <div class="chip lctap" id="chipTraShop" onclick="toggleLc('s')"><span class="c">🔙 Trả Shop</span><b id="traShopN">—</b></div>
     </div>
     <div class="mut" id="lcUpdAt" style="margin-top:6px"></div>
-    <div id="lcDetail" class="hidden" style="margin-top:8px"></div>
+    <div id="lcDetail" class="hidden" style="margin-top:8px">
+      <input class="search" id="lcSearch" placeholder="🔍 Tìm Bưu Cục / AM…" oninput="lcFilterChange(this.value)">
+      <div id="lcTableBox"></div>
+    </div>
   </div>
 
   <div class="card">
@@ -166,8 +169,14 @@ tr.amchild td:first-child{padding-left:16px;font-size:12.5px}
       <div class="chip lctap" id="chipGiao8" onclick="toggleBcList('dGiao8','giao8Detail')"><span class="c">🔴 Giao >8 ngày</span><b id="dGiao8">—</b></div>
       <div class="chip"><span class="c">↩️ Trả >48h</span><b id="dTra48">—</b></div>
     </div>
-    <div id="giao5Detail" class="hidden" style="margin-top:8px"></div>
-    <div id="giao8Detail" class="hidden" style="margin-top:8px"></div>
+    <div id="giao5Detail" class="hidden" style="margin-top:8px">
+      <input class="search" id="giao5Search" placeholder="🔍 Tìm Bưu Cục / AM…" oninput="bcListFilterChange('dGiao5',this.value)">
+      <div id="giao5Box"></div>
+    </div>
+    <div id="giao8Detail" class="hidden" style="margin-top:8px">
+      <input class="search" id="giao8Search" placeholder="🔍 Tìm Bưu Cục / AM…" oninput="bcListFilterChange('dGiao8',this.value)">
+      <div id="giao8Box"></div>
+    </div>
   </div>
 
   <div class="card" id="kpis">
@@ -401,16 +410,21 @@ var pstr = function(x){ return x.toFixed(1).replace('.',',')+'%'; };
 var cls = function(p){ return p>=50?'ok':(p>=35?'mid':'lo'); };
 
 // ===== Tồn Luân chuyển / Trả Shop (p55 thu gọn cho app) + Tồn đọng Giao >5/>8 ngày: bấm chip xổ danh sách theo Bưu Cục =====
+// Mỗi panel có ô tìm kiếm riêng (lọc theo tên Bưu Cục / AM, không phân biệt hoa-thường) — JS chỉ thay nội dung bảng
+// bên trong (#lcTableBox/#giao5Box/#giao8Box), KHÔNG đụng vào <input> nên gõ không bị mất focus giữa chừng.
 var _tonLC=null;           // d.tonLC — {generatedAt,buckets:{lc:[...],tra:[...]},hubs:[{name,am,tinh,lcGiao,lcTra,traShop,err}]} — chỉ 32 BC Lạng Sơn+Quảng Ninh
 var _lcOpen=null;          // 'g'|'t'|'s'|null — loại đang mở (chỉ 1 loại mở cùng lúc)
+var _lcQ='';               // chữ đang gõ trong ô tìm Bưu Cục của panel LC
+var _bcListQ={dGiao5:'', dGiao8:''};
 var _bkLbl={'36_48':'36-48h','48_72':'48-72h','72_96':'72-96h','96_120':'96-120h','120_192':'120-192h','192':'>192h'};
 var _sumArr=function(a){ return (a||[]).reduce(function(s,x){return s+(x||0);},0); };
+var _matchQ=function(q,bc,am){ if(!q)return true; q=q.toLowerCase(); return (bc||'').toLowerCase().indexOf(q)>=0 || (am||'').toLowerCase().indexOf(q)>=0; };
 function renderLcChips(){
   var TL=_tonLC;
   if(!TL||TL.err||!Array.isArray(TL.hubs)||!TL.hubs.length){
     document.getElementById('lcGiaoN').textContent='—'; document.getElementById('lcTraN').textContent='—'; document.getElementById('traShopN').textContent='—';
     document.getElementById('lcUpdAt').textContent='Chưa có dữ liệu'+(TL&&TL.err?' ('+TL.err+')':'');
-    if(_lcOpen){ document.getElementById('lcDetail').innerHTML='<div class="mut" style="padding:6px">Chưa có dữ liệu</div>'; }
+    if(_lcOpen){ document.getElementById('lcTableBox').innerHTML='<div class="mut" style="padding:6px">Chưa có dữ liệu</div>'; }
     return;
   }
   var ok=TL.hubs.filter(function(h){return !h.err;});
@@ -420,44 +434,49 @@ function renderLcChips(){
   document.getElementById('traShopN').textContent=vn(sS)+' đơn';
   var at=TL.generatedAt?new Date(TL.generatedAt):null;
   document.getElementById('lcUpdAt').textContent = at&&!isNaN(at) ? ('Quét lúc '+at.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})+' · '+ok.length+'/'+TL.hubs.length+' BC có số') : '';
-  if(_lcOpen) lcShow(_lcOpen); // đang mở panel nào thì làm mới luôn nội dung panel đó theo số liệu mới
+  if(_lcOpen) lcShow(_lcOpen); // đang mở panel nào thì làm mới luôn nội dung panel đó theo số liệu mới (giữ nguyên chữ đang tìm)
 }
 function lcTableHtml(kind){
   var TL=_tonLC; if(!TL||TL.err||!TL.hubs) return '<div class="mut" style="padding:6px">Chưa có dữ liệu</div>';
   var key = kind==='g'?'lcGiao':(kind==='t'?'lcTra':'traShop');
   var bks = kind==='s' ? TL.buckets.tra : TL.buckets.lc;
-  var rows=TL.hubs.filter(function(h){return !h.err && h[key];}).map(function(h){ return {bc:h.name,am:h.am,arr:h[key],tot:_sumArr(h[key])}; }).filter(function(r){return r.tot>0;}).sort(function(a,b){return b.tot-a.tot;});
-  if(!rows.length) return '<div class="mut" style="padding:6px">Không có Bưu Cục nào tồn 👍</div>';
+  var rows=TL.hubs.filter(function(h){return !h.err && h[key];}).map(function(h){ return {bc:h.name,am:h.am,arr:h[key],tot:_sumArr(h[key])}; }).filter(function(r){return r.tot>0;}).filter(function(r){return _matchQ(_lcQ,r.bc,r.am);}).sort(function(a,b){return b.tot-a.tot;});
+  if(!rows.length) return '<div class="mut" style="padding:6px">'+(_lcQ?'Không tìm thấy Bưu Cục phù hợp':'Không có Bưu Cục nào tồn 👍')+'</div>';
   var head='<tr><th>Bưu Cục</th>'+bks.map(function(b){return '<th>'+_bkLbl[b]+'</th>';}).join('')+'<th>Tổng</th></tr>';
   var body=rows.map(function(r){ return '<tr><td>'+r.bc+'<div class="mut" style="font-size:9px">'+r.am+'</div></td>'+r.arr.map(function(x){return '<td>'+(x?vn(x):'–')+'</td>';}).join('')+'<td style="font-weight:800;color:var(--orange)">'+vn(r.tot)+'</td></tr>'; }).join('');
   return '<div class="lcdetail-wrap"><table>'+head+body+'</table></div>';
 }
-function lcShow(kind){ document.getElementById('lcDetail').innerHTML = lcTableHtml(kind); }
+function lcShow(kind){ document.getElementById('lcTableBox').innerHTML = lcTableHtml(kind); }
+function lcFilterChange(v){ _lcQ=v||''; if(_lcOpen) lcShow(_lcOpen); }
 function toggleLc(kind){
   var box=document.getElementById('lcDetail');
   ['chipLcGiao','chipLcTra','chipTraShop'].forEach(function(id){ document.getElementById(id).classList.remove('on'); });
   if(_lcOpen===kind){ box.classList.add('hidden'); _lcOpen=null; return; }
+  _lcQ=''; document.getElementById('lcSearch').value=''; // mở loại khác → xoá ô tìm của loại cũ
   lcShow(kind); box.classList.remove('hidden'); _lcOpen=kind;
   var chipId = kind==='g'?'chipLcGiao':(kind==='t'?'chipLcTra':'chipTraShop');
   document.getElementById(chipId).classList.add('on');
 }
 function bcListTableHtml(field){
   var bc=window._bc||[];
-  var rows=bc.filter(function(b){return (b[field]||0)>0;}).sort(function(a,b){return (b[field]||0)-(a[field]||0);});
-  if(!rows.length) return '<div class="mut" style="padding:6px">Không có đơn tồn 👍</div>';
+  var rows=bc.filter(function(b){return (b[field]||0)>0;}).filter(function(b){return _matchQ(_bcListQ[field],b.bc,b.am);}).sort(function(a,b){return (b[field]||0)-(a[field]||0);});
+  if(!rows.length) return '<div class="mut" style="padding:6px">'+(_bcListQ[field]?'Không tìm thấy Bưu Cục phù hợp':'Không có đơn tồn 👍')+'</div>';
   return '<div class="nvwrap"><table><thead><tr><th>Bưu Cục</th><th>AM</th><th style="text-align:right">Số đơn</th></tr></thead><tbody>'+
    rows.map(function(b){return '<tr><td>'+b.bc+'</td><td class="mut">'+b.am+'</td><td class="lo" style="font-weight:800;text-align:right">'+vn(b[field])+'</td></tr>';}).join('')+
    '</tbody></table></div>';
 }
+function bcListFilterChange(field,v){ _bcListQ[field]=v||''; var boxId=field==='dGiao5'?'giao5Box':'giao8Box'; document.getElementById(boxId).innerHTML=bcListTableHtml(field); }
 function toggleBcList(field, boxId){
   var box=document.getElementById(boxId);
+  var innerBoxId = boxId==='giao5Detail'?'giao5Box':'giao8Box';
   var chipId = field==='dGiao5'?'chipGiao5':'chipGiao8';
   var otherBoxId = boxId==='giao5Detail'?'giao8Detail':'giao5Detail';
   var otherChipId = boxId==='giao5Detail'?'chipGiao8':'chipGiao5';
   document.getElementById(otherBoxId).classList.add('hidden'); document.getElementById(otherChipId).classList.remove('on');
   var isOpen = !box.classList.contains('hidden');
   if(isOpen){ box.classList.add('hidden'); document.getElementById(chipId).classList.remove('on'); return; }
-  box.innerHTML = bcListTableHtml(field); box.classList.remove('hidden'); document.getElementById(chipId).classList.add('on');
+  _bcListQ[field]=''; document.getElementById(boxId==='giao5Detail'?'giao5Search':'giao8Search').value='';
+  document.getElementById(innerBoxId).innerHTML = bcListTableHtml(field); box.classList.remove('hidden'); document.getElementById(chipId).classList.add('on');
 }
 
 // ===== Bỏ PIN — mở thẳng app =====
@@ -523,7 +542,7 @@ function render(d){
   // BC table (bảng Theo AM đã bỏ — bảng Bưu Cục theo AM đã gom đủ)
   window._bc=bc; renderBC();
   // nếu đang mở panel Giao>5/>8 ngày thì làm mới luôn theo số liệu mới tải
-  ['giao5Detail','giao8Detail'].forEach(function(boxId){ var box=document.getElementById(boxId); if(box&&!box.classList.contains('hidden')) box.innerHTML=bcListTableHtml(boxId==='giao5Detail'?'dGiao5':'dGiao8'); });
+  [['giao5Detail','giao5Box','dGiao5'],['giao8Detail','giao8Box','dGiao8']].forEach(function(t){ var box=document.getElementById(t[0]); if(box&&!box.classList.contains('hidden')) document.getElementById(t[1]).innerHTML=bcListTableHtml(t[2]); });
   // Chuyến treo qua ngày
   if(v.hang!=null)document.getElementById('hangTotal').innerHTML=vn(v.hang)+'<span style="font-size:20px"> chuyến</span>';
   renderHang();

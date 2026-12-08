@@ -147,22 +147,37 @@ async function proc(h) {
   let oPick = 0, oReturn = 0; // số đơn tồn kho lấy / trả (giao = canGiaoSnap)
   let dGiao5 = 0, dGiao8 = 0, dTra48 = 0; // tồn đọng giao>5ngày(120h), >8ngày(192h), trả>48h
   if (!COD_ONLY) try {
-    const gi = await api('/api/core/oss/v1/report/get-general-info', { hub_ids: [hub], view_mode: 'CLIENT', order_type: 'DAILY_TRIP_NONE' });
-    const infos = (((gi.data || [])[0] || {}).general_infos) || [];
     const sumB = (g, set) => { let s = 0; (g.order_inventories || []).forEach(x => { if (set.has(x.duration)) s += x.total_order || 0; }); return s; };
     const RET48 = new Set(['48_72', '72_96', '96_120', '120_192', '192']);
-    infos.forEach(g => {
-      if (g.order_type === 'DELIVER' || g.order_type === 'DELIVER_PRIORITY') {
-        const tot = g.total_order || 0; let u6 = 0;
-        (g.order_inventories || []).forEach(x => { if (x.duration === '0_6') u6 += x.total_order || 0; });
-        chuaGan += EXCL06 ? (tot - u6) : tot;
-        canGiaoSnap += tot;
-        wDeliver += g.total_weight || 0;
-        dGiao8 += sumB(g, new Set(['192']));
-        dGiao5 += sumB(g, new Set(['120_192', '192']));
-      } else if (g.order_type === 'PICK') { wPick += g.total_weight || 0; oPick += g.total_order || 0; }
-      else if (g.order_type === 'RETURN') { wReturn += g.total_weight || 0; dTra48 += sumB(g, RET48); oReturn += g.total_order || 0; }
-    });
+    // 08/12: đại nhân hỏi lại Giao >5/>8 ngày + Trả >48h đã cộng đủ 3 trạng thái chuyến chưa (chưa có chuyến/đã có
+    // chuyến/đang có chuyến) — kiểm thấy bản cũ chỉ gọi order_type DAILY_TRIP_NONE (chưa có chuyến), THIẾU 2
+    // trạng thái còn lại nên tồn đọng bị đếm THIẾU (đơn đã lên chuyến mà vẫn quá hạn không được tính). Sửa: cộng
+    // dGiao5/dGiao8/dTra48 trên cả 3 trạng thái, giống cách bc2.returnShop48 (bcReportFor) và traShop (tonLcFor) đã
+    // làm ở chỗ khác trong file này. chuaGan/canGiaoSnap/wPick/wDeliver/wReturn/oPick/oReturn GIỮ NGUYÊN chỉ lấy từ
+    // NONE (đúng nghĩa "chưa gán" — không được cộng đơn đã lên chuyến vào đây).
+    // ⚠️ Khai báo STATES3 RIÊNG ở đây (không dùng biến STATES3 khai báo trong IIFE phía dưới file) — proc() là hàm
+    // top-level đứng TRƯỚC IIFE đó nên không nhìn thấy biến của IIFE, tham chiếu nhầm sẽ vỡ lúc chạy thật.
+    const STATES3_LOCAL = ['DAILY_TRIP_NONE', 'DAILY_TRIP_COMPLETED', 'DAILY_TRIP_IN_PROGRESS'];
+    for (const st of STATES3_LOCAL) {
+      const gi = await api('/api/core/oss/v1/report/get-general-info', { hub_ids: [hub], view_mode: 'CLIENT', order_type: st });
+      const infos = (((gi.data || [])[0] || {}).general_infos) || [];
+      infos.forEach(g => {
+        if (/^DELIVER/.test(g.order_type)) {
+          dGiao8 += sumB(g, new Set(['192']));
+          dGiao5 += sumB(g, new Set(['120_192', '192']));
+          if (st === 'DAILY_TRIP_NONE') {
+            const tot = g.total_order || 0; let u6 = 0;
+            (g.order_inventories || []).forEach(x => { if (x.duration === '0_6') u6 += x.total_order || 0; });
+            chuaGan += EXCL06 ? (tot - u6) : tot;
+            canGiaoSnap += tot;
+            wDeliver += g.total_weight || 0;
+          }
+        } else if (/^RETURN/.test(g.order_type)) {
+          dTra48 += sumB(g, RET48);
+          if (st === 'DAILY_TRIP_NONE') { wReturn += g.total_weight || 0; oReturn += g.total_order || 0; }
+        } else if (g.order_type === 'PICK' && st === 'DAILY_TRIP_NONE') { wPick += g.total_weight || 0; oPick += g.total_order || 0; }
+      });
+    }
   } catch (e) { if (e.auth) throw e; }
   // --- chuyến tạo hôm nay: đã gán + GTC + theo nhân viên (tài xế) ---
   const seen = {}; let carry = 0; const nvM = {}; const hangM = {}; // hangM: chuyến treo qua ngày chưa kết thúc (ON_TRIP, tạo trước hôm nay)
