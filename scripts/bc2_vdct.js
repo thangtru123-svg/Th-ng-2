@@ -115,26 +115,29 @@ async function chuaGanOf(hubId) {
   return n;
 }
 
-// Backlog luân chuyển giao/trả (≥36h, cộng 3 kiểu đóng kiện) + hàng trả Shop (≥48h, cộng 3 trạng thái chuyến) — cùng cách tonLC (p55)
-const LC_B = ['36_48', '48_72', '72_96', '96_120', '120_192', '192'];
-const TRA_B = ['48_72', '72_96', '96_120', '120_192', '192'];
+// Backlog (đại nhân chốt 08/12: lấy TẤT CẢ mốc từ 0-6h trở lên, gồm cả LẤY): Luân chuyển giao + Luân chuyển trả (get-backlog-transport-info, cộng 3 kiểu đóng kiện)
+// · hàng LẤY (PICK/PICKING) + hàng TRẢ Shop (RETURN/RETURNING) (get-general-info, cộng 3 trạng thái chuyến) — cùng cách tonLC (p55) nhưng KHÔNG cắt mốc <36h/<48h
+const ALL_B = ['0_6', '6_12', '12_24', '24_36', '36_48', '48_72', '72_96', '96_120', '120_192', '192'];
 const STATES3 = ['DAILY_TRIP_NONE', 'DAILY_TRIP_COMPLETED', 'DAILY_TRIP_IN_PROGRESS'];
 const bk = (inv, list) => list.map(b => (inv || []).filter(x => x.duration === b).reduce((s, x) => s + (x.total_order || 0), 0));
 const add = (a, b) => a.map((v, i) => v + b[i]);
 async function backlogOf(hubId) {
-  let lcGiao = LC_B.map(() => 0), lcTra = LC_B.map(() => 0), traShop = TRA_B.map(() => 0);
+  let lcGiao = ALL_B.map(() => 0), lcTra = ALL_B.map(() => 0), lay = ALL_B.map(() => 0), traShop = ALL_B.map(() => 0);
   for (const pt of ['UNPACKED', 'PACKED', 'NO_NEED_TO_PACK']) {
     const j = await apiStrict('/api/core/oss/v1/report/get-backlog-transport-info', { hub_ids: [hubId], packing_type: pt });
     for (const g of ((j.data[0] || {}).general_infos || [])) {
-      if (g.order_type === 'TRANSPORT_DELIVERY') lcGiao = add(lcGiao, bk(g.order_inventories, LC_B));
-      else if (g.order_type === 'TRANSPORT_RETURN') lcTra = add(lcTra, bk(g.order_inventories, LC_B));
+      if (g.order_type === 'TRANSPORT_DELIVERY') lcGiao = add(lcGiao, bk(g.order_inventories, ALL_B));
+      else if (g.order_type === 'TRANSPORT_RETURN') lcTra = add(lcTra, bk(g.order_inventories, ALL_B));
     }
   }
   for (const st of STATES3) {
     const j = await apiStrict('/api/core/oss/v1/report/get-general-info', { hub_ids: [hubId], view_mode: 'CLIENT', order_type: st });
-    for (const g of ((j.data[0] || {}).general_infos || [])) { if (/^RETURN/.test(g.order_type)) traShop = add(traShop, bk(g.order_inventories, TRA_B)); }
+    for (const g of ((j.data[0] || {}).general_infos || [])) {
+      if (/^PICK/.test(g.order_type)) lay = add(lay, bk(g.order_inventories, ALL_B));
+      else if (/^RETURN/.test(g.order_type)) traShop = add(traShop, bk(g.order_inventories, ALL_B));
+    }
   }
-  return { lcGiao, lcTra, traShop };
+  return { lcGiao, lcTra, lay, traShop };
 }
 
 // Thâm niên: cột E sheet Luong_NVBC (qua Vercel /api/nv-thamnien — job không đăng nhập Google được). Lỗi → null (ảnh ghi "—", không bịa)

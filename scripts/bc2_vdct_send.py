@@ -80,7 +80,7 @@ slot_txt = (f"mốc {SLOT[0]}h" + ('30' if SLOT[1] else '')) if SLOT else 'chạ
 
 CSS = """
 *{box-sizing:border-box} body{margin:0;background:#fff;font-family:'Be Vietnam Pro','Inter','Segoe UI',Roboto,'DejaVu Sans',Arial,sans-serif;color:#111}
-#card{width:1060px;padding:22px 24px 18px;background:#fff}
+#card{width:1180px;padding:22px 24px 18px;background:#fff}
 .ttl{font-size:23px;font-weight:800;color:#C2410C;letter-spacing:.2px}
 .sub{font-size:13.5px;color:#4B5563;margin:5px 0 14px}
 table{border-collapse:collapse;width:100%;font-size:15px}
@@ -126,44 +126,38 @@ def tbl_nhansu(h):
              'Màu tỉ lệ: xanh ≥ 65% · cam 50-65% · đỏ &lt; 50%.' + ('' if doc.get('tenureOk') else ' Thâm niên: không đọc được sheet, tạm để —.') + (' LTC: nguồn dự phòng không có LTC.' if not ltc_ok else '') + f'<br>Nguồn: {H.escape(doc.get("sourceNote") or "")}.</div>')
     return page(inner)
 
-BK_COLS = ['36-48h', '48-72h', '72-96h', '96-120h', '120-192h', '>192h']
-def cells(arr, shift=0):   # arr độ dài 6 (LC) hoặc 5 (trả Shop, thiếu mốc 36-48h)
-    out = []
-    vals = ([None] + list(arr)) if shift else list(arr)
-    for i, v in enumerate(vals):
-        if v is None: out.append('<td class="na">—</td>'); continue
-        cls = 'old' if (i >= 4 and v > 0) else ('mid' if (i == 3 and v > 0) else '')
-        out.append(f'<td class="{cls}">{vn(v) if v else "–"}</td>')
-    return ''.join(out), sum(v for v in vals if v)
+BK_COLS = ['0-6h', '6-12h', '12-24h', '24-36h', '36-48h', '48-72h', '72-96h', '96-120h', '120-192h', '>192h']
+NB = len(BK_COLS)
+BK_KINDS = [('g', 'lcGiao', 'Luân chuyển giao'), ('t', 'lcTra', 'Luân chuyển trả'), ('l', 'lay', 'Hàng lấy tồn'), ('s', 'traShop', 'Hàng trả Shop')]
+def bcell(i, v):   # tô màu mốc tồn lâu: 96-120h cam, từ 120h đỏ
+    cls = 'old' if (i >= 8 and v > 0) else ('mid' if (i == 7 and v > 0) else '')
+    return f'<td class="{cls}">{vn(v) if v else "–"}</td>'
 
 def tbl_backlog():
-    rows = []; agg = {'g': [0] * 6, 't': [0] * 6, 's': [0] * 6}; any_ok = False
-    names = {'g': 'Luân chuyển giao (≥36h)', 't': 'Luân chuyển trả (≥36h)', 's': 'Hàng trả Shop (≥48h)'}
+    rows = []; agg = {k: [0] * NB for k, _, _ in BK_KINDS}
     for h in HUBS:
-        rows.append(f'<tr class="grp"><td colspan="9">{H.escape(h["name"])}</td></tr>')
+        rows.append(f'<tr class="grp"><td colspan="{NB + 3}">{H.escape(h["name"])}</td></tr>')
         b = h.get('backlog')
         if not b:
-            rows.append('<tr class="un"><td colspan="9" class="l">Không có dữ liệu backlog (quét lỗi)</td></tr>'); continue
-        any_ok = True; tot_b = 0
-        for k, key, sh in (('g', 'lcGiao', 0), ('t', 'lcTra', 0), ('s', 'traShop', 1)):
-            c, s = cells(b[key], sh); tot_b += s
-            vals = ([0] + list(b[key])) if sh else list(b[key])
-            agg[k] = [a + v for a, v in zip(agg[k], vals)]
-            rows.append(f'<tr><td></td><td class="l">{names[k]}</td>{c}<td><b>{vn(s)}</b></td></tr>')
+            rows.append(f'<tr class="un"><td colspan="{NB + 3}" class="l">Không có dữ liệu backlog (quét lỗi)</td></tr>'); continue
+        tot_b = 0
+        for k, key, nm in BK_KINDS:
+            arr = b[key]; s = sum(arr); tot_b += s
+            agg[k] = [a + v for a, v in zip(agg[k], arr)]
+            rows.append(f'<tr><td></td><td class="l">{nm}</td>' + ''.join(bcell(i, v) for i, v in enumerate(arr)) + f'<td><b>{vn(s)}</b></td></tr>')
         rows.append(f'<tr class="sub"><td></td><td class="l">Tổng tồn {H.escape(short_name(h["name"]))}</td>' + ''.join('<td></td>' for _ in BK_COLS) + f'<td>{vn(tot_b)}</td></tr>')
     if all(h.get('backlog') for h in HUBS):
-        rows.append('<tr class="grp"><td colspan="9">TỔNG 2 BƯU CỤC</td></tr>'); grand = 0
-        for k, sh in (('g', 0), ('t', 0), ('s', 1)):
-            a = agg[k]; c = ''.join(('<td class="na">—</td>' if (sh and i == 0) else f'<td class="{"old" if (i >= 4 and v > 0) else ("mid" if (i == 3 and v > 0) else "")}">{vn(v) if v else "–"}</td>') for i, v in enumerate(a))
-            s = sum(a); grand += s
-            rows.append(f'<tr class="tot"><td></td><td class="l">{names[k]}</td>{c}<td>{vn(s)}</td></tr>')
+        rows.append(f'<tr class="grp"><td colspan="{NB + 3}">TỔNG 2 BƯU CỤC</td></tr>'); grand = 0
+        for k, key, nm in BK_KINDS:
+            a = agg[k]; s = sum(a); grand += s
+            rows.append(f'<tr class="tot"><td></td><td class="l">{nm}</td>' + ''.join(bcell(i, v) for i, v in enumerate(a)) + f'<td>{vn(s)}</td></tr>')
         rows.append('<tr class="tot"><td></td><td class="l">TỔNG BACKLOG 2 BC</td>' + ''.join('<td></td>' for _ in BK_COLS) + f'<td>{vn(grand)}</td></tr>')
-    inner = (f'<div class="ttl">BACKLOG LUÂN CHUYỂN &amp; TRẢ SHOP — VÂN ĐỒN 1 · CÔ TÔ 1</div>'
-             f'<div class="sub">Tồn theo mốc giờ · {slot_txt} · cập nhật {stamp}</div>'
-             '<table><thead><tr><th style="width:30px"></th><th style="width:250px">Loại tồn</th>' + ''.join(f'<th>{c}</th>' for c in BK_COLS) + '<th>Tổng</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
-             '<div class="note">Luân chuyển giao / trả: các đơn đang tồn từ mốc 36-48h trở lên (cộng cả 3 kiểu đóng kiện). Hàng trả Shop: đơn Trả từ mốc 48-72h trở lên (cộng cả 3 trạng thái chuyến). Đơn vị: đơn.<br>'
+    inner = (f'<div class="ttl">BACKLOG LUÂN CHUYỂN · LẤY · TRẢ SHOP — VÂN ĐỒN 1 · CÔ TÔ 1</div>'
+             f'<div class="sub">Tồn theo mốc giờ (từ 0-6h trở lên) · {slot_txt} · cập nhật {stamp}</div>'
+             '<table><thead><tr><th style="width:26px"></th><th style="width:210px">Loại tồn</th>' + ''.join(f'<th>{c}</th>' for c in BK_COLS) + '<th>Tổng</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
+             '<div class="note">Luân chuyển giao / trả: đơn đang tồn tại BC (cộng cả 3 kiểu đóng kiện). Hàng lấy tồn và hàng trả Shop: cộng cả 3 trạng thái chuyến (chưa có / đã có / đang có chuyến). Đơn vị: đơn.<br>'
              'Màu ô: cam = mốc 96-120h · đỏ = từ 120h trở lên. Nguồn: nhanh.ghn.vn (Tồn đọng luân chuyển / Tồn đọng lấy-giao-trả) realtime.</div>')
-    return page(inner)
+    return page(inner.replace('width:1060px', 'width:1060px'))
 
 # ---------- dựng ảnh bằng Playwright ----------
 PAGES = [(f'bc2_nhansu_{h["id"]}.png', tbl_nhansu(h)) for h in HUBS if h.get('drivers')] + [('bc2_backlog.png', tbl_backlog())]
@@ -173,7 +167,7 @@ with sync_playwright() as pw:
     try: br = pw.chromium.launch(channel='chrome')
     except Exception: br = pw.chromium.launch()
     for fn, html in PAGES:
-        pg = br.new_page(viewport={'width': 1120, 'height': 900}, device_scale_factor=2)
+        pg = br.new_page(viewport={'width': 1240, 'height': 900}, device_scale_factor=2)
         pg.set_content(html, wait_until='networkidle'); pg.evaluate('document.fonts && document.fonts.ready'); pg.wait_for_timeout(600)
         pth = os.path.join(OUT, fn); pg.query_selector('#card').screenshot(path=pth); IMGS.append(pth); pg.close()
     br.close()
@@ -190,7 +184,7 @@ HEAD = f'<b>VẬN HÀNH BC VÂN ĐỒN 1 + CÔ TÔ 1 — {slot_txt.upper()}</b>\
 # mỗi ảnh nhân sự kèm 1 dòng tên BC; ảnh backlog kèm tiêu đề
 CAPS = []
 for i, (fn, _) in enumerate(PAGES):
-    if fn.endswith('backlog.png'): CAPS.append('<b>Backlog luân chuyển giao · luân chuyển trả · hàng trả Shop</b> — theo từng mốc giờ')
+    if fn.endswith('backlog.png'): CAPS.append('<b>Backlog luân chuyển giao · luân chuyển trả · hàng lấy · hàng trả Shop</b> — theo từng mốc giờ (từ 0-6h)')
     elif i == 0: CAPS.append(HEAD + '\n\n' + '\n'.join('- ' + hub_line(h) for h in HUBS))
     else: CAPS.append('')
 if DRY: print('DRY — không gửi'); [print(re.sub(r'<[^>]+>', '', c) + '\n-----') for c in CAPS]; sys.exit(0)
