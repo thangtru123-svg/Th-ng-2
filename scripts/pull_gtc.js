@@ -725,6 +725,69 @@ async function pool(items, n, fn) {
     console.log(`[tonlc] ${tlRes.length} hub — LC giao ≥36h ${_sm('lcGiao')} · LC trả ≥36h ${_sm('lcTra')} · Trả Shop ≥48h ${_sm('traShop')} · lỗi ${tlRes.filter(x => x.err).length}`);
   } catch (e) { if (e && e.auth) throw e; out.tonLC = { err: String((e && e.message) || e) }; }
 
+  // ===== KHO CHUYỂN TIẾP (KCT) QUẢNG NINH + LẠNG SƠN (đại nhân đặt 09/12 — làm theo bot KCT Hải Phòng của AM Quang, hiển thị trên dashboard p60) =====
+  // Nguồn (đều /api/core/*, không dính reqsig): get-detail-by-status {hub_id, status:[TRANSPORT_DELIVERY,TRANSPORT_RETURN]} → tồn luân chuyển giao/trả CHIA THEO NHÓM KHÁCH
+  // (TTS Express/Bulky/Reverse, SPE Express/Bulky/Reverse/SPX, KHÁC, Con Cưng…) × MỐC GIỜ; get-backlog-transport-detail-by-code {code "hub|loại|nhóm|mốc"} → MÃ ĐƠN thật;
+  // /api/core/oms/get-multi {orderCodes} → delivery.cityName/districtName (QUẬN/HUYỆN ĐÍCH) + operation.items (số KIỆN). Cảnh báo ≥24h (mốc 24_36 trở lên).
+  // ⚠️ api() trả {data:[]} khi lỗi mạng/rate-limit → KHÔNG được coi là 0: mọi lệnh có retry + đối chiếu số mã lấy được với số kỳ vọng (bài học AM Quang 14/09 + sự cố 07/12), hụt thì ghi short.
+  try {
+    const KCT_HUBS = [{ id: '20792000', name: 'KCT Quảng Ninh', tinh: 'Quảng Ninh' }, { id: '20773000', name: 'KCT Lạng Sơn', tinh: 'Lạng Sơn' }];
+    const KBK = ['0_6', '6_12', '12_24', '24_36', '36_48', '48_72', '72_96', '96_120', '120_192', '192'];
+    const KGE24 = new Set(['24_36', '36_48', '48_72', '72_96', '96_120', '120_192', '192']);
+    let prevKct = null; try { prevKct = JSON.parse(fs.readFileSync(path.join(ROOT, 'gtc_live.json'), 'utf8')).kct || null; } catch (e) { prevKct = null; }
+    const kApi = async (p, body, check) => {
+      let last = '';
+      for (let k = 0; k < 4; k++) { const j = await api(p, body); if (check(j)) return j; last = JSON.stringify(j || null).slice(0, 120); await sleep(800 * (k + 1)); }
+      throw new Error('KCT API rỗng/lỗi: ' + p.split('/').pop() + ' → ' + last);
+    };
+    async function kctScan(h) {
+      const d = await kApi('/api/core/oss/v1/report/get-detail-by-status', { hub_id: h.id, status: ['TRANSPORT_DELIVERY', 'TRANSPORT_RETURN'] }, j => j && j.data && Array.isArray(j.data.detail_backlog_types));
+      const side = { giao: { groups: [], total: 0, ge24: 0 }, tra: { groups: [], total: 0, ge24: 0 } };
+      const combos = { giao: [], tra: [] };   // {code, n}
+      for (const t of d.data.detail_backlog_types) {
+        const key = t.backlog_type === 'TRANSPORT_DELIVERY' ? 'giao' : (t.backlog_type === 'TRANSPORT_RETURN' ? 'tra' : null); if (!key) continue;
+        for (const x of (t.details || [])) {
+          const b = {}; let ge24 = 0;
+          for (const inv of (x.order_inventories || [])) { b[inv.duration] = (b[inv.duration] || 0) + (inv.total_order || 0); if (KGE24.has(inv.duration)) ge24 += inv.total_order || 0; if (inv.total_order > 0) combos[key].push({ code: inv.code, n: inv.total_order }); }
+          const tot = KBK.reduce((s2, k2) => s2 + (b[k2] || 0), 0);
+          side[key].groups.push({ key: String(x.code || '').split('|')[2] || x.name, name: x.name, total: x.total_order != null ? x.total_order : tot, b, ge24 });
+          side[key].total += x.total_order != null ? x.total_order : tot; side[key].ge24 += ge24;
+        }
+        side[key].groups.sort((a, b2) => b2.total - a.total);
+      }
+      // quận/huyện đích: mã đơn từng tổ hợp → get-multi
+      let shortCodes = 0, shortMulti = 0; const dist = { giao: {}, tra: {} };
+      for (const key of ['giao', 'tra']) {
+        const codes = [];
+        for (const c of combos[key]) {
+          let got = [];
+          for (let k = 0; k < 3; k++) { const j = await api('/api/core/oss/v1/report/get-backlog-transport-detail-by-code', { code: c.code }); got = ((j && j.data) || {}).order_codes || []; if (got.length >= c.n) break; await sleep(1200); }
+          if (got.length < c.n) { shortCodes += c.n - got.length; console.error(`[kct] hụt mã ${c.code}: kỳ vọng ${c.n}, lấy ${got.length}`); }
+          codes.push(...got); await sleep(700);
+        }
+        const uniq = [...new Set(codes)];   // 1 đơn có thể nằm ở 2 tổ hợp → gửi get-multi mã DUY NHẤT (đối chiếu số nhận về với số mã duy nhất, tránh báo hụt giả)
+        for (let i = 0; i < uniq.length; i += 2500) {
+          const chunk = uniq.slice(i, i + 2500); let res = [];
+          for (let k = 0; k < 3; k++) { const j = await api('/api/core/oms/get-multi', { orderCodes: chunk, data: ['operation,delivery,return,picking'] }); res = (j && j.data) || []; if (Array.isArray(res) && res.length >= chunk.length) break; await sleep(2000); }
+          if (res.length < chunk.length) { shortMulti += chunk.length - res.length; console.error(`[kct] hụt get-multi ${h.name} ${key}: gửi ${chunk.length}, nhận ${res.length}`); }
+          for (const it of res) {
+            const dv = it.delivery || {}; const dn = (dv.cityName || '').trim() === h.tinh ? (dv.districtName || '(Không rõ)') : ('Ngoài ' + h.tinh);
+            const o = dist[key][dn] || (dist[key][dn] = { don: 0, kien: 0 }); o.don++; o.kien += ((it.operation || {}).items || []).length || 1;
+          }
+          await sleep(500);
+        }
+      }
+      const toArr = (m) => Object.keys(m).map(k2 => ({ d: k2, don: m[k2].don, kien: m[k2].kien })).sort((a, b2) => b2.don - a.don);
+      return { id: h.id, name: h.name, tinh: h.tinh, giao: side.giao, tra: side.tra, dist: { giao: toArr(dist.giao), tra: toArr(dist.tra) }, short: { codes: shortCodes, multi: shortMulti } };
+    }
+    const kHubs = [];
+    for (const h of KCT_HUBS) {
+      try { const r = await kctScan(h); kHubs.push(r); console.log(`[kct] ${h.name}: giao ${r.giao.total} (≥24h ${r.giao.ge24}) · trả ${r.tra.total} (≥24h ${r.tra.ge24}) · ${r.dist.giao.length}+${r.dist.tra.length} quận · hụt mã ${r.short.codes}/get-multi ${r.short.multi}`); }
+      catch (e) { if (e && e.auth) throw e; console.error(`[kct] ${h.name} LỖI: ${String((e && e.message) || e).slice(0, 160)}`); const pv = prevKct && (prevKct.hubs || []).find(x => x.id === h.id && !x.err); kHubs.push(pv ? { ...pv, stale: true, staleAt: pv.staleAt || prevKct.generatedAt } : { id: h.id, name: h.name, tinh: h.tinh, err: String((e && e.message) || e).slice(0, 160) }); }
+    }
+    out.kct = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, bk: KBK, ge24From: '24_36', hubs: kHubs };
+  } catch (e) { if (e && e.auth) throw e; out.kct = { err: String((e && e.message) || e) }; }
+
   // LỊCH SỬ BACKLOG THEO NGÀY (đại nhân đặt 26/11 — theo dõi 5 BC tệ nhất mỗi ngày): chụp tonLC của lần quét ĐẦU TIÊN mỗi ngày từ 9h VN
   // (tổng theo BC: g = LC giao ≥36h, t = LC trả ≥36h, s = Trả Shop ≥48h), giữ 60 ngày. Lưu ngay trong gtc_live.json vì workflow chỉ commit gtc_live.json + gtc_history.json.
   // Hub lỗi/thiếu số KHÔNG ghi (không coi rỗng là 0); chỉ ghi khi ≥28/32 hub có số để tránh ảnh chụp thiếu.

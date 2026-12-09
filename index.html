@@ -240,6 +240,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p54',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.3);font-weight:700"><span class="icon">❌</span>Đơn fail ODR TTS</button>
  <button class="nav-item" onclick="show('p55',this)" style="background:linear-gradient(135deg,rgba(124,58,237,0.14),rgba(167,139,250,0.08));border:1px solid rgba(124,58,237,0.3);font-weight:700"><span class="icon">🔁</span>Tồn LC - Tồn trả Shop</button>
  <button class="nav-item" onclick="show('p59',this)" style="background:linear-gradient(135deg,rgba(22,163,74,0.18),rgba(34,197,94,0.08));border:1px solid rgba(22,163,74,0.4);font-weight:700"><span class="icon">📥</span>Xuất file Backlog (Excel)</button>
+ <button class="nav-item" onclick="show('p60',this)" style="background:linear-gradient(135deg,rgba(14,116,144,0.18),rgba(6,182,212,0.08));border:1px solid rgba(14,116,144,0.4);font-weight:700"><span class="icon">🏭</span>Kho Chuyển Tiếp (QN·LS)</button>
  <button class="nav-item" onclick="show('p48',this)" style="background:linear-gradient(135deg,rgba(234,88,12,0.16),rgba(249,115,22,0.09));border:1px solid rgba(234,88,12,0.33);font-weight:700"><span class="icon">📋</span>Báo Cáo 1 — Cần giao (ĐK·BG)</button>
  <button class="nav-item" onclick="show('p49',this)" style="background:linear-gradient(135deg,rgba(234,88,12,0.16),rgba(249,115,22,0.09));border:1px solid rgba(234,88,12,0.33);font-weight:700"><span class="icon">📊</span>Báo Cáo 2 — Tồn đọng (ĐK·BG)</button>
  <div class="nav-section">GTC</div>
@@ -282,6 +283,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p57"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p58"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p59"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
+<div class="page" id="p60"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p44"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p45"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p46"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -6989,6 +6991,94 @@ async function exportBacklogXlsx(btn){
  finally{if(btn){btn.disabled=false;btn.innerHTML=old;}}
 }
 
+/* ===== p60 — KHO CHUYỂN TIẾP (KCT) QUẢNG NINH + LẠNG SƠN (đại nhân đặt 09/12/2026 — làm theo bot KCT Hải Phòng của AM Quang) =====
+   Nguồn: gtc_live.json.kct (scripts/pull_gtc.js, quét 30'/lần): tồn luân chuyển GIAO/TRẢ tại kho chia theo NHÓM KHÁCH (TTS Express/Bulky/Reverse, SPE…, KHÁC) × MỐC GIỜ,
+   cảnh báo ≥24h (giữ ngưỡng của bot gốc) + số ĐƠN/KIỆN theo QUẬN/HUYỆN ĐÍCH (get-multi). Chưa bắn Telegram (đại nhân xem dashboard rồi mới quyết). Chưa có phần xe chạy/TMS (giai đoạn 2). */
+async function buildKCTPage(){
+ const el=document.getElementById('p60'); if(!el)return;
+ const seq=(window._kctSeq=(window._kctSeq||0)+1);   // kết quả fetch cũ không ghi đè lần tải mới
+ const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const nf=n=>Math.round(n).toLocaleString('vi-VN');
+ const HEAD='<div class="page-header"><div class="page-title">🏭 Kho Chuyển Tiếp — Quảng Ninh · Lạng Sơn</div></div>';
+ try{
+  const live=await fetch('gtc_live.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error('gtc_live.json HTTP '+r.status);return r.json();});
+  if(seq!==window._kctSeq)return;
+  const K=live&&live.kct;
+  if(!K||K.err||!Array.isArray(K.hubs)||!K.hubs.length){
+   el.innerHTML=HEAD+'<div class="analysis-box">Chưa có dữ liệu Kho Chuyển Tiếp: Action quét 30 phút/lần chưa ghi số'+(K&&K.err?' ('+esc(K.err)+')':'')+'. Không có dữ liệu thì không hiển thị số.</div>';
+   return;
+  }
+  const BK=K.bk||['0_6','6_12','12_24','24_36','36_48','48_72','72_96','96_120','120_192','192'];
+  const LBL={'0_6':'0-6h','6_12':'6-12h','12_24':'12-24h','24_36':'24-36h','36_48':'36-48h','48_72':'48-72h','72_96':'72-96h','96_120':'96-120h','120_192':'120-192h','192':'&gt;192h'};
+  const i24=BK.indexOf(K.ge24From||'24_36');
+  const isGe24=k=>BK.indexOf(k)>=i24;
+  const at=K.generatedAt?new Date(K.generatedAt):null;
+  const updStr=at&&!isNaN(at)?at.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}):'chưa có';
+  const TH='style="background:#1F3864;color:#fff;padding:7px 8px;font-size:12px;font-weight:700;text-align:center;line-height:1.35;border:1px solid #fff"';
+  const THW='style="background:#B91C1C;color:#fff;padding:7px 8px;font-size:12px;font-weight:700;text-align:center;line-height:1.35;border:1px solid #fff"';
+  const THO='style="background:#C8461A;color:#fff;padding:7px 8px;font-size:12px;font-weight:700;text-align:center;line-height:1.35;border:1px solid #fff"';
+  const TDL='text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;font-weight:600;';
+  const TDN='text-align:center;padding:6px 8px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;width:78px;min-width:78px;';
+  const cell=(v,warn,bold)=>`<td style="${TDN}${bold?'font-weight:800;':''}${warn&&v>0?'background:#FEE2E2;color:#B91C1C;font-weight:800;':''}${v===0?'color:#9CA3AF;':''}">${v===0?'–':nf(v)}</td>`;
+  const kpi=(lb,v,col)=>`<div style="background:var(--card);border-radius:12px;padding:12px 10px;text-align:center;box-shadow:var(--shadow-sm);border-top:3px solid ${col}"><div style="font-size:12px;color:var(--text-sub);margin-bottom:4px">${lb}</div><div style="font-size:22px;font-weight:800;color:${col}">${nf(v)}</div><div style="font-size:11px;color:var(--text-sub)">đơn</div></div>`;
+  const grpTbl=(side)=>{
+   const rows=(side.groups||[]).filter(g=>g.total>0);
+   if(!rows.length)return '<div class="analysis-box" style="margin:0">Không có đơn tồn 👍</div>';
+   const tot={}; BK.forEach(k=>{tot[k]=0;}); let tt=0,t24=0;
+   rows.forEach(g=>{BK.forEach(k=>{tot[k]+=(g.b&&g.b[k])||0;});tt+=g.total;t24+=g.ge24||0;});
+   const hd='<tr><th '+TH+'>Nhóm khách</th>'+BK.map(k=>'<th '+(isGe24(k)?THW:TH)+'>'+LBL[k]+'</th>').join('')+'<th '+THO+'>Tổng</th><th '+THW+'>Từ 24h</th></tr>';
+   const body=rows.map(g=>`<tr><td style="${TDL}">${esc(g.name)}</td>${BK.map(k=>cell((g.b&&g.b[k])||0,isGe24(k))).join('')}${cell(g.total,false,true)}${cell(g.ge24||0,true,true)}</tr>`).join('');
+   const foot=`<tr style="background:#F1F5F9"><td style="${TDL}font-weight:800">TỔNG</td>${BK.map(k=>cell(tot[k],isGe24(k),true)).join('')}${cell(tt,false,true)}${cell(t24,true,true)}</tr>`;
+   return `<div class="table-wrap" style="margin-bottom:8px"><table style="border-collapse:collapse;display:inline-block"><thead>${hd}</thead><tbody>${body}${foot}</tbody></table></div>`;
+  };
+  const distTbl=(h)=>{
+   const m={}; (h.dist&&h.dist.giao||[]).forEach(x=>{(m[x.d]=m[x.d]||{g:0,gk:0,t:0,tk:0}).g=x.don;m[x.d].gk=x.kien;});
+   (h.dist&&h.dist.tra||[]).forEach(x=>{const o=m[x.d]=m[x.d]||{g:0,gk:0,t:0,tk:0};o.t=x.don;o.tk=x.kien;});
+   const list=Object.keys(m).map(k=>({d:k,...m[k],tot:m[k].g+m[k].t})).sort((a,b)=>b.tot-a.tot);
+   if(!list.length)return '<div class="analysis-box" style="margin:0">Không có dữ liệu quận/huyện (chưa lấy được mã đơn).</div>';
+   const s={g:0,gk:0,t:0,tk:0,tot:0}; list.forEach(x=>{s.g+=x.g;s.gk+=x.gk;s.t+=x.t;s.tk+=x.tk;s.tot+=x.tot;});
+   const hd=`<tr><th ${TH}>Quận/huyện đích</th><th ${TH}>Đơn giao</th><th ${TH}>Kiện giao</th><th ${TH}>Đơn trả</th><th ${TH}>Kiện trả</th><th ${THO}>Tổng đơn</th></tr>`;
+   const body=list.map(x=>`<tr><td style="${TDL}${/^Ngoài/.test(x.d)?'color:var(--text-sub);font-style:italic;':''}">${esc(x.d)}</td>${cell(x.g)}${cell(x.gk)}${cell(x.t)}${cell(x.tk)}${cell(x.tot,false,true)}</tr>`).join('');
+   const foot=`<tr style="background:#F1F5F9"><td style="${TDL}font-weight:800">TỔNG</td>${cell(s.g,false,true)}${cell(s.gk,false,true)}${cell(s.t,false,true)}${cell(s.tk,false,true)}${cell(s.tot,false,true)}</tr>`;
+   return `<div class="table-wrap" style="margin-bottom:8px"><table style="border-collapse:collapse;display:inline-block"><thead>${hd}</thead><tbody>${body}${foot}</tbody></table></div>`;
+  };
+  const pctS=(a,b)=>b?((a/b*100).toFixed(1).replace('.',',')+'%'):'0%';
+  const cards=K.hubs.map(h=>{
+   const nm=esc(h.name);
+   if(h.err)return `<div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏭</div>${nm}</div></div><div class="analysis-box">Chưa có dữ liệu ${nm}: quét lỗi (${esc(h.err)}). Không bịa số.</div></div>`;
+   const g=h.giao||{total:0,ge24:0,groups:[]}, t=h.tra||{total:0,ge24:0,groups:[]};
+   const stale=h.stale?`<div class="analysis-box" style="margin-bottom:10px;color:#B45309">⚠️ Lần quét mới nhất của kho này lỗi — đang hiển thị số của lần quét thành công gần nhất${h.staleAt?' ('+esc(new Date(h.staleAt).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}))+')':''}.</div>`:'';
+   const sh=h.short||{codes:0,multi:0};
+   const short=(sh.codes||sh.multi)?`<br><span style="color:#B45309">⚠️ Bảng quận/huyện có thể hụt: không lấy đủ ${nf(sh.codes||0)} mã đơn và ${nf(sh.multi||0)} đơn chi tiết sau nhiều lần thử (số tổng theo nhóm khách ở trên vẫn đúng).</span>`:'';
+   const topGe24=(side)=>[...(side.groups||[])].filter(x=>(x.ge24||0)>0).sort((a,b)=>b.ge24-a.ge24)[0];
+   const g24=topGe24(g), t24=topGe24(t);
+   const dg=(h.dist&&h.dist.giao||[]).filter(x=>!/^Ngoài/.test(x.d))[0];
+   const L=[];
+   L.push(`<b>Tổng tồn luân chuyển ${nm}: ${nf(g.total+t.total)} đơn</b> — luân chuyển giao ${nf(g.total)} đơn · luân chuyển trả ${nf(t.total)} đơn (quét lúc ${esc(updStr)}).`);
+   L.push('So với kỳ liền trước / cùng kỳ: chưa có dữ liệu (báo cáo mới, hiện chỉ có số tại thời điểm quét).');
+   L.push(`${(g.ge24+t.ge24)>0?'🔴':'🟢'} Cảnh báo tồn từ 24h: luân chuyển giao <b>${nf(g.ge24)} đơn</b> (${pctS(g.ge24,g.total)} tổng giao) · luân chuyển trả <b>${nf(t.ge24)} đơn</b> (${pctS(t.ge24,t.total)} tổng trả).`);
+   if(g24)L.push(`🔴 Nhóm khách giao tồn từ 24h nhiều nhất: <b>${esc(g24.name)}</b> — ${nf(g24.ge24)} đơn.`); else L.push('🟢 Không có nhóm khách nào có đơn giao tồn từ 24h.');
+   if(t24)L.push(`🔴 Nhóm khách trả tồn từ 24h nhiều nhất: <b>${esc(t24.name)}</b> — ${nf(t24.ge24)} đơn.`);
+   if(dg)L.push(`📍 Quận/huyện nhận nhiều đơn giao nhất: <b>${esc(dg.d)}</b> — ${nf(dg.don)} đơn (${nf(dg.kien)} kiện).`);
+   return `<div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏭</div>${nm} <span style="font-size:11px;font-weight:600;color:var(--text-sub)">· mã kho ${esc(h.id)}</span></div></div>${stale}
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">${kpi('Luân chuyển giao',g.total,'#7C3AED')}${kpi('Giao tồn từ 24h',g.ge24,g.ge24>0?'#B91C1C':'#16A34A')}${kpi('Luân chuyển trả',t.total,'#7C3AED')}${kpi('Trả tồn từ 24h',t.ge24,t.ge24>0?'#B91C1C':'#16A34A')}</div>
+    <div style="font-weight:700;font-size:13px;margin:6px 2px">Luân chuyển GIAO — theo nhóm khách × mốc giờ</div>${grpTbl(g)}
+    <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Luân chuyển TRẢ — theo nhóm khách × mốc giờ</div>${grpTbl(t)}
+    <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Theo quận/huyện đích (đơn · kiện)</div>${distTbl(h)}
+    <div class="analysis-box" style="margin-top:10px;line-height:1.8">${L.join('<br>')}${short}</div></div>`;
+  }).join('');
+  el.innerHTML=`<div class="page-header"><div class="page-title">🏭 Kho Chuyển Tiếp — Quảng Ninh · Lạng Sơn</div><div class="page-meta">
+    <span style="background:#ECFEFF;color:#0E7490;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Cập nhật ${esc(updStr)}</span>
+    <span style="background:#FEF2F2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Cảnh báo: tồn từ 24h</span>
+    <button style="background:#fff;color:#0E7490;border:1px solid #0E7490;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="buildKCTPage()">🔄 Tải lại số liệu</button></div></div>
+   ${cards}
+   <div style="font-size:11.5px;color:var(--text-sub);margin:0 2px 14px;line-height:1.6">Nguồn: nhanh.ghn.vn (Tồn đọng luân chuyển theo nhóm khách + chi tiết đơn). Quận/huyện: theo địa chỉ đích thật của từng đơn (đơn đích ngoài tỉnh gộp 1 dòng "Ngoài …"). Kiện = số kiện con của đơn. Đơn vị: đơn. Chưa có phần xe chạy (chuyến sắp đến, trễ, cảnh báo điểm dừng) — giai đoạn 2.</div>`;
+ }catch(e){
+  if(seq!==window._kctSeq)return;
+  el.innerHTML=HEAD+'<div class="analysis-box">Không tải được dữ liệu: '+esc(e&&e.message||e)+'</div>';
+ }
+}
+
 /* ===== p55 — Tồn LC - Tồn trả Shop (32 BC Lạng Sơn + Quảng Ninh) — nguồn gtc_live.json.tonLC (scripts/pull_gtc.js, quét 30'/lần) =====
    LC giao + LC trả: từ mốc 36-48h trở lên (nhanh.ghn.vn/lastmile/report/backlog-rotation, cộng 3 kiểu đóng kiện)
    Trả Shop: từ mốc 48-72h trở lên (nhanh.ghn.vn/lastmile/report/backlog-lgt, cộng 3 trạng thái chuyến) */
@@ -7750,6 +7840,8 @@ async function init(){
  buildTonLCPage().catch(e=>console.warn('Tồn LC - Tồn trả Shop:',e&&e.message||e));
  // p59 — Xuất file Backlog (Excel): Aging > 8 ngày + LC giao/trả > 36h + Trả shop > 48h (gtc_live.json.tonLCOrders + tab Aging> 5 Ngày)
  buildBacklogExportPage().catch(e=>console.warn('Xuất file Backlog:',e&&e.message||e));
+ // p60 — Kho Chuyển Tiếp Quảng Ninh + Lạng Sơn (gtc_live.json.kct, quét 30' cùng hàng mới)
+ buildKCTPage().catch(e=>console.warn('Kho Chuyển Tiếp:',e&&e.message||e));
  // p48/p49 — Báo Cáo 1 (cần giao) + Báo Cáo 2 (tồn đọng) ĐK·BG (realtime bcReport + sheet /api/bc-report-sheet)
  buildBcRep1Page().catch(e=>console.warn("BC Report 1:",e&&e.message||e));
  buildBcRep2Page().catch(e=>console.warn("BC Report 2:",e&&e.message||e));
