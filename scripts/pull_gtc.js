@@ -314,6 +314,11 @@ async function pool(items, n, fn) {
     if (e.reqsig) TRIP_BLOCKED = true;
     else if (e.auth) { console.error('TOKEN GHN het han / khong hop le — can cap nhat GHN_SESSION'); process.exit(2); }
   }
+  // 09/12 ~16h VN: GHN chặn gọi tự động (reqsig_blocked_user_agent) cả /api/core/oss/* từ máy chủ → mọi BC lỗi, vung/am/bc bị ghi toàn 0 suốt nhiều giờ.
+  // Dò 1 lần: nếu get-general-info (chưa gán) bị chặn thì coi như TRIP_BLOCKED → GIỮ số lần quét tốt gần nhất, KHÔNG ghi 0.
+  if (!TRIP_BLOCKED && !COD_ONLY) try {
+    await api('/api/core/oss/v1/report/get-general-info', { hub_ids: [String(HUBS[0].id)], view_mode: 'CLIENT', order_type: 'DAILY_TRIP_NONE' });
+  } catch (e) { if (e.reqsig) TRIP_BLOCKED = true; else if (e.auth) { console.error('TOKEN GHN het han / khong hop le — can cap nhat GHN_SESSION'); process.exit(2); } }
   if (TRIP_BLOCKED && COD_ONLY) { console.error('REQSIG: API chuyen di dang bi khoa chu ky, khong the chot COD (khong co nguon thay the) — dung, khong ghi de bang 0.'); process.exit(2); }
   if (TRIP_BLOCKED) console.error('[reqsig] API /lastmile/trip/* dang bi khoa chu ky (reqsig_missing) — giu nguyen GTC/da gan/COD lan quet gan nhat, chi cap nhat phan khong can chuyen di.');
 
@@ -324,7 +329,7 @@ async function pool(items, n, fn) {
     // updatedAt GIỮ NGUYÊN mốc quét chuyến đi thật gần nhất (tripDataAt) — trang p41... hiển thị "cập nhật lúc" theo trường này, không được giả vờ số cũ là mới.
     // Các khối cập nhật thật (bcReport/hangMoi/tonLC) có generatedAt riêng = NOW_ISO.
     const _tripAt = prevOut.tripDataAt || prevOut.updatedAt;
-    out = { ...prevOut, updatedAt: _tripAt, tripDataAt: _tripAt, refreshedAt: NOW_ISO, tripBlocked: true, tripBlockedNote: 'API chuyen di (reqsig) dang bi khoa — GTC/da gan/COD giu nguyen so lan quet chuyen di gan nhat (tripDataAt).' };
+    out = { ...prevOut, updatedAt: _tripAt, tripDataAt: _tripAt, refreshedAt: NOW_ISO, tripBlocked: true, tripBlockedNote: 'GHN chan goi tu dong (reqsig) — GTC/da gan/chua gan/COD giu nguyen so lan quet tot gan nhat (tripDataAt), KHONG ghi 0.' };
     hubs = []; errN = 0; // không quét lại — chỉ để các đoạn log phía dưới không vỡ
   } else {
   let res;
@@ -931,6 +936,16 @@ async function pool(items, n, fn) {
     Object.keys(prevC).sort().slice(0, Math.max(0, Object.keys(prevC).length - 90)).forEach(k => { delete prevC[k]; });
     out.tonLCCut22 = prevC;
   } catch (e) { console.warn('[tonlc-cut22] lỗi: ' + ((e && e.message) || e)); }
+  // Guard: khối tồn LC (tonLC/tonLCOrders) lỗi toàn bộ vì GHN chặn → giữ khối tốt gần nhất, đánh dấu stale (không để số 0 giả).
+  try {
+    const prevDisk = JSON.parse(fs.readFileSync(path.join(ROOT, 'gtc_live.json'), 'utf8'));
+    const allErr = (b) => !b || b.err || !Array.isArray(b.hubs) || !b.hubs.length || b.hubs.every(x => x.err);
+    if (allErr(out.tonLC) && prevDisk.tonLC && !allErr(prevDisk.tonLC)) {
+      out.tonLC = { ...prevDisk.tonLC, stale: true, staleAt: prevDisk.tonLC.generatedAt, staleReason: 'GHN chan goi tu dong — giu so lan quet tot gan nhat' };
+      if (prevDisk.tonLCOrders) out.tonLCOrders = prevDisk.tonLCOrders;
+      console.error('[guard] tonLC loi toan bo → giu khoi tot gan nhat (' + prevDisk.tonLC.generatedAt + '), khong ghi 0.');
+    }
+  } catch (e) {}
   fs.writeFileSync(path.join(ROOT, 'gtc_live.json'), JSON.stringify(out));
   console.log(`[pull] OK hubsOk=${hubs.length} err=${errN} tripBlocked=${TRIP_BLOCKED} GTC=${out.vung.gtc} daGan=${out.vung.daGan} canGiao=${out.vung.canGiao} COD soDon=${out.cod.vung ? out.cod.vung.soDon : 'n/a (cod.err)'} tongCod=${out.cod.vung ? out.cod.vung.tongCod : 'n/a'} TTS<50k soDon=${out.ttsCod.soDon}`);
 
