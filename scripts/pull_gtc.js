@@ -298,7 +298,7 @@ async function pool(items, n, fn) {
   if (fs.existsSync(path.join(ROOT, 'probe_sql.txt')) && DATA_TOKEN) {
     const qs = fs.readFileSync(path.join(ROOT, 'probe_sql.txt'), 'utf8').split('\n').map(x => x.trim()).filter(Boolean);
     for (const q of qs) {
-      try { const rows = await dataApiQuery(q); console.log(`[dprobe] OK ${rows.length} dòng :: ${q.slice(0, 120)}`); rows.slice(0, 60).forEach(r => console.log('[dprobe]   ' + JSON.stringify(r).slice(0, 220))); }
+      try { const rows = (await dataApiQuery(q)).rows; console.log(`[dprobe] OK ${rows.length} dòng :: ${q.slice(0, 120)}`); rows.slice(0, 60).forEach(r => console.log('[dprobe]   ' + JSON.stringify(r).slice(0, 220))); }
       catch (e) { console.log(`[dprobe] LỖI :: ${q.slice(0, 120)} → ${String((e && e.message) || e).slice(0, 220)}`); }
     }
     console.log('[dprobe] xong.'); process.exit(0);
