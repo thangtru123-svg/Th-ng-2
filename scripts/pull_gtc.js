@@ -294,6 +294,15 @@ async function pool(items, n, fn) {
     if (mins >= 23 * 60 + 15 && mins < 23 * 60 + 30) { const waitMs = ((23 * 60 + 30) - mins) * 60000 - v.getUTCSeconds() * 1000; console.log(`[chot] chờ ${Math.round(waitMs / 1000)}s tới 23h30`); await sleep(waitMs); }
   }
   console.log(`[pull] today=${TODAY} hourVN=${HOUR} excl06=${EXCL06} hubs=${HUBS.length}`);
+  // ----- THĂM DÒ DATA API (chỉ khi có file probe_sql.txt): chạy từng câu SQL (mỗi dòng 1 câu), in schema + tối đa 60 dòng đầu — CHỈ dùng cho metadata (tên bảng/cột), không in dữ liệu thật -----
+  if (fs.existsSync(path.join(ROOT, 'probe_sql.txt')) && DATA_TOKEN) {
+    const qs = fs.readFileSync(path.join(ROOT, 'probe_sql.txt'), 'utf8').split('\n').map(x => x.trim()).filter(Boolean);
+    for (const q of qs) {
+      try { const rows = await dataApiQuery(q); console.log(`[dprobe] OK ${rows.length} dòng :: ${q.slice(0, 120)}`); rows.slice(0, 60).forEach(r => console.log('[dprobe]   ' + JSON.stringify(r).slice(0, 220))); }
+      catch (e) { console.log(`[dprobe] LỖI :: ${q.slice(0, 120)} → ${String((e && e.message) || e).slice(0, 220)}`); }
+    }
+    console.log('[dprobe] xong.'); process.exit(0);
+  }
   // ----- CHẨN ĐOÁN (chỉ chạy khi có file probe.flag): gọi thử đúng các API script đang dùng, in mã/kiểu chặn từng khâu — chỉ ĐỌC, không ghi gtc_live.json -----
   if (fs.existsSync(path.join(ROOT, 'probe.flag'))) {
     const hub = String(HUBS[0].id);
