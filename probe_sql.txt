@@ -1,2 +1,3 @@
-SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema NOT IN ('information_schema','sys','_statistics_') LIMIT 200
 SHOW TABLES FROM sr_clean
+SHOW TABLES FROM sr_dim
+SHOW DATABASES
