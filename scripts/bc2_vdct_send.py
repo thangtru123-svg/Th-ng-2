@@ -11,7 +11,7 @@ import json, os, sys, io, re, time, datetime, uuid, html as H, urllib.request, u
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TG_TOKEN = os.environ.get('TG_TOKEN') or '7471088067:AAGje2KrjUTzlkIiU05h1bm21IUkB0J2J0s'
-TG_GROUP = -5462665350            # room "AM Hưởng - Thảo luận - vận hành - BC Vân đồn-cô tô" (đại nhân báo chat_id 08/12)
+TG_GROUP = -1005905800241        # nhóm "AM Hưởng - Thảo luận - vận hành - BC Vân đồn-cô tô" — đã nâng cấp thành SUPERGROUP 09/12 (id cũ -5462665350 báo migrate_to_chat_id)
 TG_ADMIN = 1747498029             # @thangvohinh
 EVENT = os.environ.get('GITHUB_EVENT_NAME', '')
 DRY = '--dry' in sys.argv
