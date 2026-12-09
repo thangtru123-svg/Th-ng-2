@@ -1,1 +1,1 @@
-SELECT location_id, action, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE backlog_type = 'DELIVER' AND action IN ('DELIVER_FAILED','START_DELIVERY_TRIP','PICKED_IN_TRIP') GROUP BY location_id, action ORDER BY n DESC LIMIT 12
+SELECT location_id, action, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE backlog_type = 'DELIVER' AND location_id IN (20952000, 22965000) GROUP BY location_id, action ORDER BY location_id, action
