@@ -7042,6 +7042,63 @@ async function buildKCTPage(){
    const foot=`<tr style="background:#F1F5F9"><td style="${TDL}font-weight:800">TỔNG</td>${cell(s.g,false,true)}${cell(s.gk,false,true)}${cell(s.t,false,true)}${cell(s.tk,false,true)}${cell(s.tot,false,true)}</tr>`;
    return `<div class="table-wrap" style="margin-bottom:8px"><table style="border-collapse:collapse;display:inline-block"><thead>${hd}</thead><tbody>${body}${foot}</tbody></table></div>`;
   };
+  const hhmm=iso=>{const d=iso?new Date(iso):null;return d&&!isNaN(d)?d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}):'–';};
+  const hmDay=iso=>{const d=iso?new Date(iso):null;return d&&!isNaN(d)?d.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}):'–';};
+  const fmtLate=m=>m>=60?(Math.floor(m/60)+'h'+String(m%60).padStart(2,'0')+'p'):(m+'p');
+  const tdT=(v,extra)=>`<td style="${TDN}${extra||''}">${v}</td>`;
+  const tdW=(v,extra)=>`<td style="text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);${extra||''}">${v}</td>`;
+  const tmsBlock=(h)=>{
+   if(h.tmsErr)return `<div class="analysis-box" style="margin-top:14px;color:#B45309">⚠️ Phần xe chạy (TMS) quét lỗi: ${esc(h.tmsErr)}. Không bịa số.</div>`;
+   const T=h.tms; if(!T)return '<div class="analysis-box" style="margin-top:14px">Chưa có dữ liệu xe chạy (TMS) — chờ lần quét 30 phút kế tiếp.</div>';
+   const trips=(T.trips||[]).slice().sort((a,b)=>String(a.x).localeCompare(String(b.x)));
+   const nowLate=trips.filter(e=>e.lm>0);
+   const histL=Object.values(T.hist||{}).sort((a,b)=>b.m-a.m);
+   const sumWd=k=>trips.reduce((x,e)=>x+((e.wd&&e.wd[k])||0),0);
+   const ck=sumWd('bk'),rax=sumWd('up'),ct=sumWd('fw');
+   const kg=trips.reduce((x,e)=>x+(e.cap||0),0);
+   const typeVN={sorting:'Trung chuyển',delivery:'Giao',pickup:'Lấy',delivery_and_pickup:'Giao + lấy'};
+   const tripRows=trips.map(e=>{
+    const w=e.wd||{};const tot=(w.bk||0)+(w.up||0)+(w.fw||0);
+    const stt=e.lm>0?`<span style="color:#B91C1C;font-weight:800">Trễ ${fmtLate(e.lm)}</span>`:'<span style="color:#16A34A;font-weight:700">Đúng kế hoạch</span>';
+    return `<tr>${tdW('<b>'+esc(e.c)+'</b>','white-space:nowrap')}${tdW(esc(e.r),'white-space:nowrap')}${tdW(esc(typeVN[e.t]||e.t||'–'),'white-space:nowrap')}${tdW(esc(e.pl),'white-space:nowrap')}${tdW(esc(e.dr||'–')+(e.ph?'<br><span style="color:var(--text-sub);font-size:11px">'+esc(e.ph)+'</span>':''),'white-space:nowrap')}${tdT(hmDay(e.x),'font-weight:700')}${tdT(stt)}${tdT(e.s)}${cell(w.bk||0)}${cell(w.up||0)}${cell(w.fw||0)}${cell(tot,false,true)}${tdT(nf(e.cap||0))}</tr>`;
+   }).join('');
+   const tripTbl=trips.length?`<div class="table-wrap" style="margin-bottom:8px"><table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>Mã chuyến</th><th ${TH}>Tuyến</th><th ${TH}>Loại</th><th ${TH}>Biển số</th><th ${TH}>Tài xế</th><th ${TH}>Dự kiến đến kho</th><th ${TH}>Trạng thái</th><th ${TH}>Điểm dừng còn lại</th><th ${TH}>Kiện CK</th><th ${TH}>Bao rã</th><th ${TH}>Bao CT</th><th ${THO}>Tổng kiện</th><th ${TH}>Tải (kg)</th></tr></thead><tbody>${tripRows}</tbody></table></div>`:'<div class="analysis-box" style="margin:0">Không có chuyến nào sắp đến kho trong hôm nay và 12h tới.</div>';
+   const lateRows=histL.map(d=>{
+    const live=nowLate.find(e=>e.c===d.c);
+    const st=live?'<span style="color:#B91C1C;font-weight:800">Đang trễ</span>':(d.f?'<span style="color:#6B7280;font-weight:700">Đã kết thúc</span>':'<span style="color:#0E7490;font-weight:700">Đã đến kho/rời bảng</span>');
+    return `<tr>${tdW('<b>'+esc(d.c)+'</b>','white-space:nowrap')}${tdW(esc(d.r),'white-space:nowrap')}${tdT(hmDay(d.x))}${tdT(fmtLate(d.m),'background:#FEE2E2;color:#B91C1C;font-weight:800')}${tdT(st)}${tdW(esc(d.cu||'chưa có lộ trình để phân tích'),'min-width:340px;line-height:1.5')}</tr>`;
+   }).join('');
+   const lateTbl=histL.length?`<div class="table-wrap" style="margin-bottom:8px"><table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>Mã chuyến</th><th ${TH}>Tuyến</th><th ${TH}>Dự kiến đến kho</th><th ${THW}>Trễ lớn nhất</th><th ${TH}>Trạng thái</th><th ${TH}>Nguyên nhân (chặng đóng góp trễ)</th></tr></thead><tbody>${lateRows}</tbody></table></div>`:'<div class="analysis-box" style="margin:0">🟢 Hôm nay chưa ghi nhận chuyến nào trễ giờ đến kho.</div>';
+   const KL={soon:'⏳ Sắp đến điểm',late:'🔴 Đang trễ đến điểm',dep:'🟠 Đang trễ tại điểm'};
+   const alRows=(T.alerts||[]).map(a=>{
+    let ct_='';
+    if(a.k==='soon')ct_=`còn ${a.left}p đến giờ dự kiến ${hhmm(a.ex)}`;
+    else if(a.k==='late')ct_=`dự kiến ${hhmm(a.ex)} — trễ ${fmtLate(a.late)} chưa đến`;
+    else{ct_=`đến lúc ${hhmm(a.arr)}, dừng ${fmtLate(a.dwell)}${a.plan!=null?' (kế hoạch '+a.plan+'p)':''}, giờ rời dự kiến ${hhmm(a.ex)} — quá ${fmtLate(a.late)}`;
+     if(a.seal&&a.seal.ok)ct_+=` · đã kiểm seal sau ${a.seal.min}p`;else if(a.seal)ct_+=' · <b style="color:#B91C1C">chưa kiểm seal</b>';}
+    return `<tr>${tdW(KL[a.k]||a.k,'white-space:nowrap;font-weight:700')}${tdW('<b>'+esc(a.c)+'</b>','white-space:nowrap')}${tdW(esc(a.r),'white-space:nowrap')}${tdW(esc(a.pl)+' · '+esc(a.dr||'–')+(a.ph?' · '+esc(a.ph):''),'white-space:nowrap')}${tdW(esc(a.n),'white-space:nowrap')}${tdW(ct_,'min-width:300px;line-height:1.5')}</tr>`;
+   }).join('');
+   const alTbl=(T.alerts||[]).length?`<div class="table-wrap" style="margin-bottom:8px"><table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>Cảnh báo</th><th ${TH}>Mã chuyến</th><th ${TH}>Tuyến</th><th ${TH}>Biển số · Tài xế</th><th ${TH}>Điểm dừng</th><th ${TH}>Chi tiết</th></tr></thead><tbody>${alRows}</tbody></table></div>`:'<div class="analysis-box" style="margin:0">🟢 Hiện không có chuyến nào sắp trễ / đang trễ tại điểm dừng.</div>';
+   const hrs=Object.entries(T.hourly||{}).map(([k,v])=>({h:+k,c:(v&&v.count)||0,w:(v&&v.willDropOff)||{}})).filter(x=>x.c>0).sort((a,b)=>a.h-b.h);
+   const hrTbl=hrs.length?`<div class="table-wrap" style="margin-bottom:8px"><table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>Khung giờ (VN)</th><th ${TH}>Số chuyến</th><th ${TH}>Kiện CK</th><th ${TH}>Bao rã</th><th ${TH}>Bao CT</th></tr></thead><tbody>${hrs.map(x=>`<tr>${tdW(String(x.h).padStart(2,'0')+'h','font-weight:700;text-align:center')}${cell(x.c)}${cell(x.w.numOfPkgBulky||0)}${cell(x.w.numOfPkg||0)}${cell(x.w.numOfPkgFwd||0)}</tr>`).join('')}</tbody></table></div>`:'';
+   const trk=Object.entries(T.truck||{}).map(([cap,v])=>({cap:+cap,c:(v&&v.count)||0})).filter(x=>x.c>0).sort((a,b)=>a.cap-b.cap);
+   const L=[];
+   L.push(`<b>Xe chạy về ${esc(h.name)}: ${nf(trips.length)} chuyến</b> sắp đến trong hôm nay + 12h tới (quét lúc ${esc(hmDay(T.at))}) — trong đó ${nf(nowLate.length)} chuyến đang trễ giờ.`);
+   L.push(`📦 Hàng sắp dỡ tại kho: <b>${nf(ck+rax+ct)} kiện</b> — cồng kềnh (CK) ${nf(ck)} · bao cần rã ${nf(rax)} · bao chuyển tiếp ${nf(ct)}.`);
+   if(trk.length)L.push('🚛 Tải trọng xe: '+trk.map(x=>`${nf(x.cap)}kg × ${x.c} chuyến`).join(' · ')+`.`);
+   L.push('So với kỳ liền trước / cùng kỳ: chưa có dữ liệu (báo cáo mới).');
+   if(histL.length){const w=histL[0];L.push(`🔴 Hôm nay có <b>${nf(histL.length)} chuyến</b> từng trễ giờ đến kho; nặng nhất <b>${esc(w.c)}</b> (${esc(w.r)}) trễ ${fmtLate(w.m)} — ${esc(w.cu||'chưa có lộ trình để phân tích')}.`);}
+   else L.push('🟢 Hôm nay chưa chuyến nào trễ giờ đến kho.');
+   if((T.alerts||[]).length)L.push(`🟠 Đang có <b>${nf((T.alerts||[]).length)} cảnh báo</b> điểm dừng (sắp trễ / đang trễ / dừng quá giờ rời).`);
+   if(T.stopErr)L.push(`<span style="color:#B45309">⚠️ Không lấy được lộ trình của ${nf(T.stopErr)} chuyến sau nhiều lần thử → các chuyến đó chưa có phân tích chặng.</span>`);
+   return `<div style="margin-top:18px;padding-top:12px;border-top:2px dashed var(--border)"><div style="font-weight:800;font-size:14px;margin:0 2px 8px;color:#0E7490">🚚 Xe chạy về ${esc(h.name)} (TMS)</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">${kpi('Chuyến sắp đến',trips.length,'#0E7490').replace('>đơn<','>chuyến<')}${kpi('Đang trễ giờ',nowLate.length,nowLate.length?'#B91C1C':'#16A34A').replace('>đơn<','>chuyến<')}${kpi('Kiện sắp dỡ',ck+rax+ct,'#7C3AED').replace('>đơn<','>kiện<')}${kpi('Cảnh báo điểm dừng',(T.alerts||[]).length,(T.alerts||[]).length?'#C2410C':'#16A34A').replace('>đơn<','>cảnh báo<')}</div>
+    <div style="font-weight:700;font-size:13px;margin:6px 2px">Chuyến sắp đến kho (theo giờ dự kiến)</div>${tripTbl}
+    <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Chuyến trễ hôm nay — gộp dồn cả ngày + phân tích chặng gây trễ</div>${lateTbl}
+    <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Cảnh báo điểm dừng (đang diễn ra)</div>${alTbl}
+    ${hrTbl?'<div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Chuyến & hàng sắp đến theo khung giờ</div>'+hrTbl:''}
+    <div class="analysis-box" style="margin-top:10px;line-height:1.8">${L.join('<br>')}</div></div>`;
+  };
   const pctS=(a,b)=>b?((a/b*100).toFixed(1).replace('.',',')+'%'):'0%';
   const cards=K.hubs.map(h=>{
    const nm=esc(h.name);
@@ -7065,14 +7122,14 @@ async function buildKCTPage(){
     <div style="font-weight:700;font-size:13px;margin:6px 2px">Luân chuyển GIAO — theo nhóm khách × mốc giờ</div>${grpTbl(g)}
     <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Luân chuyển TRẢ — theo nhóm khách × mốc giờ</div>${grpTbl(t)}
     <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Theo quận/huyện đích (đơn · kiện)</div>${distTbl(h)}
-    <div class="analysis-box" style="margin-top:10px;line-height:1.8">${L.join('<br>')}${short}</div></div>`;
+    <div class="analysis-box" style="margin-top:10px;line-height:1.8">${L.join('<br>')}${short}</div>${tmsBlock(h)}</div>`;
   }).join('');
   el.innerHTML=`<div class="page-header"><div class="page-title">🏭 Kho Chuyển Tiếp — Quảng Ninh · Lạng Sơn</div><div class="page-meta">
     <span style="background:#ECFEFF;color:#0E7490;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Cập nhật ${esc(updStr)}</span>
     <span style="background:#FEF2F2;color:#B91C1C;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Cảnh báo: tồn từ 24h</span>
     <button style="background:#fff;color:#0E7490;border:1px solid #0E7490;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="buildKCTPage()">🔄 Tải lại số liệu</button></div></div>
    ${cards}
-   <div style="font-size:11.5px;color:var(--text-sub);margin:0 2px 14px;line-height:1.6">Nguồn: nhanh.ghn.vn (Tồn đọng luân chuyển theo nhóm khách + chi tiết đơn). Quận/huyện: theo địa chỉ đích thật của từng đơn (đơn đích ngoài tỉnh gộp 1 dòng "Ngoài …"). Kiện = số kiện con của đơn. Đơn vị: đơn. Chưa có phần xe chạy (chuyến sắp đến, trễ, cảnh báo điểm dừng) — giai đoạn 2.</div>`;
+   <div style="font-size:11.5px;color:var(--text-sub);margin:0 2px 14px;line-height:1.6">Nguồn: nhanh.ghn.vn (Tồn đọng luân chuyển theo nhóm khách + chi tiết đơn). Quận/huyện: theo địa chỉ đích thật của từng đơn (đơn đích ngoài tỉnh gộp 1 dòng "Ngoài …"). Kiện = số kiện con của đơn. Đơn vị: đơn. Xe chạy: nguồn TMS (inside-prd-api.ghn.vn) — chuyến sắp đến kho, chuyến trễ gộp dồn trong ngày kèm phân tích chặng gây trễ (chặng/điểm dừng vượt kế hoạch từ 15p), cảnh báo điểm dừng tại thời điểm quét 30 phút/lần. CK = cồng kềnh, Bao CT = bao chuyển tiếp.</div>`;
  }catch(e){
   if(seq!==window._kctSeq)return;
   el.innerHTML=HEAD+'<div class="analysis-box">Không tải được dữ liệu: '+esc(e&&e.message||e)+'</div>';
