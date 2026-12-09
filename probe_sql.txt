@@ -1,3 +1,1 @@
-SELECT location_id, deliver_warehouse_id, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE backlog_type = 'DELIVER' AND (location_id IN (23157000, 23157001) OR deliver_warehouse_id IN (23157000, 23157001)) GROUP BY location_id, deliver_warehouse_id ORDER BY n DESC
-SELECT aging, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE backlog_type = 'DELIVER' AND deliver_warehouse_id = 23157001 GROUP BY aging ORDER BY aging
-SELECT (TIMESTAMPDIFF(HOUR, anchor_time, snapshot_time) - aging_h) AS d, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order GROUP BY d ORDER BY n DESC LIMIT 8
+SELECT location_id, action, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE backlog_type = 'DELIVER' AND action IN ('DELIVER_FAILED','START_DELIVERY_TRIP','PICKED_IN_TRIP') GROUP BY location_id, action ORDER BY n DESC LIMIT 12
