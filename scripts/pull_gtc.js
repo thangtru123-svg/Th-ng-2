@@ -294,6 +294,30 @@ async function pool(items, n, fn) {
     if (mins >= 23 * 60 + 15 && mins < 23 * 60 + 30) { const waitMs = ((23 * 60 + 30) - mins) * 60000 - v.getUTCSeconds() * 1000; console.log(`[chot] chờ ${Math.round(waitMs / 1000)}s tới 23h30`); await sleep(waitMs); }
   }
   console.log(`[pull] today=${TODAY} hourVN=${HOUR} excl06=${EXCL06} hubs=${HUBS.length}`);
+  // ----- CHẨN ĐOÁN (chỉ chạy khi có file probe.flag): gọi thử đúng các API script đang dùng, in mã/kiểu chặn từng khâu — chỉ ĐỌC, không ghi gtc_live.json -----
+  if (fs.existsSync(path.join(ROOT, 'probe.flag'))) {
+    const hub = String(HUBS[0].id);
+    const tests = [
+      ['nhanh-api core/oss get-general-info', 'POST', 'https://nhanh-api.ghn.vn/api/core/oss/v1/report/get-general-info', { hub_ids: [hub], view_mode: 'CLIENT', order_type: 'DAILY_TRIP_NONE' }],
+      ['nhanh-api core/oss get-detail-by-status', 'POST', 'https://nhanh-api.ghn.vn/api/core/oss/v1/report/get-detail-by-status', { hub_id: '20792000', status: ['TRANSPORT_DELIVERY'] }],
+      ['nhanh-api core/oss get-backlog-transport-info', 'POST', 'https://nhanh-api.ghn.vn/api/core/oss/v1/report/get-backlog-transport-info', { hub_ids: ['20792000'], packing_type: 'BAG' }],
+      ['nhanh-api core/oms get-multi', 'POST', 'https://nhanh-api.ghn.vn/api/core/oms/get-multi', { orderCodes: ['X'], data: ['delivery'] }],
+      ['nhanh-api lastmile/trip get-trip-list-by-hub', 'POST', 'https://nhanh-api.ghn.vn/api/lastmile/trip/get-trip-list-by-hub', { hub_id: hub, status: 'FINISHED', is_ready: 0, offset: 0, limit: 1, reverse: 1, page: 1, size: 1 }],
+      ['inside-prd-api TMS get-upcoming-transports', 'POST', 'https://inside-prd-api.ghn.vn/tms/v1/transportation/get-upcoming-transports', { offset: 0, limit: 1, partnerTransportationCode: '', vehiclePlate: '', startTime: new Date(Date.now() - 86400e3).toISOString(), endTime: new Date().toISOString(), locationId: '20792000', locationType: 'GHN_HUB', source: 'INSIDE_WEB_APP/ktc-van-tai/transport/initialization' }],
+      ['inside-prd-api TMS stop', 'GET', 'https://inside-prd-api.ghn.vn/tms/v1/stop?q=' + encodeURIComponent(JSON.stringify({ transportationCode: 'E261208V5S5KJW9' })), null],
+    ];
+    for (const [nm, m, u, b] of tests) {
+      try {
+        const r = await fetch(u, { method: m, headers: Object.assign({ 'Authorization': 'Bearer ' + SES }, b ? { 'Content-Type': 'application/json' } : {}), body: b ? JSON.stringify(b) : undefined });
+        const t = await r.text(); let code = '';
+        try { const j = JSON.parse(t); code = `code=${j.code || j.errorCode || j.status || ''} msg=${String(j.message || '').slice(0, 90)}`; } catch (e) { code = 'body(non-json)=' + t.replace(/\s+/g, ' ').slice(0, 120); }
+        const hd = ['server', 'via', 'cf-ray', 'x-cache', 'x-amzn-requestid', 'x-request-id'].map(k => r.headers.get(k) ? `${k}=${r.headers.get(k)}` : '').filter(Boolean).join(' ');
+        console.log(`[probe] ${nm} → HTTP ${r.status} ${code} | ${hd}`);
+      } catch (e) { console.log(`[probe] ${nm} → LỖI MẠNG ${String((e && e.message) || e).slice(0, 100)}`); }
+    }
+    console.log('[probe] xong — không ghi dữ liệu.'); process.exit(0);
+  }
+
 
   // ----- Dò sớm: API /lastmile/trip/* (chuyến đi) có đang bị GHN khoá chữ ký (reqsig_missing) không? -----
   // 1 lần gọi thử thay vì để 104 BC × 2 API đều lần lượt fail (tốn thời gian + quota). Nếu bị khoá:
