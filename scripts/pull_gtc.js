@@ -39,6 +39,7 @@ async function api(p, body, tries = 5) {
         // GHN thêm lớp chống truy cập tự động (reqsig) riêng cho /api/lastmile/trip/* — KHÁC với token hết hạn/hỏng.
         // Phân biệt để không coi "bị khoá reqsig" là "token chết" (tránh dừng toàn bộ script oan khi token vẫn sống).
         if (bj && typeof bj.code === 'string' && /reqsig/i.test(bj.code)) {
+          if (!globalThis.__RSLOG) { globalThis.__RSLOG = 1; console.error(`[reqsig-debug] HTTP ${r.status} path=${p} body=${bt.replace(/\s+/g, ' ').slice(0, 300)} | secret len=${SES.length} parts=${SES.split('.').length}`); }
           throw Object.assign(new Error('REQSIG'), { reqsig: true });
         }
         console.error(`[auth-debug] HTTP ${r.status} path=${p} body=${bt.replace(/\s+/g, ' ').slice(0, 200)} | secret len=${SES.length} hasSpace=${/\s/.test(SES)} hasQuote=${/["']/.test(SES)} parts=${SES.split('.').length}`);
