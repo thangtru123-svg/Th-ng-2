@@ -1,0 +1,2 @@
+DESCRIBE sr_iceberg.ops.dtm_ops_backlog_order
+SELECT COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order
