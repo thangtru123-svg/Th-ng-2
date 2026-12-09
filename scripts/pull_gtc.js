@@ -141,13 +141,44 @@ FROM ${T} WHERE status = 'ON_TRIP' AND dt < '${TODAY_ISO}' AND dt >= '${d0}'`;
   return { drivers, cod, hang, tts, quota: r2.quota, nHubs: Object.keys(drivers).length, nDriverRows: r1.rows.length, nCod: r2.rows.filter(r => r.kind === 'cod').length, nTts: r2.rows.filter(r => r.kind === 'tts').length, nHang: r2.rows.filter(r => r.kind === 'hang').length };
 }
 
+// ===== TỒN KHO từ Data API: bảng sr_iceberg.ops.dtm_ops_backlog_order (IT GHN cấp 10/12/2026; thay nhanh-api /core/oss bị chặn tự động) =====
+// Ảnh chụp tồn từng đơn, làm mới ~mỗi giờ. Ánh xạ (đã đối chiếu 10/12 — xem memory data-api-backlog-table): chưa gán = DELIVER trừ action START_DELIVERY_TRIP;
+// LC giao = TRANSPORT_DELIVERY · LC trả = TRANSPORT_RETURN · hàng lấy = PICK · Trả Shop = RETURN; mốc tuổi theo aging_h. Không có trọng lượng (kg) trong bảng.
+let BLS = null; // { at, byHub: { hubId: rows[] } }
+const BL_ALL = ['0_6', '6_12', '12_24', '24_36', '36_48', '48_72', '72_96', '96_120', '120_192', '192'];
+const BL_EDGE = [6, 12, 24, 36, 48, 72, 96, 120, 192];
+const blIdx = (h) => { h = +h || 0; let i = 0; while (i < BL_EDGE.length && h >= BL_EDGE[i]) i++; return i; };
+async function loadBacklogSnapshot(hubs) {
+  const ids = hubs.map(h => String(+h.id)).join(',');
+  const { rows } = await dataApiQuery(`SELECT location_id, backlog_type, action, aging_h, client_group, order_code, CAST(snapshot_time AS VARCHAR) AS st FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (${ids})`);
+  if (!rows.length) throw new Error('bảng dtm_ops_backlog_order trả 0 dòng');
+  const byHub = {}; let at = '';
+  rows.forEach(r => { const k = String(r.location_id); (byHub[k] = byHub[k] || []).push(r); if (String(r.st) > at) at = String(r.st); });
+  const atMs = Date.parse(at.replace(' ', 'T').slice(0, 19) + '+07:00');
+  const ageMin = isNaN(atMs) ? 1e9 : (Date.now() - atMs) / 60000;
+  if (ageMin > 150) throw new Error(`ảnh chụp tồn kho quá cũ (${at}, ${Math.round(ageMin)} phút) — không dùng`);
+  return { at, ageMin: Math.round(ageMin), byHub };
+}
 async function proc(h) {
   const hub = String(h.id);
   // --- chưa gán + tồn + trọng lượng (general-info) ---
   let chuaGan = 0, canGiaoSnap = 0, wPick = 0, wDeliver = 0, wReturn = 0;
   let oPick = 0, oReturn = 0; // số đơn tồn kho lấy / trả (giao = canGiaoSnap)
   let dGiao5 = 0, dGiao8 = 0, dTra48 = 0; // tồn đọng giao>5ngày(120h), >8ngày(192h), trả>48h
-  if (!COD_ONLY) try {
+  if (BLS && !COD_ONLY) {
+    const rows = BLS.byHub[hub] || [];
+    const hasTrip = (r) => r.action === 'START_DELIVERY_TRIP';
+    rows.forEach(r => {
+      const age = +r.aging_h || 0;
+      if (r.backlog_type === 'DELIVER') {
+        if (age >= 192) dGiao8++;
+        if (age >= 120) dGiao5++;
+        if (!hasTrip(r)) { canGiaoSnap++; if (!(EXCL06 && age < 6)) chuaGan++; }
+      } else if (r.backlog_type === 'RETURN') { if (age >= 48) dTra48++; oReturn++; }
+      else if (r.backlog_type === 'PICK' && r.action !== 'START_PICKING_TRIP') oPick++;
+    });
+    if (!rows.length) return { err: 'hub không có dòng nào trong bảng tồn kho' };
+  } else if (!COD_ONLY) try {
     const sumB = (g, set) => { let s = 0; (g.order_inventories || []).forEach(x => { if (set.has(x.duration)) s += x.total_order || 0; }); return s; };
     const RET48 = new Set(['48_72', '72_96', '96_120', '120_192', '192']);
     // 08/12: đại nhân hỏi lại Giao >5/>8 ngày + Trả >48h đã cộng đủ 3 trạng thái chuyến chưa (chưa có chuyến/đã có
@@ -190,7 +221,10 @@ async function proc(h) {
   const okOrders = new Set(); // mã đơn ĐÃ giao thành công (isSucceeded) ở bất kỳ chuyến nào → loại khỏi codFail
   // --- TTS (mã VNGH / nhóm |TTS|) theo từng BC cho p41: chưa gán (get-detail-by-status) + đã gán + GTC (đếm trong items chuyến) ---
   let ttsChuaGan = 0, ttsDa = 0, ttsGtcN = 0, ttsErr = null;
-  if (!COD_ONLY && wantTts) {
+  if (BLS && !COD_ONLY && wantTts) {
+    ttsChuaGan = 0;
+    (BLS.byHub[hub] || []).forEach(r => { if (r.backlog_type === 'DELIVER' && r.action !== 'START_DELIVERY_TRIP' && String(r.client_group).toUpperCase() === 'TTS' && !(EXCL06 && (+r.aging_h || 0) < 6)) ttsChuaGan++; });
+  } else if (!COD_ONLY && wantTts) {
     for (let k = 0; k < 4; k++) {
       const j = await api('/api/core/oss/v1/report/get-detail-by-status', { hub_id: hub, order_type: 'DAILY_TRIP_NONE', view_mode: 'CLIENT', status: ['DELIVER', 'DELIVER_PRIORITY'] });
       if (j && j.data && !Array.isArray(j.data) && Array.isArray(j.data.detail_backlog_types)) {
@@ -340,6 +374,10 @@ async function pool(items, n, fn) {
       console.log(`[data-api] OK — ${DA.nHubs} hub · ${DA.nDriverRows} dòng tài xế · ${DA.nCod} đơn COD≥1tr · ${DA.nTts} đơn TTS COD<50k · ${DA.nHang} chuyến treo · quota còn lại ${DA.quota}`);
     } catch (e) { console.error('[data-api] LỖI → dùng đường cũ / giữ số lần quét trước:', String((e && e.message) || e).slice(0, 200)); DA = null; }
   } else console.log('[data-api] chưa có DATA_API_TOKEN — dùng đường cũ');
+  if (DATA_TOKEN && !COD_ONLY) {
+    try { BLS = await loadBacklogSnapshot(HUBS); console.log(`[backlog-api] OK — ảnh chụp tồn ${BLS.at} (${BLS.ageMin} phút trước) · ${Object.keys(BLS.byHub).length}/${HUBS.length} hub có dòng`); }
+    catch (e) { BLS = null; console.error('[backlog-api] LỖI → dùng đường cũ nhanh-api (có thể bị chặn):', String((e && e.message) || e).slice(0, 200)); }
+  }
   let TRIP_BLOCKED = false;
   if (!DA) try {
     await api('/api/lastmile/trip/get-trip-list-by-hub', { hub_id: String(HUBS[0].id), status: 'FINISHED', is_ready: 0, offset: 0, limit: 1, reverse: 1, page: 1, size: 1 });
@@ -349,7 +387,7 @@ async function pool(items, n, fn) {
   }
   // 09/12 ~16h VN: GHN chặn gọi tự động (reqsig_blocked_user_agent) cả /api/core/oss/* từ máy chủ → mọi BC lỗi, vung/am/bc bị ghi toàn 0 suốt nhiều giờ.
   // Dò 1 lần: nếu get-general-info (chưa gán) bị chặn thì coi như TRIP_BLOCKED → GIỮ số lần quét tốt gần nhất, KHÔNG ghi 0.
-  if (!TRIP_BLOCKED && !COD_ONLY) try {
+  if (!TRIP_BLOCKED && !COD_ONLY && !BLS) try {
     await api('/api/core/oss/v1/report/get-general-info', { hub_ids: [String(HUBS[0].id)], view_mode: 'CLIENT', order_type: 'DAILY_TRIP_NONE' });
   } catch (e) { if (e.reqsig) TRIP_BLOCKED = true; else if (e.auth) { console.error('TOKEN GHN het han / khong hop le — can cap nhat GHN_SESSION'); process.exit(2); } }
   if (TRIP_BLOCKED && COD_ONLY) { console.error('REQSIG: API chuyen di dang bi khoa chu ky, khong the chot COD (khong co nguon thay the) — dung, khong ghi de bang 0.'); process.exit(2); }
@@ -714,7 +752,20 @@ async function pool(items, n, fn) {
       }
       return null;
     };
+    function tonLcFromBLS(h) {
+      const id = String(h.id); const rows = BLS.byHub[id] || [];
+      if (!rows.length) throw new Error('hub không có dòng nào trong bảng tồn kho');
+      const lcGiao = LC_B.map(() => 0), lcTra = LC_B.map(() => 0), traShop = TRA_B.map(() => 0); const ords = [];
+      rows.forEach(r => {
+        const b = BL_ALL[blIdx(r.aging_h)], tp = r.backlog_type, oc = r.order_code;
+        if (tp === 'TRANSPORT_DELIVERY' && LC_B.includes(b)) { lcGiao[LC_B.indexOf(b)]++; ords.push(['g', b, oc]); }
+        else if (tp === 'TRANSPORT_RETURN' && LC_B.includes(b)) { lcTra[LC_B.indexOf(b)]++; ords.push(['t', b, oc]); }
+        else if (tp === 'RETURN' && TRA_B.includes(b)) { traShop[TRA_B.indexOf(b)]++; ords.push(['s', b, oc]); }
+      });
+      return { name: h.name, hubId: id, am: h.am, tinh: h.tinh, lcGiao, lcTra, traShop, _ords: ords, _ordErr: 0 };
+    }
     async function tonLcFor(h) {
+      if (BLS) return tonLcFromBLS(h);
       const id = String(h.id);
       let lcGiao = LC_B.map(() => 0), lcTra = LC_B.map(() => 0), traShop = TRA_B.map(() => 0);
       const ords = []; let ordErr = 0;   // ords: [loại 'g'|'t'|'s', mốc, mã đơn]
@@ -759,7 +810,7 @@ async function pool(items, n, fn) {
       delete x._ords; delete x._ordErr;
     });
     out.tonLCOrders = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, rows: tlOrdRows, errHubs: tlOrdErr };
-    out.tonLC = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, buckets: { lc: LC_B, tra: TRA_B }, hubs: tlRes };
+    out.tonLC = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, buckets: { lc: LC_B, tra: TRA_B }, hubs: tlRes, ...(BLS ? { source: 'data-api:ops.dtm_ops_backlog_order', snapshotAt: BLS.at } : {}) };
     const _sm = (k) => tlRes.reduce((s2, x) => s2 + (x[k] ? x[k].reduce((a, b) => a + b, 0) : 0), 0);
     console.log(`[tonlc] ${tlRes.length} hub — LC giao ≥36h ${_sm('lcGiao')} · LC trả ≥36h ${_sm('lcTra')} · Trả Shop ≥48h ${_sm('traShop')} · lỗi ${tlRes.filter(x => x.err).length}`);
   } catch (e) { if (e && e.auth) throw e; out.tonLC = { err: String((e && e.message) || e) }; }
