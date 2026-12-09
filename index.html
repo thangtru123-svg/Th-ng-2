@@ -264,6 +264,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p19',this)"><span class="icon">🎯</span>GTC TTS Ca 1,2 theo BC</button>
  <button class="nav-item" onclick="show('p20',this)"><span class="icon">👷</span>Năng suất nhân viên</button>
  <button class="nav-item" onclick="show('p46',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💰</span>Thu nhập NV</button>
+ <button class="nav-item" onclick="show('p61',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💵</span>Lương hoa hồng NV</button>
  <button class="nav-item" onclick="show('p31',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">🚨</span>Bưu Cục Bất Ổn XBG</button>
  <div class="nav-section">Kinh Doanh</div>
  <button class="nav-item" onclick="show('p22',this)"><span class="icon">💼</span>Kinh Doanh XBG</button>
@@ -284,6 +285,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p58"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p59"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p60"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
+<div class="page" id="p61"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p44"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p45"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p46"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -7789,6 +7791,205 @@ function renderThuNhap(){
 }
 function _tnKpi(lbl,val,col){return `<div style="flex:1;min-width:150px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:11px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:21px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;}
 
+/* ===== p61 — CHI TIẾT LƯƠNG HOA HỒNG - THƯỞNG - PHẠT THEO NHÂN VIÊN =====
+   Nguồn: Looker "[HR] NVPTTT - Chi phí lương hoa hồng" → bảng C (xuất sang sheet HH_NV, 1 dòng = 1 NV × 1 ngày × 1 BC).
+   Cột sheet: Khoi,Vung,MaBC,BuuCuc,NhanVien,Ngay(YYYYMMDD),DonLTC,DonGTC,DonGTBTT,LHH_LTC,LHH_GTC,LHH_GTBTT,PhatCS,PhatCheckin,DonGia,LuongDamBao,NgayCong
+   Đơn giá gộp = ΣLHH_GTC ÷ ΣĐơn GTC (khớp dòng Grand total của Looker). Σ LHH = LHH LTC + GTC + GTBTT (chưa trừ phạt, chưa cộng lương đảm bảo). */
+const HH_SHEET_ID='1rdl5CHXFf-a99CC9_B1q7I6PyfLuItdi4Rni8doy57M';
+const _hhEsc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const _hhFD=d=>String(d).split('-').reverse().join('/');
+const _hhHead='<div class="page-header"><div class="page-title">💵 Chi tiết lương hoa hồng – thưởng – phạt theo nhân viên</div>';
+async function buildLuongHHPage(){
+ const el=document.getElementById('p61'); if(!el)return;
+ try{
+  const csv=await _rawSheetCsv(HH_SHEET_ID,'HH_NV',null);
+  const rows=parseCSV(csv);
+  const num=s=>{const n=parseFloat(String(s==null?'':s).replace(/,/g,''));return isNaN(n)?0:n;};
+  const codeOf=s=>(String(s||'').match(/^\s*(\d+)/)||[])[1]||'';
+  const nameOf=s=>String(s||'').replace(/^\s*\d+\s*[-_]\s*/,'').trim();
+  const ymd=v=>{const s=String(Math.round(num(v)));return s.length===8?s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8):'';};
+  const _2T=/^\((QNI|LSO)\)/;
+  const cc=window._CC_BCAM||{};
+  const out=[];
+  rows.slice(1).forEach(r=>{
+   const bc=String(r[3]||'').trim(); if(!bc||!_2T.test(bc))return;    // chỉ 2 tỉnh QNI+LSO như toàn dashboard
+   const id=codeOf(r[4]); const d=ymd(r[5]); if(!id||!d)return;
+   out.push({id,ten:nameOf(r[4]),bc,am:(cc[bc]&&cc[bc].join(', '))||'—',ngay:d,
+    ltc:num(r[6]),gtc:num(r[7]),gtb:num(r[8]),hl:num(r[9]),hg:num(r[10]),hb:num(r[11]),
+    pcs:num(r[12]),pci:num(r[13]),ldb:num(r[15]),nc:num(r[16])});
+  });
+  const dates=[...new Set(out.map(o=>o.ngay))].sort();
+  const ams=[...new Set(out.map(o=>o.am).filter(a=>a&&a!=='—').join(', ').split(', ').map(x=>x.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi'));
+  window._HH={rows:out,dates,ams};
+  if(!dates.length){el.innerHTML=_hhHead+'</div><div class="analysis-box">Không có dữ liệu HH_NV cho 2 tỉnh (QNI + LSO).</div>';return;}
+  const last=dates[dates.length-1];
+  const dOpts=dates.slice().reverse().map((d,i)=>`<option value="${d}">${_hhFD(d)}${i===0?' (mới nhất)':''}</option>`).join('');
+  const amOpts='<option value="">Tất cả AM</option>'+ams.map(a=>`<option value="${_hhEsc(a)}">${_hhEsc(a)}</option>`).join('');
+  window._hhView='nv';
+  const btn='padding:5px 12px;border:1px solid var(--border);border-radius:16px;background:#fff;font-size:12px;font-weight:700;cursor:pointer';
+  el.innerHTML=_hhHead+`<div class="page-meta"><span class="tag tag-orange">Nguồn: Looker [HR] NVPTTT – bảng C · lọc 2 tỉnh (QNI + LSO)</span><span>Dữ liệu ${_hhFD(dates[0])} → ${_hhFD(last)} · ${fmt(out.length)} dòng NV-ngày</span></div></div>
+   <div class="date-filter-bar" style="flex-wrap:wrap;gap:8px 14px">
+    <label>AM:</label><select id="hh_am" onchange="hhAMChange()">${amOpts}</select>
+    <label>Bưu Cục:</label><select id="hh_bc" onchange="hhRender()"></select>
+    <label>Từ ngày:</label><select id="hh_from" onchange="hhRender()">${dOpts}</select>
+    <label>Đến ngày:</label><select id="hh_to" onchange="hhRender()">${dOpts}</select>
+    <span style="display:inline-flex;gap:6px;flex-wrap:wrap">
+     <button style="${btn}" onclick="hhQuick(1)">Hôm qua</button><button style="${btn}" onclick="hhQuick(7)">7 ngày</button>
+     <button style="${btn}" onclick="hhQuick(30)">30 ngày</button><button style="${btn}" onclick="hhQuick(0)">Toàn bộ</button></span>
+    <label>Xem theo:</label><span id="hh_viewbar" style="display:inline-flex;gap:6px"></span>
+    <button class="tg-inpage-btn" id="hh_xlsx" onclick="exportLuongHHXlsx(this)" style="margin-left:auto">📥 Tải Excel</button>
+   </div>
+   <div id="hhBody"></div>`;
+  hhQuick(7,true);
+  hhAMChange();
+ }catch(e){ el.innerHTML=_hhHead+'</div><div class="analysis-box">Không tải được dữ liệu lương hoa hồng: '+_hhEsc(e&&e.message||String(e))+'</div>'; console.error('Lương HH:',e); }
+}
+function hhQuick(n,silent){
+ const H=window._HH; if(!H)return;
+ const ds=H.dates, last=ds[ds.length-1];
+ let from=ds[0];
+ if(n>0){ // n ngày lịch gần nhất tính đến ngày mới nhất
+  const t=new Date(last+'T00:00:00Z'); t.setUTCDate(t.getUTCDate()-(n-1)); const s=t.toISOString().slice(0,10);
+  from=ds.find(d=>d>=s)||ds[0];
+ }
+ document.getElementById('hh_from').value=from; document.getElementById('hh_to').value=last;
+ if(!silent)hhRender();
+}
+function hhAMChange(){
+ const H=window._HH; if(!H)return;
+ const am=document.getElementById('hh_am').value;
+ const bcs=[...new Set(H.rows.filter(o=>!am||o.am.split(', ').includes(am)).map(o=>o.bc))].sort((a,b)=>a.localeCompare(b,'vi'));
+ document.getElementById('hh_bc').innerHTML='<option value="">Tất cả Bưu Cục</option>'+bcs.map(b=>`<option value="${_hhEsc(b)}">${_hhEsc(b)}</option>`).join('');
+ hhRender();
+}
+function hhSetView(v){window._hhView=v;hhRender();}
+// Lọc theo bộ lọc hiện tại (dùng chung cho bảng + Excel)
+function _hhFilter(from,to){
+ const H=window._HH,am=document.getElementById('hh_am').value,bc=document.getElementById('hh_bc').value;
+ return H.rows.filter(o=>o.ngay>=from&&o.ngay<=to&&(!am||o.am.split(', ').includes(am))&&(!bc||o.bc===bc));
+}
+function _hhRange(){let f=document.getElementById('hh_from').value,t=document.getElementById('hh_to').value;if(f>t){const x=f;f=t;t=x;}return [f,t];}
+// Gộp theo khoá. Đơn giá = ΣLHH_GTC ÷ ΣĐơn GTC; Σ LHH = LTC+GTC+GTBTT.
+function _hhAgg(list,keyFn,metaFn){
+ const m={};
+ list.forEach(o=>{const k=keyFn(o);const e=m[k]||(m[k]=Object.assign({ltc:0,gtc:0,gtb:0,hl:0,hg:0,hb:0,pcs:0,pci:0,ldb:0,nc:0,_nv:new Set(),_bc:new Set()},metaFn?metaFn(o):{}));
+  e.ltc+=o.ltc;e.gtc+=o.gtc;e.gtb+=o.gtb;e.hl+=o.hl;e.hg+=o.hg;e.hb+=o.hb;e.pcs+=o.pcs;e.pci+=o.pci;e.ldb+=o.ldb;e.nc+=o.nc;e._nv.add(o.id);e._bc.add(o.bc);});
+ return Object.values(m).map(e=>{e.sum=e.hl+e.hg+e.hb;e.dg=e.gtc?Math.round(e.hg/e.gtc):0;e.nNV=e._nv.size;e.nBC=e._bc.size;return e;});
+}
+function _hhTot(list){const t={ltc:0,gtc:0,gtb:0,hl:0,hg:0,hb:0,pcs:0,pci:0,ldb:0,nc:0};list.forEach(e=>{for(const k in t)t[k]+=e[k];});t.sum=t.hl+t.hg+t.hb;t.dg=t.gtc?Math.round(t.hg/t.gtc):0;return t;}
+function _hhKpi(lbl,val,col){return `<div style="flex:1;min-width:150px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:11px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:20px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;}
+function hhRender(){
+ const H=window._HH; if(!H||!document.getElementById('hhBody'))return;
+ const [from,to]=_hhRange();
+ const filt=_hhFilter(from,to);
+ const v=window._hhView||'nv';
+ const VIEWS=[['nv','Nhân viên'],['bc','Bưu cục'],['am','AM'],['ngay','Ngày']];
+ document.getElementById('hh_viewbar').innerHTML=VIEWS.map(([k,l])=>`<button onclick="hhSetView('${k}')" style="padding:5px 12px;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${v===k?'#1F3864':'var(--border)'};background:${v===k?'#1F3864':'#fff'};color:${v===k?'#fff':'inherit'}">${l}</button>`).join('');
+ const amSel=document.getElementById('hh_am').value;
+ let agg,cols;
+ if(v==='nv'){agg=_hhAgg(filt,o=>o.id+'|'+o.bc,o=>({am:o.am,bc:o.bc,id:o.id,ten:o.ten}));cols=[['AM','am','L'],['Bưu Cục','bc','L'],['ID NV','id','C'],['Tên NV','ten','L']];}
+ else if(v==='bc'){agg=_hhAgg(filt,o=>o.bc,o=>({am:o.am,bc:o.bc}));cols=[['AM','am','L'],['Bưu Cục','bc','L'],['Số NV','nNV','N']];}
+ else if(v==='am'){ // 1 BC nhiều AM → tính cho từng AM
+  const exp=[];filt.forEach(o=>{o.am.split(', ').forEach(a=>{if(!amSel||a===amSel)exp.push(Object.assign({},o,{am:a}));});});
+  agg=_hhAgg(exp,o=>o.am,o=>({am:o.am}));cols=[['AM','am','L'],['Số BC','nBC','N'],['Số NV','nNV','N']];}
+ else{agg=_hhAgg(filt,o=>o.ngay,o=>({ngay:o.ngay,ngayTxt:_hhFD(o.ngay)}));cols=[['Ngày','ngayTxt','C'],['Số NV','nNV','N']];}
+ if(v==='ngay')agg.sort((a,b)=>b.ngay<a.ngay?-1:1); else agg.sort((a,b)=>b.sum-a.sum);
+ // tổng toàn bảng: dùng filt gốc (không nhân đôi khi xem theo AM)
+ const T=_hhTot(filt); const nNV=new Set(filt.map(o=>o.id)).size; const nBC=new Set(filt.map(o=>o.bc)).size;
+ const nDays=new Set(filt.map(o=>o.ngay)).size;
+ const cs='padding:6px 9px;font-size:12.5px;border:1px solid #D0D7E2;';
+ const hs='color:#fff;font-weight:800;background:#1F3864;text-align:center;';
+ const NUM=[['Đơn LTC','ltc'],['Đơn GTC','gtc'],['Đơn GTBTT','gtb'],['LHH LTC','hl'],['LHH GTC','hg'],['LHH GTBTT','hb'],['Σ LHH','sum'],['Phạt CS','pcs'],['Phạt check in','pci'],['Đơn giá','dg'],['Lương đảm bảo','ldb'],['Số ngày đi làm','nc']];
+ const tipOf={'Σ LHH':'LHH LTC + LHH GTC + LHH GTBTT (chưa trừ phạt, chưa cộng lương đảm bảo)','Đơn giá':'LHH GTC ÷ Đơn GTC'};
+ let h=`<div style="display:flex;gap:11px;flex-wrap:wrap;margin:14px 0">
+   ${_hhKpi('Σ LHH',fmt(T.sum)+' đ','#16A34A')}
+   ${_hhKpi('Số nhân viên',fmt(nNV)+' NV','#2563EB')}
+   ${_hhKpi('Σ đơn LTC',fmt(T.ltc)+' đơn','#0EA5E9')}
+   ${_hhKpi('Σ đơn GTC',fmt(T.gtc)+' đơn','#7C3AED')}
+   ${_hhKpi('Σ đơn GTBTT',fmt(T.gtb)+' đơn','#EA580C')}
+   ${_hhKpi('Phạt (CS + check in)',fmt(T.pcs+T.pci)+' đ','#DC2626')}</div>`;
+ h+=`<div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">💵</div>Lương hoa hồng — ${from===to?('ngày '+_hhFD(from)):('từ '+_hhFD(from)+' đến '+_hhFD(to)+' · '+nDays+' ngày')} · xem theo ${VIEWS.find(x=>x[0]===v)[1].toLowerCase()}</div>
+   <div class="card-info"><span style="background:#DCFCE7;color:#15803D;font-weight:800;border-radius:20px;padding:2px 12px">${fmt(agg.length)} dòng</span></div></div>
+   <div class="table-wrap" style="overflow:auto;max-height:70vh"><table style="border-collapse:collapse"><thead style="position:sticky;top:0;z-index:3"><tr>
+    <th style="${cs}${hs}">STT</th>${cols.map(c=>`<th style="${cs}${hs}">${c[0]}</th>`).join('')}${NUM.map(n=>`<th style="${cs}${hs}" ${tipOf[n[0]]?`title="${tipOf[n[0]]}"`:''}>${n[0]}</th>`).join('')}</tr></thead><tbody>`;
+ if(!agg.length)h+=`<tr><td colspan="${1+cols.length+NUM.length}" style="${cs}text-align:center;color:var(--text-sub)">Không có dữ liệu theo bộ lọc.</td></tr>`;
+ agg.forEach((e,i)=>{
+  h+=`<tr style="background:${i%2?'#FAFAFA':'#fff'}"><td style="${cs}text-align:center;color:var(--text-sub)">${i+1}</td>`;
+  cols.forEach(c=>{const val=e[c[1]];h+=`<td style="${cs}${c[2]==='L'?'font-weight:600;white-space:nowrap':'text-align:center'}${c[1]==='id'?';color:var(--text-sub)':''}">${c[2]==='N'?fmt(val):_hhEsc(val)}</td>`;});
+  NUM.forEach(n=>{const val=e[n[1]];const strong=n[1]==='sum';const neg=(n[1]==='pcs'||n[1]==='pci')&&val>0;h+=`<td style="${cs}text-align:center;${strong?'font-weight:800;color:#15803D;':''}${neg?'color:#DC2626;font-weight:700;':''}">${fmt(val)}</td>`;});
+  h+='</tr>';});
+ h+=`<tr style="background:#F1F5F9;font-weight:800"><td style="${cs}"></td><td style="${cs}" colspan="${cols.length}">TỔNG CỘNG</td>${NUM.map(n=>`<td style="${cs}text-align:center">${fmt(T[n[1]])}</td>`).join('')}</tr>`;
+ h+=`</tbody></table></div></div>`;
+ h+=_hhAnalysis(filt,from,to,T,nNV,nDays);
+ document.getElementById('hhBody').innerHTML=h;
+}
+// Nhận định: mỗi ý 1 dòng (tổng thể → so kỳ trước → tốt nhất / tệ nhất)
+function _hhAnalysis(filt,from,to,T,nNV,nDays){
+ const H=window._HH; const L=[];
+ const avgNV=nNV?Math.round(T.sum/nNV):0;
+ L.push(`• Tổng lương hoa hồng (LTC + GTC + GTBTT) <b>${fmt(T.sum)} đ</b> cho <b>${fmt(nNV)} NV</b> trong ${nDays} ngày, bình quân <b>${fmt(avgNV)} đ/NV</b>; phạt CS + check in <b>${fmt(T.pcs+T.pci)} đ</b>; lương đảm bảo <b>${fmt(T.ldb)} đ</b>.`);
+ // kỳ liền trước cùng số ngày lịch
+ const d0=new Date(from+'T00:00:00Z'),d1=new Date(to+'T00:00:00Z');const span=Math.round((d1-d0)/864e5)+1;
+ const pe=new Date(d0);pe.setUTCDate(pe.getUTCDate()-1);const ps=new Date(pe);ps.setUTCDate(ps.getUTCDate()-(span-1));
+ const pS=ps.toISOString().slice(0,10),pE=pe.toISOString().slice(0,10);
+ if(pS>=H.dates[0]){
+  const P=_hhTot(_hhFilter(pS,pE));
+  if(P.sum>0){const dl=T.sum-P.sum,pc=dl/P.sum*100;L.push(`• So với kỳ liền trước (${_hhFD(pS)} → ${_hhFD(pE)}): ${dl>=0?'🟢 tăng':'🔴 giảm'} <b>${fmt(Math.abs(dl))} đ</b> (${dl>=0?'+':'−'}${Math.abs(pc).toFixed(1).replace('.',',')}%) — kỳ trước ${fmt(P.sum)} đ.`);}
+  else L.push(`• Kỳ liền trước (${_hhFD(pS)} → ${_hhFD(pE)}): không có dữ liệu theo bộ lọc này.`);
+ }else L.push(`• Chưa đủ dữ liệu để so với kỳ liền trước (${_hhFD(pS)} → ${_hhFD(pE)}); dữ liệu bắt đầu từ ${_hhFD(H.dates[0])}.`);
+ // BC: LHH bình quân mỗi lượt NV-ngày (chỉ BC ≥ 5 lượt)
+ const bcs=_hhAgg(filt,o=>o.bc,o=>({bc:o.bc})).filter(e=>e.nc>=5).map(e=>Object.assign(e,{pv:e.sum/e.nc})).sort((a,b)=>b.pv-a.pv);
+ if(bcs.length>=2){const b=bcs[0],w=bcs[bcs.length-1];
+  L.push(`• 🟢 BC có LHH bình quân/lượt NV-ngày cao nhất: <b>${_hhEsc(b.bc)}</b> — ${fmt(Math.round(b.pv))} đ (${fmt(b.nc)} lượt).`);
+  L.push(`• 🔴 BC có LHH bình quân/lượt NV-ngày thấp nhất: <b>${_hhEsc(w.bc)}</b> — ${fmt(Math.round(w.pv))} đ (${fmt(w.nc)} lượt).`);
+  L.push(`<span style="color:var(--text-sub)">(chỉ xét BC có từ 5 lượt NV-ngày trở lên; Σ LHH chưa trừ phạt, chưa cộng lương đảm bảo.)</span>`);}
+ return `<div class="analysis-box" style="margin-top:14px;line-height:1.8">${L.join('<br>')}</div>`;
+}
+// Xuất Excel (ExcelJS, có định dạng): tiêu đề navy, zebra, số căn giữa, dòng TỔNG, lọc + cố định tiêu đề
+async function exportLuongHHXlsx(btn){
+ const H=window._HH; if(!H||!H.rows.length){alert('Chưa có dữ liệu để xuất.');return;}
+ const old=btn?btn.innerHTML:''; if(btn){btn.disabled=true;btn.innerHTML='⏳ Đang tạo file...';}
+ try{
+  if(!window.ExcelJS){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';s.onload=res;s.onerror=()=>rej(new Error('Không tải được thư viện ExcelJS'));document.head.appendChild(s);});}
+  const [from,to]=_hhRange(); const filt=_hhFilter(from,to);
+  if(!filt.length){alert('Không có dữ liệu theo bộ lọc để xuất.');return;}
+  const am=document.getElementById('hh_am').value,bc=document.getElementById('hh_bc').value;
+  const wb=new ExcelJS.Workbook(); wb.creator='Dashboard XBG';
+  const fnt=o=>Object.assign({name:'Arial',size:11},o||{});
+  const fill=hex=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+hex}});
+  const th={style:'thin',color:{argb:'FFD0D7E2'}},BD={top:th,left:th,bottom:th,right:th};
+  const CENTER={horizontal:'center',vertical:'middle',wrapText:true},LEFT={horizontal:'left',vertical:'middle'};
+  const stamp='Kỳ '+_hhFD(from)+' → '+_hhFD(to)+(am?' · AM '+am:'')+(bc?' · '+bc:'')+' · Nguồn Looker [HR] NVPTTT (2 tỉnh QNI+LSO) · Σ LHH = LHH LTC+GTC+GTBTT (chưa trừ phạt, chưa cộng lương đảm bảo) · Đơn giá = LHH GTC ÷ Đơn GTC';
+  const NUMH=['Đơn LTC','Đơn GTC','Đơn GTBTT','LHH LTC','LHH GTC','LHH GTBTT','Σ LHH','Phạt CS','Phạt check in','Đơn giá','Lương đảm bảo','Số ngày đi làm'];
+  const NUMK=['ltc','gtc','gtb','hl','hg','hb','sum','pcs','pci','dg','ldb','nc'];
+  const sheet=(name,title,lead,leadK,data,tot)=>{
+   const ws=wb.addWorksheet(name,{views:[{showGridLines:false}],properties:{tabColor:{argb:'FF1F3864'}}});
+   const hdr=[...lead,...NUMH]; hdr.forEach((_,i)=>{ws.getColumn(i+1).width=i<lead.length?(leadK[i]==='ten'||leadK[i]==='bc'||leadK[i]==='am'?26:14):13;});
+   ws.getCell('A1').value=title; ws.getCell('A1').font=fnt({bold:true,size:14,color:{argb:'FFC2410C'}}); ws.getRow(1).height=22;
+   ws.getCell('A2').value=stamp; ws.getCell('A2').font=fnt({size:10,color:{argb:'FF595959'}});
+   const r0=4; hdr.forEach((hh,j)=>{const c=ws.getCell(r0,j+1);c.value=hh;c.font=fnt({bold:true,color:{argb:'FFFFFFFF'}});c.fill=fill('1F3864');c.alignment=CENTER;c.border=BD;}); ws.getRow(r0).height=34;
+   data.forEach((e,i)=>{const r=r0+1+i;const vals=[...leadK.map(k=>e[k]),...NUMK.map(k=>e[k])];
+    vals.forEach((v,j)=>{const c=ws.getCell(r,j+1);c.value=v;c.font=fnt({bold:NUMK[j-leadK.length]==='sum'});c.border=BD;
+     c.alignment=(j<leadK.length&&['ten','bc','am'].includes(leadK[j]))?LEFT:CENTER; if(typeof v==='number')c.numFmt='#,##0'; if(i%2===0)c.fill=fill('F5F7FA');});});
+   if(tot){const r=r0+1+data.length;const vals=[...leadK.map((k,j)=>j===0?'TỔNG CỘNG':''),...NUMK.map(k=>tot[k])];vals.forEach((v,j)=>{const c=ws.getCell(r,j+1);c.value=v;c.font=fnt({bold:true});c.fill=fill('DCE6F1');c.border=BD;c.alignment=CENTER;if(typeof v==='number')c.numFmt='#,##0';});}
+   ws.autoFilter={from:{row:r0,column:1},to:{row:r0+data.length,column:hdr.length}}; ws.views=[{state:'frozen',ySplit:r0,xSplit:lead.length>2?2:0,showGridLines:false}];
+  };
+  const T=_hhTot(filt);
+  const byNV=_hhAgg(filt,o=>o.id+'|'+o.bc,o=>({am:o.am,bc:o.bc,id:o.id,ten:o.ten})).sort((a,b)=>b.sum-a.sum);
+  sheet('Theo nhân viên','LƯƠNG HOA HỒNG – THƯỞNG – PHẠT THEO NHÂN VIÊN',['AM','Bưu Cục','ID NV','Tên NV'],['am','bc','id','ten'],byNV,T);
+  const byBC=_hhAgg(filt,o=>o.bc,o=>({am:o.am,bc:o.bc})).sort((a,b)=>b.sum-a.sum);
+  sheet('Theo bưu cục','LƯƠNG HOA HỒNG THEO BƯU CỤC',['AM','Bưu Cục','Số NV'],['am','bc','nNV'],byBC,T);
+  const byD=_hhAgg(filt,o=>o.ngay,o=>({ngayTxt:_hhFD(o.ngay),ngay:o.ngay})).sort((a,b)=>a.ngay<b.ngay?-1:1);
+  sheet('Theo ngày','LƯƠNG HOA HỒNG THEO NGÀY',['Ngày','Số NV'],['ngayTxt','nNV'],byD,T);
+  const det=filt.slice().sort((a,b)=>a.ngay<b.ngay?-1:a.ngay>b.ngay?1:a.bc.localeCompare(b.bc,'vi')||a.ten.localeCompare(b.ten,'vi')).map(o=>Object.assign({},o,{ngayTxt:_hhFD(o.ngay),sum:o.hl+o.hg+o.hb,dg:o.gtc?Math.round(o.hg/o.gtc):0}));
+  sheet('Chi tiết NV-ngày','CHI TIẾT TỪNG NHÂN VIÊN THEO NGÀY',['Ngày','AM','Bưu Cục','ID NV','Tên NV'],['ngayTxt','am','bc','id','ten'],det,T);
+  const buf=await wb.xlsx.writeBuffer();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download='luong_hoa_hong_nv_'+from.replace(/-/g,'')+'_'+to.replace(/-/g,'')+'.xlsx';document.body.appendChild(a);a.click();a.remove();
+ }catch(e){alert('Lỗi tạo Excel: '+(e&&e.message||e));console.error(e);}
+ finally{if(btn){btn.disabled=false;btn.innerHTML=old;}}
+}
+
 /* ===== INIT ===== */
 async function init(){
  window._apiCache={}; // xoá cache Sheets API mỗi đợt cập nhật → lấy số liệu mới
@@ -7904,6 +8105,8 @@ async function init(){
  buildBcRep2Page().catch(e=>console.warn("BC Report 2:",e&&e.message||e));
  // p46 — Thu nhập NV (sheet Luong_NVBC, cần _CC_BCAM để map AM)
  buildThuNhapPage().catch(e=>console.warn('Thu nhập NV:',e&&e.message||e));
+ // p61 — Lương hoa hồng NV (sheet HH_NV, cần _CC_BCAM để map AM)
+ buildLuongHHPage().catch(e=>console.warn('Lương HH:',e&&e.message||e));
  // p43 — Tổng Quan Target (so số thật với mục tiêu Sếp)
  buildTargetPage().catch(e=>console.warn('Target:',e&&e.message||e));
  // p50 — Phân tích kéo vùng GTC/FD/ODR/OPR (cần _D/_FD + _CC_BCAM)
