@@ -109,48 +109,37 @@ function driversFromLive() {
   return { drivers: out, at: j.updatedAt };
 }
 
-// Chưa gán (get-general-info, chưa có chuyến): DELIVER + DELIVER_PRIORITY, đã trừ đơn nhập sau 15h theo luật mốc ở trên
-async function chuaGanOf(hubId) {
-  const j = await apiStrict('/api/core/oss/v1/report/get-general-info', { hub_ids: [hubId], view_mode: 'CLIENT', order_type: 'DAILY_TRIP_NONE' });
-  const bucketN = {}; let total = 0;
-  (((j.data[0] || {}).general_infos) || []).forEach(g => {
-    if (!/^DELIVER/.test(g.order_type)) return;
-    total += g.total_order || 0;
-    (g.order_inventories || []).forEach(x => { bucketN[x.duration] = (bucketN[x.duration] || 0) + (x.total_order || 0); });
-  });
-  let excluded = 0; const exclB = [], straddle = [];
-  Object.keys(bucketN).forEach(k => {
-    const e = EDGE[k]; const n = bucketN[k]; if (!e || !(n > 0) || !(A_AGE > e[0])) return;   // mốc chưa bị cắt → giữ
-    const whole = e[1] <= A_AGE;
-    if (whole || A_AGE >= (e[0] + e[1]) / 2) { excluded += n; exclB.push(k); }
-    if (!whole) straddle.push({ b: k, n, excluded: A_AGE >= (e[0] + e[1]) / 2 });
-  });
-  return { kept: total - excluded, total, excluded, exclB, straddle };
-}
-
-// Backlog (đại nhân chốt 08/12: lấy TẤT CẢ mốc từ 0-6h trở lên, gồm cả LẤY): Luân chuyển giao + Luân chuyển trả (get-backlog-transport-info, cộng 3 kiểu đóng kiện)
-// · hàng LẤY (PICK/PICKING) + hàng TRẢ Shop (RETURN/RETURNING) (get-general-info, cộng 3 trạng thái chuyến) — cùng cách tonLC (p55) nhưng KHÔNG cắt mốc <36h/<48h
+// ===== TỒN KHO (chưa gán + backlog LC giao/trả + hàng lấy + Trả Shop): từ Data API bảng sr_iceberg.ops.dtm_ops_backlog_order (IT cấp 10/12) =====
+// Từ 09/12 GHN chặn gọi tự động nhanh-api (/api/core/oss/* → 403 reqsig_blocked_user_agent) nên chuyển sang bảng này (ảnh chụp tồn theo từng đơn, có anchor_time + aging_h).
+// Đối chiếu 10/12 00:40 với nhanh-api cũ: Vân Đồn 1 chưa gán 424/424, khớp từng mốc; LC giao/hàng lấy/Trả Shop ±vài đơn do lệch thời điểm chụp.
+//   chưa gán = backlog_type DELIVER trừ action START_DELIVERY_TRIP (đã lên chuyến — khớp DAILY_TRIP_IN_PROGRESS của hub 20952000: 84/84)
+//   LC giao = TRANSPORT_DELIVERY · LC trả = TRANSPORT_RETURN · hàng lấy = PICK · Trả Shop = RETURN; mốc tuổi theo aging_h (giờ).
+// Luật 15h: loại đơn có anchor_time > 15:00 ngày báo cáo (chính xác từng đơn, thay cho luật mốc tuổi xấp xỉ cũ).
 const ALL_B = ['0_6', '6_12', '12_24', '24_36', '36_48', '48_72', '72_96', '96_120', '120_192', '192'];
-const STATES3 = ['DAILY_TRIP_NONE', 'DAILY_TRIP_COMPLETED', 'DAILY_TRIP_IN_PROGRESS'];
-const bk = (inv, list) => list.map(b => (inv || []).filter(x => x.duration === b).reduce((s, x) => s + (x.total_order || 0), 0));
-const add = (a, b) => a.map((v, i) => v + b[i]);
-async function backlogOf(hubId) {
-  let lcGiao = ALL_B.map(() => 0), lcTra = ALL_B.map(() => 0), lay = ALL_B.map(() => 0), traShop = ALL_B.map(() => 0);
-  for (const pt of ['UNPACKED', 'PACKED', 'NO_NEED_TO_PACK']) {
-    const j = await apiStrict('/api/core/oss/v1/report/get-backlog-transport-info', { hub_ids: [hubId], packing_type: pt });
-    for (const g of ((j.data[0] || {}).general_infos || [])) {
-      if (g.order_type === 'TRANSPORT_DELIVERY') lcGiao = add(lcGiao, bk(g.order_inventories, ALL_B));
-      else if (g.order_type === 'TRANSPORT_RETURN') lcTra = add(lcTra, bk(g.order_inventories, ALL_B));
-    }
-  }
-  for (const st of STATES3) {
-    const j = await apiStrict('/api/core/oss/v1/report/get-general-info', { hub_ids: [hubId], view_mode: 'CLIENT', order_type: st });
-    for (const g of ((j.data[0] || {}).general_infos || [])) {
-      if (/^PICK/.test(g.order_type)) lay = add(lay, bk(g.order_inventories, ALL_B));
-      else if (/^RETURN/.test(g.order_type)) traShop = add(traShop, bk(g.order_inventories, ALL_B));
-    }
-  }
-  return { lcGiao, lcTra, lay, traShop };
+const B_EDGE = [6, 12, 24, 36, 48, 72, 96, 120, 192];
+const bIdx = (h) => { h = +h || 0; let i = 0; while (i < B_EDGE.length && h >= B_EDGE[i]) i++; return i; };
+let BL = null; // { at, byHub: { hubId: rows[] } }
+async function loadBacklogSnapshot() {
+  if (!DATA_TOKEN) throw new Error('chưa có DATA_API_TOKEN');
+  const ids = HUBS.map(h => String(+h.id)).join(',');
+  const rows = await dataApiQuery(`SELECT location_id, backlog_type, action, aging_h, CAST(anchor_time AS VARCHAR) AS anchor_time, CAST(snapshot_time AS VARCHAR) AS snapshot_time FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (${ids})`);
+  if (!rows.length) throw new Error('bảng dtm_ops_backlog_order trả 0 dòng cho 2 BC (chưa có ảnh chụp?)');
+  const byHub = {}; let at = '';
+  rows.forEach(r => { const k = String(r.location_id); (byHub[k] = byHub[k] || []).push(r); if (String(r.snapshot_time) > at) at = String(r.snapshot_time); });
+  return { at, byHub };
+}
+function chuaGanOf(hubId) {
+  const rows = ((BL && BL.byHub[String(hubId)]) || []).filter(r => r.backlog_type === 'DELIVER' && r.action !== 'START_DELIVERY_TRIP');
+  const cutStr = `${DAY_ISO} ${String(CUT_HOUR).padStart(2, '0')}:00:00`;
+  const exclRows = A_AGE > 0 ? rows.filter(r => String(r.anchor_time) > cutStr) : [];
+  const exclSet = new Set(); exclRows.forEach(r => exclSet.add(ALL_B[bIdx(r.aging_h)]));
+  const failed = rows.filter(r => /^DELIVER_FAILED/.test(r.action || '')).length;
+  return { kept: rows.length - exclRows.length, total: rows.length, excluded: exclRows.length, exclB: ALL_B.filter(b => exclSet.has(b)), straddle: [], failed };
+}
+function backlogOf(hubId) {
+  const rows = (BL && BL.byHub[String(hubId)]) || [];
+  const mk = (type) => { const v = ALL_B.map(() => 0); rows.filter(r => r.backlog_type === type).forEach(r => { v[bIdx(r.aging_h)]++; }); return v; };
+  return { lcGiao: mk('TRANSPORT_DELIVERY'), lcTra: mk('TRANSPORT_RETURN'), lay: mk('PICK'), traShop: mk('RETURN') };
 }
 
 // Thâm niên: cột E sheet Luong_NVBC (qua Vercel /api/nv-thamnien — job không đăng nhập Google được). Lỗi → null (ảnh ghi "—", không bịa)
@@ -179,12 +168,13 @@ async function loadTenure() {
   }
   const tenure = await loadTenure();
 
-  // 2) từng BC: chưa gán + backlog
+  // 2) tồn kho từ Data API (1 truy vấn cho cả 2 BC) rồi từng BC: chưa gán + backlog
+  let BL_ERR = '';
+  try { BL = await loadBacklogSnapshot(); doc.backlogAt = BL.at; console.log('[bc2] backlog Data API OK — ảnh chụp ' + BL.at); } catch (e) { BL = null; BL_ERR = String(e && e.message || e).slice(0, 160); doc.errs.push('Tồn kho Data API: ' + BL_ERR); console.error('[bc2] Tồn kho Data API LOI: ' + BL_ERR); }
   for (const h of HUBS) {
     const o = { id: h.id, name: h.name, drivers: drivers[h.id] || null, chuaGan: null, backlog: null, err: [] };
     if (!o.drivers) o.err.push('không có số liệu tài xế');
-    try { const cg = await chuaGanOf(h.id); o.chuaGan = cg.kept; o.chuaGanInfo = cg; } catch (e) { o.err.push('chưa gán: ' + String(e && e.message || e).slice(0, 100)); if (e.fatal) throw e; }
-    try { o.backlog = await backlogOf(h.id); } catch (e) { o.err.push('backlog: ' + String(e && e.message || e).slice(0, 100)); if (e.fatal) throw e; }
+    if (BL) { const cg = chuaGanOf(h.id); o.chuaGan = cg.kept; o.chuaGanInfo = cg; o.backlog = backlogOf(h.id); } else { o.err.push('chưa gán/backlog: ' + BL_ERR); }
     if (o.drivers) {
       o.drivers = o.drivers.filter(d => d.ganGiao > 0 || d.ganLay > 0 || d.gtc > 0 || (d.ltc || 0) > 0)
         .map(d => ({ ...d, tn: tenure ? (tenure[d.id] || null) : null }))

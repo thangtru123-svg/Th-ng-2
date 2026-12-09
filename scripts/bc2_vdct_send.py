@@ -193,7 +193,7 @@ def tbl_backlog():
              f'<div class="sub">Tồn theo mốc giờ (từ 0-6h trở lên) · {slot_txt} · cập nhật {stamp}</div>'
              '<table><thead><tr><th style="width:26px"></th><th style="width:210px">Loại tồn</th>' + ''.join(f'<th>{c}</th>' for c in BK_COLS) + '<th>Tổng</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
              '<div class="note">Luân chuyển giao / trả: đơn đang tồn tại BC (cộng cả 3 kiểu đóng kiện). Hàng lấy tồn và hàng trả Shop: cộng cả 3 trạng thái chuyến (chưa có / đã có / đang có chuyến). Đơn vị: đơn.<br>'
-             'Màu ô: cam = mốc 96-120h · đỏ = từ 120h trở lên. Nguồn: nhanh.ghn.vn (Tồn đọng luân chuyển / Tồn đọng lấy-giao-trả) realtime.</div>')
+             'Màu ô: cam = mốc 96-120h · đỏ = từ 120h trở lên. Nguồn: Data API (bảng tồn kho ops.dtm_ops_backlog_order), ảnh chụp lúc ' + str(doc.get('backlogAt') or 'chưa rõ') + '.</div>')
     return page(inner.replace('width:1060px', 'width:1060px'))
 
 # ---------- dựng ảnh bằng Playwright ----------
