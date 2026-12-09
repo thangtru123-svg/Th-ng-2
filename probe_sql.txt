@@ -1,5 +1,3 @@
-SELECT MIN(snapshot_time) AS t0, MAX(snapshot_time) AS t1, COUNT(DISTINCT snapshot_time) AS n_snap, COUNT(DISTINCT location_id) AS n_loc FROM sr_iceberg.ops.dtm_ops_backlog_order
-SELECT backlog_type, action, COUNT(*) AS n, COUNT(DISTINCT order_code) AS n_ord FROM sr_iceberg.ops.dtm_ops_backlog_order GROUP BY backlog_type, action ORDER BY n DESC
-SELECT aging, COUNT(*) AS n, MIN(aging_h) AS mn, MAX(aging_h) AS mx FROM sr_iceberg.ops.dtm_ops_backlog_order GROUP BY aging ORDER BY mn
-SELECT client_group, service_type, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order GROUP BY client_group, service_type ORDER BY n DESC LIMIT 30
-SELECT status, has_trip_today, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order GROUP BY status, has_trip_today ORDER BY n DESC LIMIT 30
+SELECT MAX(snapshot_time) AS t1, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order
+SELECT location_id, backlog_type, action, aging, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (23157000, 23157001) GROUP BY location_id, backlog_type, action, aging ORDER BY location_id, backlog_type, action, aging
+SELECT location_id, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (23157000, 23157001) AND (client_group IS NULL OR client_group = '') GROUP BY location_id
