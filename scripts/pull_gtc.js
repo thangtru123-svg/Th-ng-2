@@ -780,9 +780,124 @@ async function pool(items, n, fn) {
       const toArr = (m) => Object.keys(m).map(k2 => ({ d: k2, don: m[k2].don, kien: m[k2].kien })).sort((a, b2) => b2.don - a.don);
       return { id: h.id, name: h.name, tinh: h.tinh, giao: side.giao, tra: side.tra, dist: { giao: toArr(dist.giao), tra: toArr(dist.tra) }, short: { codes: shortCodes, multi: shortMulti } };
     }
+
+    // ---------- GIAI ĐOẠN 2: XE CHẠY (TMS) — theo bot KCT Hải Phòng ----------
+    // /tms/v1/transportation/get-upcoming-transports (chuyến sắp đến kho + thống kê giờ/tải trọng; locationType = 'GHN_HUB' bắt từ trang nhanh.ghn.vn/ktc-van-tai),
+    // GET /tms/v1/stop?q={transportationCode} (lộ trình từng điểm dừng: giờ dự kiến/thực tế, seal) trên inside-prd-api.ghn.vn, Bearer GHN_SESSION.
+    // Lỗi mạng/TMS → throw (phần xe lỗi riêng, KHÔNG làm hỏng phần tồn kho); hết hạn chuyến trễ vẫn gộp dồn lịch sử trong ngày (chuyến đến kho xong biến khỏi bảng "sắp đến").
+    const TMS_BASE = 'https://inside-prd-api.ghn.vn';
+    const tmsReq = async (method, p, payload) => {
+      let last = '';
+      for (let k = 0; k < 3; k++) {
+        try {
+          const opt = { method, headers: { 'Authorization': 'Bearer ' + SES } }; let url = TMS_BASE + p;
+          if (method === 'POST') { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(payload); } else if (payload) url += '?' + new URLSearchParams(payload).toString();
+          const r = await fetch(url, opt);
+          if (r.status === 401 || r.status === 403) throw Object.assign(new Error('TMS AUTH HTTP ' + r.status), { fatal: true });
+          if (r.status === 429) { last = 'HTTP 429'; await sleep(900 * (k + 1)); continue; }
+          const j = await r.json();
+          if (j && j.status === 'OK') return j;
+          last = JSON.stringify(j || null).slice(0, 120);
+        } catch (e) { if (e.fatal) throw e; last = String((e && e.message) || e).slice(0, 120); }
+        await sleep(700 * (k + 1));
+      }
+      throw new Error('TMS lỗi ' + p.split('/').pop() + ' → ' + last);
+    };
+    const kctUpcoming = async (hubId, off) => {
+      const vn = new Date(Date.now() + 7 * 3600e3); const d0 = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()) - 7 * 3600e3 + off * 86400e3;
+      const j = await tmsReq('POST', '/tms/v1/transportation/get-upcoming-transports', { offset: 0, limit: 1000, partnerTransportationCode: '', vehiclePlate: '', startTime: new Date(d0).toISOString(), endTime: new Date(d0 + 86400e3 - 1).toISOString(), locationId: hubId, locationType: 'GHN_HUB', source: 'INSIDE_WEB_APP/ktc-van-tai/transport/initialization' });
+      return (j.data || [{}])[0] || {};
+    };
+    const kctStops = async (code) => { const j = await tmsReq('GET', '/tms/v1/stop', { q: JSON.stringify({ transportationCode: code }) }); return (j.data || []).slice().sort((a, b) => (a.stopIndex || 0) - (b.stopIndex || 0)); };
+    const isoD = (x) => { if (!x) return null; const d = new Date(String(x)); return isNaN(d) ? null : d; };
+    const mnD = (a, b) => Math.round((a - b) / 60000);
+    // Phân tích lộ trình: tìm CHẶNG đóng góp trễ lớn nhất so với kế hoạch (≥15p) — port từ analyze_kct_trip_stops của bot Hải Phòng
+    function kctAnalyze(stops, now) {
+      const tl = [], contrib = []; let prev = null;
+      stops.forEach((s, i) => {
+        const name = s.locationName || s.locationId || ('Điểm ' + (i + 1));
+        const ea = isoD(s.expectedArrivalTime), ed = isoD(s.expectedDepartureTime), a = isoD(s.arrivalTime), d = isoD(s.departureTime);
+        const planDwell = (ea && ed) ? mnD(ed, ea) : null; const sct = isoD(s.seal_checked_time);
+        const e = { n: name, ad: (a && ea) ? mnD(a, ea) : null, dw: (a && d) ? mnD(d, a) : null, pd: planDwell, dd: (d && ed) ? mnD(d, ed) : null, st: s.status || '', sm: (a && sct) ? mnD(sct, a) : null };
+        if (prev) {
+          const pd_ = isoD(prev.departureTime), ped = isoD(prev.expectedDepartureTime);
+          if (pd_ && ped && ea) {
+            const planTr = mnD(ea, ped);
+            if (a) { const over = mnD(a, pd_) - planTr; e.tr = mnD(a, pd_); e.ptr = planTr; if (over >= 15) contrib.push([over, `chạy chậm chặng ${prev.locationName}→${name}`]); }
+            else { const over = mnD(now, pd_) - planTr; e.tr = mnD(now, pd_); e.ptr = planTr; e.live = 'run'; if (over >= 15) contrib.push([over, `đang chạy quá thời gian chặng ${prev.locationName}→${name}`]); }
+          }
+        }
+        if (a && d && planDwell != null) { const over = e.dw - planDwell; if (over >= 15) contrib.push([over, `dừng lâu tại ${name}`]); }
+        else if (a && !d && planDwell != null) { const over = mnD(now, a) - planDwell; e.dw = mnD(now, a); e.live = 'stay'; if (over >= 15) contrib.push([over, `đang dừng quá lâu tại ${name}`]); }
+        if (i === 0 && !a && ea && now > ea && mnD(now, ea) >= 15) contrib.push([mnD(now, ea), `chưa đến điểm đầu ${name}`]);
+        else if (i === 0 && a && ea && mnD(a, ea) >= 15) contrib.push([mnD(a, ea), `đến điểm đầu ${name} muộn`]);
+        tl.push(e); prev = s;
+      });
+      const finished = stops.length > 0 && stops.every(s => s.status === 'COMPLETED');
+      let cu, v;
+      if (contrib.length) { contrib.sort((x, y) => y[0] - x[0]); cu = `${contrib[0][1]} (+${contrib[0][0]}p so với kế hoạch)`; if (contrib.length > 1) cu += '; ' + contrib.slice(1, 3).map(([o, t]) => `${t} (+${o}p)`).join('; '); v = contrib[0][0]; }
+      else { cu = 'Không chặng nào vượt kế hoạch >15p (trễ nhẹ/kế thừa)'; v = 0; }
+      return { cu, v, tl, f: finished ? 1 : 0 };
+    }
+    // Cảnh báo điểm dừng ĐANG diễn ra (không lưu trạng thái đã gửi — dashboard chỉ hiển thị tại thời điểm quét): sắp trễ / đang trễ / xe đã tới chưa rời quá giờ
+    function kctStopAlerts(t, stops, now) {
+      const out = [];
+      stops.forEach((st, i) => {
+        const name = st.locationName || st.locationId || ('Điểm ' + (i + 1));
+        const ea = isoD(st.expectedArrivalTime), ed = isoD(st.expectedDepartureTime), a = isoD(st.arrivalTime), d = isoD(st.departureTime);
+        const prev = i > 0 ? stops[i - 1] : null; const prevDep = prev ? isoD(prev.departureTime) : null;
+        const base = { c: t.partnerTransportationCode, r: t.routeScheduleName || '', pl: t.vehiclePlate || '', dr: t.driverName || '', ph: t.driverPhone || '', n: name };
+        if (!a && ea) {
+          const left = (ea - now) / 60000;
+          if ((i === 0 || prevDep) && left > 0 && left <= 6) out.push({ ...base, k: 'soon', ex: ea.toISOString(), left: Math.floor(left) });
+          else if ((i === 0 || prevDep) && left <= 0) out.push({ ...base, k: 'late', ex: ea.toISOString(), late: Math.floor(-left) });
+        } else if (a && !d && ed) {
+          const over = (now - ed) / 60000;
+          if (over >= 0) {
+            const sct = isoD(st.seal_checked_time); let seal = null;
+            if (sct) seal = { ok: 1, min: mnD(sct, a) }; else if ((st.tags || []).includes('SORTING') || st.checked_seal_code) seal = { ok: 0 };
+            out.push({ ...base, k: 'dep', ex: ed.toISOString(), arr: a.toISOString(), dwell: mnD(now, a), plan: ea ? mnD(ed, ea) : null, late: Math.floor(over), seal });
+          }
+        }
+      });
+      return out;
+    }
+    async function kctTms(h, prevHub) {
+      const nowD = new Date(); const dateKey = new Date(nowD.getTime() + 7 * 3600e3).toISOString().slice(0, 10);
+      const blk0 = await kctUpcoming(h.id, 0); let blk1 = {}; try { blk1 = await kctUpcoming(h.id, 1); } catch (e) { if (e && e.fatal) throw e; }
+      const t0 = blk0.list || [], t1 = blk1.list || [];
+      const wdOf = (t) => { const w = t.willDropOff || {}; return { bk: +w.numOfPkgBulky || 0, up: +w.numOfPkg || 0, fw: +w.numOfPkgFwd || 0, fr: +w.numOfPkgFragile || 0 }; };
+      const ent = (t) => { const x = isoD(t.expectedArrivalTime); const late = x && nowD > x ? Math.floor((nowD - x) / 60000) : 0; return { c: t.partnerTransportationCode || '', r: t.routeScheduleName || '', pl: t.vehiclePlate || '', dr: t.driverName || '', ph: t.driverPhone || '', t: t.typeOps || '', x: t.expectedArrivalTime || '', lm: late, s: +t.numberOfRemainingStops || 0, cap: +t.capacity || 0, wd: wdOf(t) }; };
+      const today = t0.filter(t => t.partnerTransportationCode).map(ent);
+      const tomorrow = t1.filter(t => t.partnerTransportationCode).map(ent).filter(e => { const x = isoD(e.x); return x && x - nowD <= 12 * 3600e3; });
+      const late = today.filter(e => e.lm > 0).sort((a, b) => b.lm - a.lm);
+      // lộ trình: chuyến trễ (≤40) + chuyến trong cửa sổ cảnh báo [-3h,+8h] (≤40), gộp không trùng
+      const cache = {}; const need = new Set();
+      late.slice(0, 40).forEach(e => need.add(e.c));
+      [...today, ...tomorrow].filter(e => { const x = isoD(e.x); return x && x >= new Date(nowD.getTime() - 3 * 3600e3) && x <= new Date(nowD.getTime() + 8 * 3600e3); }).slice(0, 40).forEach(e => need.add(e.c));
+      let stopErr = 0; const alerts = [];
+      for (const code of need) {
+        try { cache[code] = await kctStops(code); } catch (e) { if (e && e.fatal) throw e; stopErr++; }
+        await sleep(150);
+      }
+      const byCode = {}; [...today, ...tomorrow].forEach(e => { byCode[e.c] = e; });
+      for (const code of Object.keys(cache)) {
+        const raw = [...t0, ...t1].find(t => t.partnerTransportationCode === code); if (raw) alerts.push(...kctStopAlerts(raw, cache[code], nowD));
+      }
+      late.forEach(e => { if (cache[e.c]) e.an = kctAnalyze(cache[e.c], nowD); });
+      // lịch sử gộp dồn trong ngày (đại nhân/AM Quang: chuyến trễ rồi đến kho sẽ biến khỏi bảng "sắp đến" nên PHẢI lưu lại)
+      const ph = (prevHub && prevHub.tmsHist && prevHub.tmsHist[dateKey]) || {};
+      const hist = { ...ph };
+      late.forEach(e => { const o = hist[e.c] || {}; const d = { c: e.c, m: Math.max(o.m || 0, e.lm), r: e.r, s: e.s, t: e.t, x: e.x, dr: e.dr, ph: e.ph }; if (e.an) { d.cu = e.an.cu; d.v = e.an.v; d.f = e.an.f; } else if (o.cu) { d.cu = o.cu; d.v = o.v; d.f = o.f; } hist[e.c] = d; });
+      const pend = Object.values(hist).filter(d => !d.f && !late.some(e => e.c === d.c)).slice(0, 25);   // đã trễ nhưng không còn trong bảng (vd đã đến kho) → hỏi lại lộ trình chốt kết luận
+      for (const d of pend) { try { const st = await kctStops(d.c); const an = kctAnalyze(st, nowD); d.cu = an.cu; d.v = an.v; d.f = an.f; } catch (e) { if (e && e.fatal) throw e; } await sleep(150); }
+      const histAll = { ...((prevHub && prevHub.tmsHist) || {}), [dateKey]: hist };
+      Object.keys(histAll).sort().slice(0, Math.max(0, Object.keys(histAll).length - 14)).forEach(k => { delete histAll[k]; });
+      return { at: nowD.toISOString(), date: dateKey, n0: today.length, n1: t1.length, trips: [...today, ...tomorrow], hourly: blk0.hourlyMetric || {}, truck: blk0.truckMetric || {}, drop: blk0.totalWillDropOff || {}, alerts, stopErr, hist, histAll };
+    }
     const kHubs = [];
     for (const h of KCT_HUBS) {
-      try { const r = await kctScan(h); kHubs.push(r); console.log(`[kct] ${h.name}: giao ${r.giao.total} (≥24h ${r.giao.ge24}) · trả ${r.tra.total} (≥24h ${r.tra.ge24}) · ${r.dist.giao.length}+${r.dist.tra.length} quận · hụt mã ${r.short.codes}/get-multi ${r.short.multi}`); }
+      try { const r = await kctScan(h); try { r.tms = await kctTms(h, prevKct && (prevKct.hubs || []).find(x => x.id === h.id)); r.tmsHist = r.tms.histAll; delete r.tms.histAll; console.log(`[kct-tms] ${h.name}: ${r.tms.n0} chuyến hôm nay (${r.tms.trips.filter(e => e.lm > 0 && e.x).length} trễ) · ${r.tms.alerts.length} cảnh báo điểm dừng · lỗi lộ trình ${r.tms.stopErr}`); } catch (e) { if (e && e.auth) throw e; r.tmsErr = String((e && e.message) || e).slice(0, 160); r.tmsHist = (prevKct && (prevKct.hubs || []).find(x => x.id === h.id) || {}).tmsHist; console.error(`[kct-tms] ${h.name} LỖI: ${r.tmsErr}`); } kHubs.push(r); console.log(`[kct] ${h.name}: giao ${r.giao.total} (≥24h ${r.giao.ge24}) · trả ${r.tra.total} (≥24h ${r.tra.ge24}) · ${r.dist.giao.length}+${r.dist.tra.length} quận · hụt mã ${r.short.codes}/get-multi ${r.short.multi}`); }
       catch (e) { if (e && e.auth) throw e; console.error(`[kct] ${h.name} LỖI: ${String((e && e.message) || e).slice(0, 160)}`); const pv = prevKct && (prevKct.hubs || []).find(x => x.id === h.id && !x.err); kHubs.push(pv ? { ...pv, stale: true, staleAt: pv.staleAt || prevKct.generatedAt } : { id: h.id, name: h.name, tinh: h.tinh, err: String((e && e.message) || e).slice(0, 160) }); }
     }
     out.kct = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, bk: KBK, ge24From: '24_36', hubs: kHubs };
