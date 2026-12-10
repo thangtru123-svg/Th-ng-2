@@ -7864,6 +7864,7 @@ function hhAMChange(){
  hhRender();
 }
 function hhSetView(v){window._hhView=v;hhRender();}
+function hhToggle(k){window._hhOpen=window._hhOpen||{};if(window._hhOpen[k])delete window._hhOpen[k];else window._hhOpen[k]=1;hhRender();}
 // Lọc theo bộ lọc hiện tại (dùng chung cho bảng + Excel)
 function _hhFilter(from,to){
  const H=window._HH,am=document.getElementById('hh_am').value,bc=document.getElementById('hh_bc').value;
@@ -7916,9 +7917,21 @@ function hhRender(){
  if(!agg.length)h+=`<tr><td colspan="${1+cols.length+NUM.length}" style="${cs}text-align:center;color:var(--text-sub)">Không có dữ liệu theo bộ lọc.</td></tr>`;
  agg.forEach((e,i)=>{
   h+=`<tr style="background:${i%2?'#FAFAFA':'#fff'}"><td style="${cs}text-align:center;color:var(--text-sub)">${i+1}</td>`;
-  cols.forEach(c=>{const val=e[c[1]];h+=`<td style="${cs}${c[2]==='L'?'font-weight:600;white-space:nowrap':'text-align:center'}${c[1]==='id'?';color:var(--text-sub)':''}">${c[2]==='N'?fmt(val):_hhEsc(val)}</td>`;});
+  const nvKey=v==='nv'?(e.id+'|'+e.bc):null, isOpen=!!(nvKey&&window._hhOpen&&window._hhOpen[nvKey]);
+  cols.forEach(c=>{const val=e[c[1]];
+   if(v==='nv'&&c[1]==='ten'){h+=`<td style="${cs}font-weight:600;white-space:nowrap;cursor:pointer;color:#1F3864" data-k="${_hhEsc(nvKey)}" onclick="hhToggle(this.dataset.k)" title="Bấm để xem chi tiết từng ngày"><span style="display:inline-block;width:14px;color:#EA580C">${isOpen?'▾':'▸'}</span>${_hhEsc(val)}</td>`;return;}
+   h+=`<td style="${cs}${c[2]==='L'?'font-weight:600;white-space:nowrap':'text-align:center'}${c[1]==='id'?';color:var(--text-sub)':''}">${c[2]==='N'?fmt(val):_hhEsc(val)}</td>`;});
   NUM.forEach(n=>{const val=e[n[1]];const strong=n[1]==='sum';const neg=(n[1]==='pcs'||n[1]==='pci')&&val>0;h+=`<td style="${cs}text-align:center;${strong?'font-weight:800;color:#15803D;':''}${neg?'color:#DC2626;font-weight:700;':''}">${fmt(val)}</td>`;});
-  h+='</tr>';});
+  h+='</tr>';
+  if(isOpen){ // xổ chi tiết từng ngày của NV (theo khoảng ngày + bộ lọc đang chọn), ngày mới → cũ
+   const days=filt.filter(o=>o.id+'|'+o.bc===nvKey).sort((a,b)=>a.ngay<b.ngay?1:-1);
+   days.forEach(o=>{const d=Object.assign({},o,{sum:o.hl+o.hg+o.hb,dg:o.gtc?Math.round(o.hg/o.gtc):0});
+    h+=`<tr style="background:#EEF4FF"><td style="${cs}"></td><td style="${cs}text-align:right;font-weight:700;color:#1F3864" colspan="${cols.length}">${_hhFD(o.ngay)}</td>`;
+    NUM.forEach(n=>{const val=d[n[1]];const strong=n[1]==='sum';const neg=(n[1]==='pcs'||n[1]==='pci')&&val>0;h+=`<td style="${cs}text-align:center;${strong?'font-weight:800;color:#15803D;':''}${neg?'color:#DC2626;font-weight:700;':''}">${fmt(val)}</td>`;});
+    h+='</tr>';});
+   h+=`<tr style="background:#EEF4FF"><td style="${cs}"></td><td style="${cs}text-align:right;font-size:11.5px;color:var(--text-sub)" colspan="${1+cols.length+NUM.length-1}">${days.length} ngày có dữ liệu trong khoảng ${_hhFD(from)} → ${_hhFD(to)} (ngày không có dòng nào thì không hiện)</td></tr>`;
+  }
+ });
  h+=`<tr style="background:#F1F5F9;font-weight:800"><td style="${cs}"></td><td style="${cs}" colspan="${cols.length}">TỔNG CỘNG</td>${NUM.map(n=>`<td style="${cs}text-align:center">${fmt(T[n[1]])}</td>`).join('')}</tr>`;
  h+=`</tbody></table></div></div>`;
  h+=_hhAnalysis(filt,from,to,T,nNV,nDays);
