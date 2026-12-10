@@ -1,2 +1,0 @@
-SELECT location_id, backlog_type, client_group, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (20792000, 20773000) GROUP BY location_id, backlog_type, client_group ORDER BY location_id, backlog_type, client_group
-SELECT location_id, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (20792000, 20773000) AND district_id IS NOT NULL GROUP BY location_id
