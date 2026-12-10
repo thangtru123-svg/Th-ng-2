@@ -150,7 +150,17 @@ const BL_EDGE = [6, 12, 24, 36, 48, 72, 96, 120, 192];
 const blIdx = (h) => { h = +h || 0; let i = 0; while (i < BL_EDGE.length && h >= BL_EDGE[i]) i++; return i; };
 async function loadBacklogSnapshot(hubs) {
   const ids = hubs.map(h => String(+h.id)).join(',');
-  const { rows } = await dataApiQuery(`SELECT location_id, backlog_type, action, aging_h, client_group, order_code, CAST(snapshot_time AS VARCHAR) AS st FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (${ids})`);
+  // in_trip = đơn đã nằm trong chuyến giao HÔM NAY (tripitem DELIVER của chuyến FINISHED/ON_TRIP, cùng điều kiện với "Đã gán") → loại khỏi "Chưa gán", tránh đếm 2 lần
+  // (đơn giao thất bại trong ngày vẫn nằm trong tồn kho với action DELIVER_FAILED nhưng đã được tính ở Đã gán — chênh ~4-6 nghìn đơn cuối ngày 10/12).
+  const T = 'sr_clean.lastmile__lastmile_trip_v2__trip', I = 'sr_clean.lastmile__lastmile_trip_v2__tripitem';
+  const base = `SELECT b.location_id AS location_id, b.backlog_type AS backlog_type, b.action AS action, b.status AS status, b.aging_h AS aging_h, b.client_group AS client_group, b.order_code AS order_code, CAST(b.snapshot_time AS VARCHAR) AS st`;
+  let rows;
+  try {
+    ({ rows } = await dataApiQuery(`${base}, CASE WHEN x.order_code IS NULL THEN 0 ELSE 1 END AS in_trip FROM sr_iceberg.ops.dtm_ops_backlog_order b LEFT JOIN (SELECT DISTINCT i.order_code AS order_code FROM ${I} i JOIN ${T} t ON i.trip_code = t.trip_code AND i.dt = t.dt WHERE t.dt = '${TODAY_ISO}' AND i.type = 'DELIVER' AND t.status IN ('FINISHED','ON_TRIP')) x ON x.order_code = b.order_code WHERE b.location_id IN (${ids})`));
+  } catch (e) {
+    console.warn('[backlog-api] join chuyến hôm nay lỗi → dùng bảng tồn không join (Chưa gán có thể đếm trùng Đã gán): ' + String((e && e.message) || e).slice(0, 120));
+    ({ rows } = await dataApiQuery(`${base}, CAST(NULL AS INT) AS in_trip FROM sr_iceberg.ops.dtm_ops_backlog_order b WHERE b.location_id IN (${ids})`));
+  }
   if (!rows.length) throw new Error('bảng dtm_ops_backlog_order trả 0 dòng');
   const byHub = {}; let at = '';
   rows.forEach(r => { const k = String(r.location_id); (byHub[k] = byHub[k] || []).push(r); if (String(r.st) > at) at = String(r.st); });
@@ -167,13 +177,16 @@ async function proc(h) {
   let dGiao5 = 0, dGiao8 = 0, dTra48 = 0; // tồn đọng giao>5ngày(120h), >8ngày(192h), trả>48h
   if (BLS && !COD_ONLY) {
     const rows = BLS.byHub[hub] || [];
-    const hasTrip = (r) => r.action === 'START_DELIVERY_TRIP';
+    const hasTripInv = (r) => r.action === 'START_DELIVERY_TRIP';   // tồn kho: chưa lên xe
+    // Đã gán = đã có trong chuyến hôm nay (join tripitem), hoặc trạng thái đang giao/đang thu tiền → không tính vào Chưa gán
+    const assignedToday = (r) => hasTripInv(r) || +r.in_trip === 1 || r.status === 'delivering' || r.status === 'money_collect_delivering';
     rows.forEach(r => {
       const age = +r.aging_h || 0;
       if (r.backlog_type === 'DELIVER') {
         if (age >= 192) dGiao8++;
         if (age >= 120) dGiao5++;
-        if (!hasTrip(r)) { canGiaoSnap++; if (!(EXCL06 && age < 6)) chuaGan++; }
+        if (!hasTripInv(r)) canGiaoSnap++;
+        if (!assignedToday(r) && !(EXCL06 && age < 6)) chuaGan++;
       } else if (r.backlog_type === 'RETURN') { if (age >= 48) dTra48++; oReturn++; }
       else if (r.backlog_type === 'PICK' && r.action !== 'START_PICKING_TRIP') oPick++;
     });
