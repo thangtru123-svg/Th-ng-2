@@ -659,15 +659,29 @@ async function pool(items, n, fn) {
     async function hangMoiFor(h) {
       const id = String(h.id);
       let live = 0, tonLive = 0;
+      let ttsLive = null; // {live, tonLive} của TTS; lỗi → null (giữ số lần trước)
+      const bslCodes = [], bslCodesT = [];
+      if (BLS) {
+        // Nguồn bảng tồn kho Data API (ảnh chụp ~hàng giờ): đơn mới = DELIVER (mọi trạng thái chuyến) trong mốc _MOI, tồn N-1 = mốc _TON_N1; TTS = client_group 'TTS'.
+        if (!(BLS.byHub[id] || []).length) throw new Error('hub không có dòng nào trong bảng tồn kho');
+        let lT = 0, tT = 0;
+        (BLS.byHub[id] || []).filter(r => r.backlog_type === 'DELIVER').forEach(r => {
+          const bk = BL_ALL[blIdx(r.aging_h)]; const isT = String(r.client_group).toUpperCase() === 'TTS';
+          if (_MOI.has(bk)) { live++; bslCodes.push(r.order_code); if (isT) { lT++; bslCodesT.push(r.order_code); } }
+          if (_TON_N1.has(bk)) { tonLive++; if (isT) tT++; }
+        });
+        ttsLive = { live: lT, tonLive: tT };
+      } else {
       for (const st of STATES3) {
         const gi = await api('/api/core/oss/v1/report/get-general-info', { hub_ids: [id], view_mode: 'CLIENT', order_type: st });
         (((gi.data || [])[0] || {}).general_infos || []).forEach(g => { if (/^DELIVER/.test(g.order_type)) { live += _sumBk(g.order_inventories, _MOI); tonLive += _sumBk(g.order_inventories, _TON_N1); } });
       }
-      let ttsLive = null; // {live, tonLive} của TTS; lỗi → null (giữ số lần trước)
       try { let lT = 0, tT = 0; for (const st of STATES3) { const o = await ttsInv(id, st); lT += o.moi; tT += o.ton; } ttsLive = { live: lT, tonLive: tT }; } catch (e) { if (e.auth) throw e; ttsLive = null; }
+      }
       const seen = new Set(prevSameDay && prevHm.seen && prevHm.seen.hubs ? dec8(prevHm.seen.hubs[id]) : []);
       const seenT = new Set(prevSameDay && prevHm.seen && prevHm.seen.hubsT ? dec8(prevHm.seen.hubsT[id]) : []);
-      if (HOUR >= 7) {
+      if (BLS && HOUR >= 7) { bslCodes.forEach(c => seen.add(k8(c))); bslCodesT.forEach(c => seenT.add(k8(c))); }
+      else if (HOUR >= 7) {
         const buckets = HOUR >= 14 ? ['0_6', '6_12'] : ['0_6'];
         for (const st of STATES3) for (const ty of _stTypes[st]) for (const bk of buckets) {
           const j = await api('/api/core/oss/v1/report/get-detail-by-code', { code: `${id}|${ty}|${bk}`, view_mode: 'CLIENT', order_type: st });
