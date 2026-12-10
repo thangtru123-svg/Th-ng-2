@@ -1,0 +1,1 @@
+SELECT action, status, COUNT(*) AS n, SUM(CASE WHEN aging_h >= 24 THEN 1 ELSE 0 END) AS n_ge24h, SUM(CASE WHEN aging_h < 6 THEN 1 ELSE 0 END) AS n_lt6h FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE backlog_type = 'DELIVER' GROUP BY action, status ORDER BY n DESC
