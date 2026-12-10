@@ -7104,7 +7104,7 @@ async function buildKCTPage(){
   const pctS=(a,b)=>b?((a/b*100).toFixed(1).replace('.',',')+'%'):'0%';
   const cards=K.hubs.map(h=>{
    const nm=esc(h.name);
-   if(h.err)return `<div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏭</div>${nm}</div></div><div class="analysis-box">Chưa có dữ liệu ${nm}: quét lỗi (${esc(h.err)}). Không bịa số.</div></div>`;
+   if(h.err)return `<div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏭</div>${nm}</div></div><div class="analysis-box">Chưa có dữ liệu ${nm}: quét lỗi (${esc(h.err)}). Không bịa số.</div>${tmsBlock(h)}</div>`;
    const g=h.giao||{total:0,ge24:0,groups:[]}, t=h.tra||{total:0,ge24:0,groups:[]};
    const stale=h.stale?`<div class="analysis-box" style="margin-bottom:10px;color:#B45309">⚠️ Lần quét mới nhất của kho này lỗi — đang hiển thị số của lần quét thành công gần nhất${h.staleAt?' ('+esc(new Date(h.staleAt).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}))+')':''}.</div>`:'';
    const sh=h.short||{codes:0,multi:0};
@@ -7118,6 +7118,7 @@ async function buildKCTPage(){
    L.push(`${(g.ge24+t.ge24)>0?'🔴':'🟢'} Cảnh báo tồn từ 24h: luân chuyển giao <b>${nf(g.ge24)} đơn</b> (${pctS(g.ge24,g.total)} tổng giao) · luân chuyển trả <b>${nf(t.ge24)} đơn</b> (${pctS(t.ge24,t.total)} tổng trả).`);
    if(g24)L.push(`🔴 Nhóm khách giao tồn từ 24h nhiều nhất: <b>${esc(g24.name)}</b> — ${nf(g24.ge24)} đơn.`); else L.push('🟢 Không có nhóm khách nào có đơn giao tồn từ 24h.');
    if(t24)L.push(`🔴 Nhóm khách trả tồn từ 24h nhiều nhất: <b>${esc(t24.name)}</b> — ${nf(t24.ge24)} đơn.`);
+   if(h.source)L.push(`<span style="color:var(--text-sub)">Nguồn tồn: bảng tồn kho Data API chụp lúc ${esc(String(h.snapshotAt||'').slice(0,16))}${h.excludedOnTruck?'; đã loại '+nf(h.excludedOnTruck)+' đơn đã chuyển lên xe':''}; nhóm khách theo loại khách × dịch vụ (Express/Freight).</span>`);
    if(dg)L.push(`📍 Quận/huyện nhận nhiều đơn giao nhất: <b>${esc(dg.d)}</b> — ${nf(dg.don)} đơn (${nf(dg.kien)} kiện).`);
    return `<div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏭</div>${nm} <span style="font-size:11px;font-weight:600;color:var(--text-sub)">· mã kho ${esc(h.id)}</span></div></div>${stale}
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">${kpi('Luân chuyển giao',g.total,'#7C3AED')}${kpi('Giao tồn từ 24h',g.ge24,g.ge24>0?'#B91C1C':'#16A34A')}${kpi('Luân chuyển trả',t.total,'#7C3AED')}${kpi('Trả tồn từ 24h',t.ge24,t.ge24>0?'#B91C1C':'#16A34A')}</div>

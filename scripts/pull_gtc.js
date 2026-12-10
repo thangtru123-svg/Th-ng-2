@@ -375,7 +375,7 @@ async function pool(items, n, fn) {
     } catch (e) { console.error('[data-api] LỖI → dùng đường cũ / giữ số lần quét trước:', String((e && e.message) || e).slice(0, 200)); DA = null; }
   } else console.log('[data-api] chưa có DATA_API_TOKEN — dùng đường cũ');
   if (DATA_TOKEN && !COD_ONLY) {
-    try { BLS = await loadBacklogSnapshot(HUBS); console.log(`[backlog-api] OK — ảnh chụp tồn ${BLS.at} (${BLS.ageMin} phút trước) · ${Object.keys(BLS.byHub).length}/${HUBS.length} hub có dòng`); }
+    try { BLS = await loadBacklogSnapshot([...HUBS, { id: '20792000' }, { id: '20773000' }]); console.log(`[backlog-api] OK — ảnh chụp tồn ${BLS.at} (${BLS.ageMin} phút trước) · ${Object.keys(BLS.byHub).length}/${HUBS.length + 2} hub có dòng (gồm 2 KCT)`); }
     catch (e) { BLS = null; console.error('[backlog-api] LỖI → dùng đường cũ nhanh-api (có thể bị chặn):', String((e && e.message) || e).slice(0, 200)); }
   }
   let TRIP_BLOCKED = false;
@@ -830,9 +830,30 @@ async function pool(items, n, fn) {
       for (let k = 0; k < 4; k++) { const j = await api(p, body); if (check(j)) return j; last = JSON.stringify(j || null).slice(0, 120); await sleep(800 * (k + 1)); }
       throw new Error('KCT API rỗng/lỗi: ' + p.split('/').pop() + ' → ' + last);
     };
+    // Nguồn BLS (bảng ops.dtm_ops_backlog_order): nhóm khách = client_group × service_type (bảng không có Bulky/Reverse/SPX/Con Cưng như bản cũ).
+    // Loại action TRANSFER_TO_TRUCK (đã chuyển lên xe, rời kho) — đối chiếu 10/12 09:15 KCT Quảng Ninh: trả 40/40, giao TTS 549/549, SPE 357/356; tổng giao lệch ~4 đơn.
+    function kctFromBLS(h) {
+      const all = (BLS.byHub[String(h.id)] || []);
+      if (!all.length) throw new Error('KCT không có dòng nào trong bảng tồn kho');
+      const rows = all.filter(r => r.action !== 'TRANSFER_TO_TRUCK');
+      const side = { giao: { groups: [], total: 0, ge24: 0 }, tra: { groups: [], total: 0, ge24: 0 } }; const codes = { giao: [], tra: [] };
+      const gname = (r) => ({ TTS: 'TTS', SHOPEE: 'SPE', SME: 'SME' }[String(r.client_group).toUpperCase()] || String(r.client_group || 'KHÁC')) + ' ' + (r.service_type || '');
+      for (const key of ['giao', 'tra']) {
+        const tp = key === 'giao' ? 'TRANSPORT_DELIVERY' : 'TRANSPORT_RETURN'; const gm = {};
+        rows.filter(r => r.backlog_type === tp).forEach(r => {
+          const nm = gname(r).trim(); const g = gm[nm] || (gm[nm] = { key: nm, name: nm, total: 0, b: {}, ge24: 0 });
+          const bk = KBK[blIdx(r.aging_h)]; g.b[bk] = (g.b[bk] || 0) + 1; g.total++; if (KGE24.has(bk)) g.ge24++;
+          side[key].total++; if (KGE24.has(bk)) side[key].ge24++; codes[key].push(r.order_code);
+        });
+        side[key].groups = Object.values(gm).sort((a, b2) => b2.total - a.total);
+      }
+      return { side, codes, excluded: all.length - rows.length };
+    }
     async function kctScan(h) {
-      const d = await kApi('/api/core/oss/v1/report/get-detail-by-status', { hub_id: h.id, status: ['TRANSPORT_DELIVERY', 'TRANSPORT_RETURN'] }, j => j && j.data && Array.isArray(j.data.detail_backlog_types));
-      const side = { giao: { groups: [], total: 0, ge24: 0 }, tra: { groups: [], total: 0, ge24: 0 } };
+      let blsPre = null;
+      if (BLS) blsPre = kctFromBLS(h);
+      const d = blsPre ? { data: { detail_backlog_types: [] } } : await kApi('/api/core/oss/v1/report/get-detail-by-status', { hub_id: h.id, status: ['TRANSPORT_DELIVERY', 'TRANSPORT_RETURN'] }, j => j && j.data && Array.isArray(j.data.detail_backlog_types));
+      const side = blsPre ? blsPre.side : { giao: { groups: [], total: 0, ge24: 0 }, tra: { groups: [], total: 0, ge24: 0 } };
       const combos = { giao: [], tra: [] };   // {code, n}
       for (const t of d.data.detail_backlog_types) {
         const key = t.backlog_type === 'TRANSPORT_DELIVERY' ? 'giao' : (t.backlog_type === 'TRANSPORT_RETURN' ? 'tra' : null); if (!key) continue;
@@ -848,7 +869,7 @@ async function pool(items, n, fn) {
       // quận/huyện đích: mã đơn từng tổ hợp → get-multi
       let shortCodes = 0, shortMulti = 0; const dist = { giao: {}, tra: {} };
       for (const key of ['giao', 'tra']) {
-        const codes = [];
+        const codes = blsPre ? blsPre.codes[key].slice() : [];
         for (const c of combos[key]) {
           let got = [];
           for (let k = 0; k < 3; k++) { const j = await api('/api/core/oss/v1/report/get-backlog-transport-detail-by-code', { code: c.code }); got = ((j && j.data) || {}).order_codes || []; if (got.length >= c.n) break; await sleep(1200); }
@@ -868,7 +889,7 @@ async function pool(items, n, fn) {
         }
       }
       const toArr = (m) => Object.keys(m).map(k2 => ({ d: k2, don: m[k2].don, kien: m[k2].kien })).sort((a, b2) => b2.don - a.don);
-      return { id: h.id, name: h.name, tinh: h.tinh, giao: side.giao, tra: side.tra, dist: { giao: toArr(dist.giao), tra: toArr(dist.tra) }, short: { codes: shortCodes, multi: shortMulti } };
+      return { id: h.id, name: h.name, tinh: h.tinh, giao: side.giao, tra: side.tra, dist: { giao: toArr(dist.giao), tra: toArr(dist.tra) }, short: { codes: shortCodes, multi: shortMulti }, ...(blsPre ? { source: 'data-api:ops.dtm_ops_backlog_order', snapshotAt: BLS.at, excludedOnTruck: blsPre.excluded } : {}) };
     }
 
     // ---------- GIAI ĐOẠN 2: XE CHẠY (TMS) — theo bot KCT Hải Phòng ----------
@@ -987,8 +1008,14 @@ async function pool(items, n, fn) {
     }
     const kHubs = [];
     for (const h of KCT_HUBS) {
-      try { const r = await kctScan(h); try { r.tms = await kctTms(h, prevKct && (prevKct.hubs || []).find(x => x.id === h.id)); r.tmsHist = r.tms.histAll; delete r.tms.histAll; console.log(`[kct-tms] ${h.name}: ${r.tms.n0} chuyến hôm nay (${r.tms.trips.filter(e => e.lm > 0 && e.x).length} trễ) · ${r.tms.alerts.length} cảnh báo điểm dừng · lỗi lộ trình ${r.tms.stopErr}`); } catch (e) { if (e && e.auth) throw e; r.tmsErr = String((e && e.message) || e).slice(0, 160); r.tmsHist = (prevKct && (prevKct.hubs || []).find(x => x.id === h.id) || {}).tmsHist; console.error(`[kct-tms] ${h.name} LỖI: ${r.tmsErr}`); } kHubs.push(r); console.log(`[kct] ${h.name}: giao ${r.giao.total} (≥24h ${r.giao.ge24}) · trả ${r.tra.total} (≥24h ${r.tra.ge24}) · ${r.dist.giao.length}+${r.dist.tra.length} quận · hụt mã ${r.short.codes}/get-multi ${r.short.multi}`); }
-      catch (e) { if (e && e.auth) throw e; console.error(`[kct] ${h.name} LỖI: ${String((e && e.message) || e).slice(0, 160)}`); const pv = prevKct && (prevKct.hubs || []).find(x => x.id === h.id && !x.err); kHubs.push(pv ? { ...pv, stale: true, staleAt: pv.staleAt || prevKct.generatedAt } : { id: h.id, name: h.name, tinh: h.tinh, err: String((e && e.message) || e).slice(0, 160) }); }
+      const prevHub = prevKct && (prevKct.hubs || []).find(x => x.id === h.id);
+      let r;
+      try { r = await kctScan(h); }
+      catch (e) { if (e && e.auth) throw e; console.error(`[kct] ${h.name} LỖI: ${String((e && e.message) || e).slice(0, 160)}`); const pv = prevKct && (prevKct.hubs || []).find(x => x.id === h.id && !x.err); r = pv ? { ...pv, stale: true, staleAt: pv.staleAt || prevKct.generatedAt } : { id: h.id, name: h.name, tinh: h.tinh, err: String((e && e.message) || e).slice(0, 160) }; }
+      // XE CHẠY (TMS) chạy ĐỘC LẬP với phần tồn: tồn bị chặn/lỗi vẫn cập nhật được chuyến sắp đến/trễ/cảnh báo điểm dừng.
+      try { r.tms = await kctTms(h, prevHub); r.tmsHist = r.tms.histAll; delete r.tms.histAll; delete r.tmsErr; console.log(`[kct-tms] ${h.name}: ${r.tms.n0} chuyến hôm nay (${r.tms.trips.filter(e => e.lm > 0 && e.x).length} trễ) · ${r.tms.alerts.length} cảnh báo điểm dừng · lỗi lộ trình ${r.tms.stopErr}`); }
+      catch (e) { if (e && e.auth) throw e; r.tmsErr = String((e && e.message) || e).slice(0, 160); r.tmsHist = (prevHub || {}).tmsHist; console.error(`[kct-tms] ${h.name} LỖI: ${r.tmsErr}`); }
+      kHubs.push(r);
     }
     out.kct = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, bk: KBK, ge24From: '24_36', hubs: kHubs };
   } catch (e) { if (e && e.auth) throw e; out.kct = { err: String((e && e.message) || e) }; }
