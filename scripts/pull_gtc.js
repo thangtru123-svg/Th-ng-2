@@ -148,6 +148,8 @@ let BLS = null; // { at, byHub: { hubId: rows[] } }
 const BL_ALL = ['0_6', '6_12', '12_24', '24_36', '36_48', '48_72', '72_96', '96_120', '120_192', '192'];
 const BL_EDGE = [6, 12, 24, 36, 48, 72, 96, 120, 192];
 const blIdx = (h) => { h = +h || 0; let i = 0; while (i < BL_EDGE.length && h >= BL_EDGE[i]) i++; return i; };
+// Đã gán = đã có trong chuyến hôm nay (join tripitem), hoặc trạng thái đang giao/đang thu tiền → KHÔNG tính vào Chưa gán (Tổng và TTS dùng chung)
+const blAssignedToday = (r) => r.action === 'START_DELIVERY_TRIP' || +r.in_trip === 1 || r.status === 'delivering' || r.status === 'money_collect_delivering';
 async function loadBacklogSnapshot(hubs) {
   const ids = hubs.map(h => String(+h.id)).join(',');
   // in_trip = đơn đã nằm trong chuyến giao HÔM NAY (tripitem DELIVER của chuyến FINISHED/ON_TRIP, cùng điều kiện với "Đã gán") → loại khỏi "Chưa gán", tránh đếm 2 lần
@@ -178,8 +180,7 @@ async function proc(h) {
   if (BLS && !COD_ONLY) {
     const rows = BLS.byHub[hub] || [];
     const hasTripInv = (r) => r.action === 'START_DELIVERY_TRIP';   // tồn kho: chưa lên xe
-    // Đã gán = đã có trong chuyến hôm nay (join tripitem), hoặc trạng thái đang giao/đang thu tiền → không tính vào Chưa gán
-    const assignedToday = (r) => hasTripInv(r) || +r.in_trip === 1 || r.status === 'delivering' || r.status === 'money_collect_delivering';
+    const assignedToday = blAssignedToday;
     rows.forEach(r => {
       const age = +r.aging_h || 0;
       if (r.backlog_type === 'DELIVER') {
@@ -236,7 +237,7 @@ async function proc(h) {
   let ttsChuaGan = 0, ttsDa = 0, ttsGtcN = 0, ttsErr = null;
   if (BLS && !COD_ONLY && wantTts) {
     ttsChuaGan = 0;
-    (BLS.byHub[hub] || []).forEach(r => { if (r.backlog_type === 'DELIVER' && r.action !== 'START_DELIVERY_TRIP' && String(r.client_group).toUpperCase() === 'TTS' && !(EXCL06 && (+r.aging_h || 0) < 6)) ttsChuaGan++; });
+    (BLS.byHub[hub] || []).forEach(r => { if (r.backlog_type === 'DELIVER' && !blAssignedToday(r) && String(r.client_group).toUpperCase() === 'TTS' && !(EXCL06 && (+r.aging_h || 0) < 6)) ttsChuaGan++; });
   } else if (!COD_ONLY && wantTts) {
     for (let k = 0; k < 4; k++) {
       const j = await api('/api/core/oss/v1/report/get-detail-by-status', { hub_id: hub, order_type: 'DAILY_TRIP_NONE', view_mode: 'CLIENT', status: ['DELIVER', 'DELIVER_PRIORITY'] });
