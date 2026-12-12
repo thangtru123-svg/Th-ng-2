@@ -7874,14 +7874,16 @@ function ppRender(){
   +`<tr data-tot="1" style="background:#DCE6F1;font-weight:800"><td style="${TDL}"></td><td style="${TDL}font-weight:800" colspan="2">TỔNG (${T.bc} BC)</td>${cell(nf(T.phieu))}${cell(pct(rate(T)))}${cell(nf(T.phat))}${cell(pct(prate(T.phat,T.phieu)))}${cell(nf(T.tien))}${cell(nf(T.cx))}</tr></tbody></table>`;
  // Nhận định — mỗi ý 1 dòng
  const L=[]; const scope=tinh?tinh:'Vùng (Lạng Sơn + Quảng Ninh)';
- L.push(`• ${esc(scope)}, từ ${fd(D.from)} đến ${fd(D.to)}: <b>${nf(T.phieu)}</b> phiếu, % xử lý đạt <b>${pct(rate(T))}</b>; <b>${nf(T.phat)}</b> phiếu bị phạt (${pct(prate(T.phat,T.phieu))}) → tiền phạt tạm tính <b>${nf(T.tien)} đ</b>; còn <b>${nf(T.cx)}</b> phiếu chưa xử lý.`);
+ L.push(`• ${esc(scope)}, từ ${fd(D.from)} đến ${fd(D.to)}: <b>${nf(T.phieu)}</b> phiếu, % xử lý đạt <b>${pct(rate(T))}</b>.`);
+ L.push(`• Phiếu bị phạt: <b>${nf(T.phat)}</b> (${pct(prate(T.phat,T.phieu))}) → tiền phạt tạm tính <b>${nf(T.tien)} đ</b>.`);
+ L.push(`• Còn <b>${nf(T.cx)}</b> phiếu chưa xử lý.`);
  L.push(`• So với kỳ liền trước: <b>không có dữ liệu</b> (file mới chỉ có tháng hiện tại, chưa lưu lịch sử kỳ trước).`);
  if(ams.length){const w=ams[0],b=ams.slice().sort((x,y)=>x.tien-y.tien||x.phat-y.phat)[0];
   L.push(`• 🔴 AM bị phạt nhiều nhất: <b>${esc(w.am)}</b> — ${nf(w.tien)} đ (${nf(w.phat)} phiếu bị phạt, chiếm ${T.tien?pct(w.tien/T.tien):'0,0%'} tổng tiền phạt).`);
   L.push(`• 🟢 AM bị phạt ít nhất: <b>${esc(b.am)}</b> — ${nf(b.tien)} đ (${nf(b.phat)} phiếu bị phạt).`);}
  const _nAm=L.length;
  if(bcs.length){const t3=bcs.filter(x=>x.tienPhat>0).slice(0,3);
-  if(t3.length)L.push(`• 🔴 BC bị phạt nhiều nhất: ${t3.map(x=>`<b>${esc(x.bc)}</b> (${nf(x.tienPhat)} đ · ${nf(x.biPhat)} phiếu)`).join(' · ')}.`);
+  if(t3.length){L.push(`• 🔴 BC bị phạt nhiều nhất:`);t3.forEach(x=>L.push(`    – <b>${esc(x.bc)}</b>: ${nf(x.tienPhat)} đ · ${nf(x.biPhat)} phiếu bị phạt`));}
   const lo=bcs.filter(x=>x.phieu>=5).slice().sort((x,y)=>x.pctDat-y.pctDat)[0]; if(lo)L.push(`• 🔴 BC có % xử lý đạt thấp nhất (từ 5 phiếu trở lên): <b>${esc(lo.bc)}</b> — ${pct(lo.dat/lo.phieu)} (${nf(lo.phieu)} phiếu).`);
   const zero=bcs.filter(x=>x.biPhat===0).length; L.push(`• 🟢 ${nf(zero)}/${nf(bcs.length)} BC không bị phạt phiếu nào trong kỳ.`);}
  window._ppCap={am:L.slice(0,_nAm),bc:L.slice(_nAm),ams:ams.filter(a=>a.tien>0).map(a=>a.am)};
@@ -7905,7 +7907,7 @@ async function sendPhatPhieuToTelegram(silent){
  const prevTinh=window._ppTinh||''; if(prevTinh){window._ppTinh='';ppRender();}   // luôn bắn CẢ VÙNG, không theo nút lọc tỉnh đang chọn
  await new Promise(r=>setTimeout(r,150));
  const fd=d=>String(d).split('-').reverse().join('/');
- const at=new Date(D.generatedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
+ const at=new Date(D.generatedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}).replace(/-/g,'/');
  const kyTxt=fd(D.from)+' → '+fd(D.to)+' · số liệu lúc '+at;
  const C=window._ppCap||{am:[],bc:[],ams:[]};
  const tags=_amTags(C.ams);
