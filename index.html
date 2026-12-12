@@ -7870,8 +7870,8 @@ function ppRender(){
   +ams.map((a,i)=>`<tr style="background:${i%2?'#FAFAFA':'#fff'}">${cell(i+1,'color:var(--text-sub);')}<td style="${TDL}">${esc(a.am)}</td>${cell(a.bc)}${cell(nf(a.phieu))}${cell(pct(rate(a)),dat(rate(a)))}${cell(dash(a.phat))}${cell(a.phieu?pct(prate(a.phat,a.phieu)):'–')}${cell(a.tien?nf(a.tien):'–',heat(a.tien,maxTien))}${cell(a.phat?nf(a.tien/a.phat):'–')}${cell(dash(a.cx),a.cx?'color:#B45309;font-weight:700;':'')}</tr>`).join('')
   +`<tr style="background:#DCE6F1;font-weight:800"><td style="${TDL}"></td><td style="${TDL}font-weight:800">TỔNG</td>${cell(T.bc)}${cell(nf(T.phieu))}${cell(pct(rate(T)))}${cell(nf(T.phat))}${cell(pct(prate(T.phat,T.phieu)))}${cell(nf(T.tien))}${cell(T.phat?nf(T.tien/T.phat):'–')}${cell(nf(T.cx))}</tr></tbody></table>`;
  const tblBC=`<table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>STT</th><th ${TH}>Bưu Cục</th><th ${TH}>AM</th><th ${TH}>Số phiếu</th><th ${TH}>% Xử lý đạt</th><th ${TH}>Số phiếu<br>bị phạt</th><th ${TH}>% phiếu<br>bị phạt</th><th ${TH}>Tiền phạt<br>tạm tính (đ)</th><th ${TH}>Phiếu chưa<br>xử lý</th></tr></thead><tbody>`
-  +bcs.map((b,i)=>{const pr=b.phieu?b.dat/b.phieu:0;return `<tr style="background:${i%2?'#FAFAFA':'#fff'}">${cell(i+1,'color:var(--text-sub);')}<td style="${TDL}">${esc(b.bc)}</td><td style="${TDL}font-weight:500">${esc(b.am)}</td>${cell(nf(b.phieu))}${cell(pct(pr),dat(pr))}${cell(dash(b.biPhat))}${cell(b.phieu?pct(prate(b.biPhat,b.phieu)):'–')}${cell(b.tienPhat?nf(b.tienPhat):'–',heat(b.tienPhat,maxTienBc))}${cell(dash(b.chuaXuLy),b.chuaXuLy?'color:#B45309;font-weight:700;':'')}</tr>`;}).join('')
-  +`<tr style="background:#DCE6F1;font-weight:800"><td style="${TDL}"></td><td style="${TDL}font-weight:800" colspan="2">TỔNG (${T.bc} BC)</td>${cell(nf(T.phieu))}${cell(pct(rate(T)))}${cell(nf(T.phat))}${cell(pct(prate(T.phat,T.phieu)))}${cell(nf(T.tien))}${cell(nf(T.cx))}</tr></tbody></table>`;
+  +bcs.map((b,i)=>{const pr=b.phieu?b.dat/b.phieu:0;return `<tr data-t="${b.tienPhat}" style="background:${i%2?'#FAFAFA':'#fff'}">${cell(i+1,'color:var(--text-sub);')}<td style="${TDL}">${esc(b.bc)}</td><td style="${TDL}font-weight:500">${esc(b.am)}</td>${cell(nf(b.phieu))}${cell(pct(pr),dat(pr))}${cell(dash(b.biPhat))}${cell(b.phieu?pct(prate(b.biPhat,b.phieu)):'–')}${cell(b.tienPhat?nf(b.tienPhat):'–',heat(b.tienPhat,maxTienBc))}${cell(dash(b.chuaXuLy),b.chuaXuLy?'color:#B45309;font-weight:700;':'')}</tr>`;}).join('')
+  +`<tr data-tot="1" style="background:#DCE6F1;font-weight:800"><td style="${TDL}"></td><td style="${TDL}font-weight:800" colspan="2">TỔNG (${T.bc} BC)</td>${cell(nf(T.phieu))}${cell(pct(rate(T)))}${cell(nf(T.phat))}${cell(pct(prate(T.phat,T.phieu)))}${cell(nf(T.tien))}${cell(nf(T.cx))}</tr></tbody></table>`;
  // Nhận định — mỗi ý 1 dòng
  const L=[]; const scope=tinh?tinh:'Vùng (Lạng Sơn + Quảng Ninh)';
  L.push(`• ${esc(scope)}, từ ${fd(D.from)} đến ${fd(D.to)}: <b>${nf(T.phieu)}</b> phiếu, % xử lý đạt <b>${pct(rate(T))}</b>; <b>${nf(T.phat)}</b> phiếu bị phạt (${pct(prate(T.phat,T.phieu))}) → tiền phạt tạm tính <b>${nf(T.tien)} đ</b>; còn <b>${nf(T.cx)}</b> phiếu chưa xử lý.`);
@@ -7879,10 +7879,12 @@ function ppRender(){
  if(ams.length){const w=ams[0],b=ams.slice().sort((x,y)=>x.tien-y.tien||x.phat-y.phat)[0];
   L.push(`• 🔴 AM bị phạt nhiều nhất: <b>${esc(w.am)}</b> — ${nf(w.tien)} đ (${nf(w.phat)} phiếu bị phạt, chiếm ${T.tien?pct(w.tien/T.tien):'0,0%'} tổng tiền phạt).`);
   L.push(`• 🟢 AM bị phạt ít nhất: <b>${esc(b.am)}</b> — ${nf(b.tien)} đ (${nf(b.phat)} phiếu bị phạt).`);}
+ const _nAm=L.length;
  if(bcs.length){const t3=bcs.filter(x=>x.tienPhat>0).slice(0,3);
   if(t3.length)L.push(`• 🔴 BC bị phạt nhiều nhất: ${t3.map(x=>`<b>${esc(x.bc)}</b> (${nf(x.tienPhat)} đ · ${nf(x.biPhat)} phiếu)`).join(' · ')}.`);
   const lo=bcs.filter(x=>x.phieu>=5).slice().sort((x,y)=>x.pctDat-y.pctDat)[0]; if(lo)L.push(`• 🔴 BC có % xử lý đạt thấp nhất (từ 5 phiếu trở lên): <b>${esc(lo.bc)}</b> — ${pct(lo.dat/lo.phieu)} (${nf(lo.phieu)} phiếu).`);
   const zero=bcs.filter(x=>x.biPhat===0).length; L.push(`• 🟢 ${nf(zero)}/${nf(bcs.length)} BC không bị phạt phiếu nào trong kỳ.`);}
+ window._ppCap={am:L.slice(0,_nAm),bc:L.slice(_nAm),ams:ams.filter(a=>a.tien>0).map(a=>a.am)};
  const tb=(t,l)=>`<button onclick="ppSetTinh('${t}')" style="padding:5px 12px;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${tinh===t?'#1F3864':'var(--border)'};background:${tinh===t?'#1F3864':'#fff'};color:${tinh===t?'#fff':'inherit'}">${l}</button>`;
  el.innerHTML=`<div class="page-header"><div class="page-title">🧾 Phạt phiếu hối giao / lấy / trả (CX) — theo AM &amp; Bưu Cục</div><div class="page-meta">
    <span style="background:#EFF6FF;color:#1D4ED8;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Kỳ ${fd(D.from)} → ${fd(D.to)}</span>
@@ -7890,10 +7892,64 @@ function ppRender(){
    <button style="background:#fff;color:#16A34A;border:1px solid #16A34A;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="buildPhatPhieuPage()">🔄 Tải lại</button></div></div>
   <div style="display:flex;gap:8px;margin:2px 0 4px;flex-wrap:wrap">${tb('','Cả vùng')}${tb('Lạng Sơn','Lạng Sơn')}${tb('Quảng Ninh','Quảng Ninh')}</div>
   <div style="display:flex;gap:11px;flex-wrap:wrap;margin:12px 0">${kpi('Số phiếu',nf(T.phieu),'#2563EB')}${kpi('% Xử lý đạt',pct(rate(T)),'#16A34A')}${kpi('Phiếu bị phạt',nf(T.phat)+' ('+pct(prate(T.phat,T.phieu))+')','#EA580C')}${kpi('Tiền phạt tạm tính',nf(T.tien)+' đ','#DC2626')}${kpi('Phiếu chưa xử lý',nf(T.cx),'#B45309')}</div>
-  <div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">👤</div>Phạt phiếu theo AM (${ams.length} AM)</div></div><div class="table-wrap" style="overflow-x:auto">${tblAM}</div></div>
-  <div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏪</div>Phạt phiếu theo Bưu Cục (${bcs.length} BC — xếp theo tiền phạt giảm dần)</div></div><div class="table-wrap" style="overflow:auto;max-height:70vh">${tblBC}</div></div>
+  <div class="card" id="ppCardAM" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">👤</div>Phạt phiếu theo AM (${ams.length} AM)</div></div><div class="table-wrap" style="overflow-x:auto">${tblAM}</div></div>
+  <div class="card" id="ppCardBC" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏪</div>Phạt phiếu theo Bưu Cục (${bcs.length} BC — xếp theo tiền phạt giảm dần)</div></div><div class="table-wrap" style="overflow:auto;max-height:70vh">${tblBC}</div></div>
   <div class="analysis-box" style="line-height:1.75">${L.join('<br>')}<br><span style="color:var(--text-sub)">• Nguồn: Metabase [CX] Báo cáo quản lý đơn hàng SME → mục Thống kê phiếu (lọc Vùng XBG, ngày tạo phiếu từ đầu tháng đến hôm nay). ${D.source==='sheet'?'Số mới nhất do userscript ghi lên Sheet mỗi khi mở/F5 dashboard [CX] trên baocao.ghn.vn (tab còn mở thì tự làm mới 15 phút/lần); trang này đọc lại Sheet khi bấm 🔄 Tải lại.':'⚠️ Đang dùng ảnh chụp trong repo (chưa có tab PP trong Sheet'+(D.srcErr?': '+esc(D.srcErr):'')+').'}</span></div>`;
+ try{ injectTgBtn('p62',()=>sendPhatPhieuToTelegram(),'Bắn Phạt phiếu TG'); }catch(_){}
 }
+/* Bắn Telegram p62 — 2 ảnh vào topic General (Vấn đề chung) nhóm -1003802272887 (link t.me/c/3802272887/1/…): ① bảng AM ② bảng BC CHỈ các BC có tiền phạt > 0 */
+async function sendPhatPhieuToTelegram(silent){
+ const btn=document.getElementById('tgInpage_p62'); let ok=true,err='';
+ const D=window._PP; if(!D){ if(!silent)alert('Chưa có dữ liệu phạt phiếu.'); return {ok:false,err:'chưa có dữ liệu'}; }
+ const _ld=btn?btn.innerHTML:''; if(btn&&!silent){btn.disabled=true;btn.innerHTML='⏳ Đang bắn...';}
+ const prevTinh=window._ppTinh||''; if(prevTinh){window._ppTinh='';ppRender();}   // luôn bắn CẢ VÙNG, không theo nút lọc tỉnh đang chọn
+ await new Promise(r=>setTimeout(r,150));
+ const fd=d=>String(d).split('-').reverse().join('/');
+ const at=new Date(D.generatedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});
+ const kyTxt=fd(D.from)+' → '+fd(D.to)+' · số liệu lúc '+at;
+ const C=window._ppCap||{am:[],bc:[],ams:[]};
+ const tags=_amTags(C.ams);
+ const parts=[
+  ['ppCardAM','phat_phieu_AM.png',1300,'🧾 <b>PHẠT PHIẾU HỐI GIAO / LẤY / TRẢ (CX) — THEO AM</b>\n'+kyTxt+'\n'+C.am.join('\n'),''],
+  ['ppCardBC','phat_phieu_BC.png',1300,'🏪 <b>PHẠT PHIẾU THEO BƯU CỤC (chỉ BC có tiền phạt &gt; 0 đ)</b>\n'+kyTxt+'\n'+C.bc.join('\n'),tags]
+ ];
+ try{
+  for(const [cid,fnm,w,cap0,tg] of parts){
+   const src=document.getElementById(cid); if(!src){ok=false;err='thiếu '+cid;continue;}
+   const cl=src.cloneNode(true); cl.removeAttribute('id');
+   cl.querySelectorAll('*').forEach(e=>{ if(e.style){ if(e.style.position==='sticky')e.style.position='static'; e.style.top='';e.style.zIndex=''; } });
+   cl.querySelectorAll('.table-wrap').forEach(e=>{e.style.overflow='visible';e.style.maxHeight='none';e.style.maxWidth='none';});
+   if(cid==='ppCardBC'){
+    const rowsAll=[...cl.querySelectorAll('tbody tr[data-t]')]; let keep=0;
+    rowsAll.forEach(r=>{ if(!(parseFloat(r.getAttribute('data-t'))>0))r.remove(); else {keep++; const c=r.querySelector('td'); if(c)c.textContent=keep;} });
+    const tot=cl.querySelector('tr[data-tot]'); if(tot){const c=tot.querySelectorAll('td')[1]; if(c)c.textContent='TỔNG VÙNG ('+rowsAll.length+' BC, kể cả BC không bị phạt)';}
+    const ti=cl.querySelector('.card-title'); if(ti)ti.innerHTML='<div class="card-icon">🏪</div>Phạt phiếu theo Bưu Cục — chỉ '+keep+'/'+rowsAll.length+' BC có tiền phạt &gt; 0 đ (xếp giảm dần)';
+    if(!keep){ continue; }
+   }
+   const tmp=document.createElement('div'); tmp.id='tg-pp-'+cid; tmp.style.cssText=`position:fixed;top:-9999px;left:0;z-index:-1;width:${w}px;padding:12px;background:#fff`;
+   tmp.appendChild(cl); document.body.appendChild(tmp);
+   await new Promise(r=>setTimeout(r,400));
+   try{
+    const img=await _captureEl(tmp.id,2,false,true);
+    if(!img||!img.size)throw new Error('ảnh rỗng');
+    const capF=tg?_capWithTags(cap0,tg):String(cap0).slice(0,1020);
+    let res=await _tgSendPhoto(TG_AGING_CHAT,null,img,capF);     // General: KHÔNG gắn thread
+    if(!res||!res.ok)res=await _tgSendDoc(TG_AGING_CHAT,null,img,capF,fnm);
+    if(!res||!res.ok){ok=false;err=(res&&res.description)||'TG lỗi';}
+   }catch(e){ok=false;err=e.message;}
+   finally{tmp.remove();}
+   await new Promise(r=>setTimeout(r,800));
+  }
+ }catch(e){ok=false;err=e.message;}
+ if(prevTinh){window._ppTinh=prevTinh;ppRender();}
+ if(!silent){
+  const b2=document.getElementById('tgInpage_p62');
+  if(ok){ if(b2){b2.innerHTML='✅ Đã bắn';setTimeout(()=>{b2.disabled=false;b2.innerHTML=_ld;},2500);} }
+  else{ alert('Lỗi bắn Telegram: '+err); if(b2){b2.disabled=false;b2.innerHTML=_ld;} }
+ }
+ return {ok,err};
+}
+
 /* ===== p61 — CHI TIẾT LƯƠNG HOA HỒNG - THƯỞNG - PHẠT THEO NHÂN VIÊN =====
    Nguồn: Looker "[HR] NVPTTT - Chi phí lương hoa hồng" → bảng C (xuất sang sheet HH_NV, 1 dòng = 1 NV × 1 ngày × 1 BC).
    Cột sheet: Khoi,Vung,MaBC,BuuCuc,NhanVien,Ngay(YYYYMMDD),DonLTC,DonGTC,DonGTBTT,LHH_LTC,LHH_GTC,LHH_GTBTT,PhatCS,PhatCheckin,DonGia,LuongDamBao,NgayCong
