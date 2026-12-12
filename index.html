@@ -2725,7 +2725,8 @@ async function sendAllToTelegram(){
  const trimCap=s=>s.length>1020?s.slice(0,1017)+'...':s;
  // ── Theo dõi bước trượt để báo rõ (không nuốt lỗi âm thầm) ──
  const _tgFails=[];
- const _tgFail=name=>{ if(name&&!_tgFails.includes(name))_tgFails.push(name); };
+ const _tgReasons={};
+ const _tgFail=(name,why)=>{ if(name&&!_tgFails.includes(name))_tgFails.push(name); if(name&&why)_tgReasons[name]=String(why).replace(/<[^>]+>/g,'').slice(0,140); };
 
  async function navTo(pid){
   const el=document.getElementById(pid);
@@ -2749,13 +2750,13 @@ async function sendAllToTelegram(){
     await new Promise(r=>setTimeout(r,700));
     return;
    }catch(e){
-    console.warn(`[${label}] lần ${attempt}/3:`,e&&e.message);
+    console.warn(`[${label}] lần ${attempt}/3:`,e&&e.message); window.__lastTgErr=e&&e.message;
     const m=/retry_after (\d+)/.exec((e&&e.message)||'');
     await new Promise(r=>setTimeout(r,m?(+m[1]*1000+500):1000*attempt));
    }
   }
   console.warn(`[${label}] BỎ QUA sau 3 lần thử`);
-  _tgFail(label);
+  _tgFail(label,window.__lastTgErr);
  }
 
  /* ── Caption: P16 Vận Hành Ngày ── */
@@ -3025,23 +3026,31 @@ async function sendAllToTelegram(){
    if(btn)btn.innerHTML='⏳ Đang gửi: GTC Total Theo BC...';
    const p1bc=document.getElementById('p1_bcCard');
    if(p1bc){
-    const cl=p1bc.cloneNode(true);
-    cl.querySelectorAll('.table-wrap>div').forEach(e=>e.remove());
-    cl.querySelectorAll('thead,th').forEach(el=>{el.style.position='';el.style.top='';el.style.zIndex='';});
-    // Trim còn 20 BC tệ nhất (đã sort %GTC thấp→cao), giữ Grand Total ở cuối
-    const bcDT=cl.querySelector('.table-wrap>table')||[...cl.querySelectorAll('table')].find(t=>t.offsetWidth>0||t.rows.length>0);
-    if(bcDT){const bcTb=bcDT.querySelector('tbody');if(bcTb){const bcTrs=[...bcTb.querySelectorAll('tr')];const totR=bcTrs[bcTrs.length-1];bcTrs.slice(20,-1).forEach(tr=>tr.remove());}}
-    const tmp=document.createElement('div');
-    tmp.id='tg-p1-bc';
-    tmp.style.cssText='position:fixed;top:-9999px;left:0;z-index:-1;width:1400px;padding:0';
-    tmp.appendChild(cl);
-    document.body.appendChild(tmp);
-    await new Promise(r=>setTimeout(r,300));
-    try{
-     const img=await _captureEl('tg-p1-bc');
-     const res=await _tgSendPhoto(TG_AGING_CHAT,TG_VH_THREAD,img,capGTCBc());
-     if(!res.ok)throw new Error('P1 BC loi: '+(res.description||JSON.stringify(res)));
-    }catch(_e){console.warn('TG bước lỗi:',_e&&_e.message);_tgFail('⑤ GTC Total theo Bưu Cục');}finally{tmp.remove();}
+    // 3 lần thử: mỗi lần dựng lại bản sao + chụp lại (chống chụp lúc bảng chưa render kịp / ảnh rỗng); ảnh bị Telegram từ chối thì gửi dạng file
+    let _ok5=false,_why5='';
+    for(let _a5=1;_a5<=3&&!_ok5;_a5++){
+     const cl=p1bc.cloneNode(true);
+     cl.querySelectorAll('.table-wrap>div').forEach(e=>e.remove());
+     cl.querySelectorAll('thead,th').forEach(el=>{el.style.position='';el.style.top='';el.style.zIndex='';});
+     // Trim còn 20 BC tệ nhất (đã sort %GTC thấp→cao), giữ Grand Total ở cuối
+     const bcDT=cl.querySelector('.table-wrap>table')||[...cl.querySelectorAll('table')].find(t=>t.offsetWidth>0||t.rows.length>0);
+     if(bcDT){const bcTb=bcDT.querySelector('tbody');if(bcTb){const bcTrs=[...bcTb.querySelectorAll('tr')];bcTrs.slice(20,-1).forEach(tr=>tr.remove());}}
+     const tmp=document.createElement('div');
+     tmp.id='tg-p1-bc';
+     tmp.style.cssText='position:fixed;top:-9999px;left:0;z-index:-1;width:1400px;padding:0';
+     tmp.appendChild(cl);
+     document.body.appendChild(tmp);
+     await new Promise(r=>setTimeout(r,300+_a5*400));
+     try{
+      const img=await _captureEl('tg-p1-bc');
+      if(!img||!img.size)throw new Error('ảnh rỗng (chưa render kịp)');
+      let res=await _tgSendPhoto(TG_AGING_CHAT,TG_VH_THREAD,img,capGTCBc());
+      if(!res||!res.ok)res=await _tgSendDoc(TG_AGING_CHAT,TG_VH_THREAD,img,capGTCBc());
+      if(!res||!res.ok)throw new Error('P1 BC lỗi: '+((res&&res.description)||JSON.stringify(res)));
+      _ok5=true;
+     }catch(_e){_why5=(_e&&_e.message)||String(_e);console.warn(`TG ⑤ lần ${_a5}/3:`,_why5);await new Promise(r=>setTimeout(r,1500*_a5));}finally{tmp.remove();}
+    }
+    if(!_ok5)_tgFail('⑤ GTC Total theo Bưu Cục',_why5);
     await new Promise(r=>setTimeout(r,600));
    }else{
     await sendPhoto('GTC Total Theo BC','p1_bcCard',TG_AGING_CHAT,TG_VH_THREAD,capGTCBc());
@@ -3217,9 +3226,17 @@ async function sendAllToTelegram(){
    await navTo('p22');
    await new Promise(r=>setTimeout(r,500));
    if(!document.getElementById('kd-am-day'))await buildKinhDoanhPage();
-   const _kdR=await _kdBlastCore();
-   if(!_kdR||!_kdR.ok)_tgFail('Doanh thu theo AM (KD)');
-  }catch(_e){console.warn('TG KD lỗi:',_e&&_e.message);_tgFail('Doanh thu theo AM (KD)');}
+   // thử tối đa 3 lần (dựng lại trang KD nếu bảng chưa có); bảng nào đã gửi thì không gửi lại
+   const _kdDone=new Set(); let _kdR=null;
+   for(let _k=1;_k<=3;_k++){
+    try{ _kdR=await _kdBlastCore(_kdDone); }catch(_e){ _kdR={ok:false,err:(_e&&_e.message)||String(_e)}; }
+    if(_kdR&&_kdR.ok)break;
+    console.warn(`TG KD lần ${_k}/3:`,_kdR&&_kdR.err);
+    await new Promise(r=>setTimeout(r,2000*_k));
+    if(!document.getElementById('kd-am-day')){ try{await buildKinhDoanhPage();}catch(_){} }
+   }
+   if(!_kdR||!_kdR.ok)_tgFail('Doanh thu theo AM (KD)',_kdR&&_kdR.err);
+  }catch(_e){console.warn('TG KD lỗi:',_e&&_e.message);_tgFail('Doanh thu theo AM (KD)',_e&&_e.message);}
   await new Promise(r=>setTimeout(r,600));
 
   // ── Tổng kết: nếu có bước trượt → báo rõ (nút + nhắn riêng "Task Thắng"), KHÔNG nuốt lỗi âm thầm ──
@@ -3227,7 +3244,7 @@ async function sendAllToTelegram(){
   if(_tgFails.length){
    console.error('[Bắn tất cả] CÁC MỤC TRƯỢT:',_tgFails);
    const _fd=new Date().toLocaleString('vi-VN');
-   const _warn=`⚠️ <b>BẮN TELEGRAM — THIẾU ${_tgFails.length} MỤC</b>\n${_fd}\n\n`+_tgFails.map(x=>'• '+x).join('\n')+`\n\n→ Vào Dashboard bấm lại "Bắn dữ liệu lên Telegram" hoặc bắn bù từng mục đang thiếu.`;
+   const _warn=`⚠️ <b>BẮN TELEGRAM — THIẾU ${_tgFails.length} MỤC</b>\n${_fd}\n\n`+_tgFails.map(x=>'• '+x+(_tgReasons[x]?' — '+_tgReasons[x]:'')).join('\n')+`\n\n→ Vào Dashboard bấm lại "Bắn dữ liệu lên Telegram" hoặc bắn bù từng mục đang thiếu.`;
    try{ await _tgSend(TG_TASK_CHAT,undefined,_warn); }catch(_){}
    if(btn){btn.innerHTML=`⚠️ Thiếu ${_tgFails.length} mục (đã nhắn Task Thắng)`;setTimeout(()=>{btn.innerHTML='<span id="tgSidebarIcon">📤</span> Bắn dữ liệu lên Telegram';btn.disabled=false;},8000);}
   }else{
@@ -9375,7 +9392,8 @@ async function buildKinhDoanhPage(){
  }catch(e){ el.innerHTML=`<div class="card"><p style="color:var(--red);padding:16px">Lỗi tải Kinh Doanh XBG: ${e.message}</p></div>`; }
 }
 /* ===== Bắn 3 bảng "C. Doanh thu theo AM" (ngày/tuần/tháng) + PHÂN TÍCH → topic KD ===== */
-async function _kdBlastCore(){
+async function _kdBlastCore(done){
+ done=done||new Set();
  if(!document.getElementById('kd-am-day')){ try{await buildKinhDoanhPage();}catch(_){} }
  const parts=[
   ['kd-am-day','kd-note-day','📅 <b>DOANH THU THEO AM — THEO NGÀY</b> (mới → cũ)'],
@@ -9385,6 +9403,7 @@ async function _kdBlastCore(){
  ];
  let ok=true, err='';
  for(const [tid,nid,title] of parts){
+  if(done.has(tid))continue; // đã gửi ở lần thử trước → không gửi trùng
   const src=document.getElementById(tid);
   if(!src){ if(tid==='kd-am-tgt')continue; ok=false;err='thiếu '+tid;continue;} // bảng Target chỉ có khi tháng đó đã có target
   const noteEl=document.getElementById(nid);
@@ -9402,7 +9421,7 @@ async function _kdBlastCore(){
    if(!img||!img.size)throw new Error('ảnh rỗng');
    let res=await _tgSendPhoto(TG_KD_CHAT,TG_KD_THREAD,img,cap);
    if(!res||!res.ok) res=await _tgSendDoc(TG_KD_CHAT,TG_KD_THREAD,img,cap);
-   if(!res||!res.ok){ok=false;err=(res&&res.description)||'TG lỗi';}
+   if(!res||!res.ok){ok=false;err=(res&&res.description)||'TG lỗi';}else done.add(tid);
   }catch(e){ok=false;err=e.message;}
   finally{tmp.remove();}
   await new Promise(r=>setTimeout(r,800));
