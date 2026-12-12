@@ -788,6 +788,7 @@ async function pool(items, n, fn) {
         const b = BL_ALL[blIdx(r.aging_h)], tp = r.backlog_type, oc = r.order_code;
         if (tp === 'TRANSPORT_DELIVERY' && LC_B.includes(b)) { lcGiao[LC_B.indexOf(b)]++; ords.push(['g', b, oc]); }
         else if (tp === 'TRANSPORT_RETURN' && LC_B.includes(b)) { lcTra[LC_B.indexOf(b)]++; ords.push(['t', b, oc]); }
+        else if (b === '24_36' && (tp === 'TRANSPORT_DELIVERY' || tp === 'TRANSPORT_RETURN')) ords.push([tp === 'TRANSPORT_DELIVERY' ? 'g' : 't', b, oc]); // mốc 24-36h chỉ để xuất file Backlog (p59) — KHÔNG vào số đếm tonLC (≥36h)
         else if (tp === 'RETURN' && TRA_B.includes(b)) { traShop[TRA_B.indexOf(b)]++; ords.push(['s', b, oc]); }
       });
       return { name: h.name, hubId: id, am: h.am, tinh: h.tinh, lcGiao, lcTra, traShop, _ords: ords, _ordErr: 0 };
@@ -837,7 +838,7 @@ async function pool(items, n, fn) {
       if (x._ordErr) tlOrdErr[x.name] = x._ordErr;
       delete x._ords; delete x._ordErr;
     });
-    out.tonLCOrders = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, rows: tlOrdRows, errHubs: tlOrdErr };
+    out.tonLCOrders = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, rows: tlOrdRows, errHubs: tlOrdErr, ...(BLS ? { lc24: true } : {}) };
     out.tonLC = { generatedAt: NOW_ISO, date: TODAY, hourVN: HOUR, buckets: { lc: LC_B, tra: TRA_B }, hubs: tlRes, ...(BLS ? { source: 'data-api:ops.dtm_ops_backlog_order', snapshotAt: BLS.at } : {}) };
     const _sm = (k) => tlRes.reduce((s2, x) => s2 + (x[k] ? x[k].reduce((a, b) => a + b, 0) : 0), 0);
     console.log(`[tonlc] ${tlRes.length} hub — LC giao ≥36h ${_sm('lcGiao')} · LC trả ≥36h ${_sm('lcTra')} · Trả Shop ≥48h ${_sm('traShop')} · lỗi ${tlRes.filter(x => x.err).length}`);
