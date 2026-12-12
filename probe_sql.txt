@@ -1,0 +1,11 @@
+SHOW TABLES FROM sr_iceberg.ops
+SHOW TABLES FROM sr_clean LIKE '%ticket%'
+SHOW TABLES FROM sr_clean LIKE '%phieu%'
+SHOW TABLES FROM sr_clean LIKE '%penal%'
+SHOW TABLES FROM sr_clean LIKE '%fine%'
+SHOW TABLES FROM sr_clean LIKE '%cx%'
+SHOW TABLES FROM sr_clean LIKE '%request%'
+SHOW TABLES FROM sr_clean LIKE '%sla%'
+SHOW TABLES FROM sr_clean LIKE '%support%'
+SHOW TABLES FROM sr_clean LIKE '%complain%'
+SHOW TABLES FROM sr_dim LIKE '%ticket%'
