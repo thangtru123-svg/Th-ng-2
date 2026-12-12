@@ -7824,8 +7824,19 @@ async function buildPhatPhieuPage(){
  const HEAD='<div class="page-header"><div class="page-title">🧾 Phạt phiếu hối giao / lấy / trả (CX) — theo AM &amp; Bưu Cục</div></div>';
  try{
   el.innerHTML=HEAD+'<div class="loading"><div class="spinner"></div><div class="loading-text">Đang đọc số liệu...</div></div>';
-  const r=await fetch('phat_phieu.json?t='+Date.now()); if(!r.ok)throw new Error('phat_phieu.json HTTP '+r.status);
-  const D=await r.json(); if(seq!==window._ppSeq)return;
+  let D=null, srcErr='';
+  try{   // ưu tiên Sheet (tab PP — userscript Tampermonkey ghi mỗi lần mở dashboard [CX] / mỗi 15 phút)
+   const rows=parseCSV(await _rawSheetCsv(HH_SHEET_ID,'PP',null));
+   const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isNaN(n)?0:n;};
+   const body=rows.slice(1).filter(x=>x.length>=11&&/^\d{4}-\d{2}-\d{2}T/.test(x[0]));
+   if(body.length){ D={source:'sheet',from:body[0][1],to:body[0][2],generatedAt:body[0][0],
+     rows:body.map(x=>{const ph=num(x[6]);return {tinh:x[3],am:x[4],bc:x[5],phieu:ph,pctDat:ph?num(x[7])/ph:0,biPhat:num(x[8]),tienPhat:num(x[9]),chuaXuLy:num(x[10])};})}; }
+  }catch(e){ srcErr=e&&e.message||String(e); }
+  if(!D){   // chưa có tab PP / lỗi đọc → dùng ảnh chụp trong repo
+   const r=await fetch('phat_phieu.json?t='+Date.now()); if(!r.ok)throw new Error('phat_phieu.json HTTP '+r.status);
+   D=await r.json(); D.source='json'; D.srcErr=srcErr;
+  }
+  if(seq!==window._ppSeq)return;
   window._PP=D; window._ppTinh=window._ppTinh||'';
   ppRender();
  }catch(e){ if(seq!==window._ppSeq)return; el.innerHTML=HEAD+'<div class="analysis-box">Không tải được dữ liệu phạt phiếu: '+esc(e&&e.message||e)+'</div>'; }
@@ -7875,13 +7886,13 @@ function ppRender(){
  const tb=(t,l)=>`<button onclick="ppSetTinh('${t}')" style="padding:5px 12px;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${tinh===t?'#1F3864':'var(--border)'};background:${tinh===t?'#1F3864':'#fff'};color:${tinh===t?'#fff':'inherit'}">${l}</button>`;
  el.innerHTML=`<div class="page-header"><div class="page-title">🧾 Phạt phiếu hối giao / lấy / trả (CX) — theo AM &amp; Bưu Cục</div><div class="page-meta">
    <span style="background:#EFF6FF;color:#1D4ED8;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Kỳ ${fd(D.from)} → ${fd(D.to)}</span>
-   <span style="background:${age>180?'#FEF3C7':'#DCFCE7'};color:${age>180?'#B45309':'#15803D'};padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Số liệu Metabase lúc ${at} (${ageTxt})</span>
+   <span style="background:${age>90?'#FEF3C7':'#DCFCE7'};color:${age>90?'#B45309':'#15803D'};padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Số liệu Metabase lúc ${at} (${ageTxt})</span>
    <button style="background:#fff;color:#16A34A;border:1px solid #16A34A;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="buildPhatPhieuPage()">🔄 Tải lại</button></div></div>
   <div style="display:flex;gap:8px;margin:2px 0 4px;flex-wrap:wrap">${tb('','Cả vùng')}${tb('Lạng Sơn','Lạng Sơn')}${tb('Quảng Ninh','Quảng Ninh')}</div>
   <div style="display:flex;gap:11px;flex-wrap:wrap;margin:12px 0">${kpi('Số phiếu',nf(T.phieu),'#2563EB')}${kpi('% Xử lý đạt',pct(rate(T)),'#16A34A')}${kpi('Phiếu bị phạt',nf(T.phat)+' ('+pct(prate(T.phat,T.phieu))+')','#EA580C')}${kpi('Tiền phạt tạm tính',nf(T.tien)+' đ','#DC2626')}${kpi('Phiếu chưa xử lý',nf(T.cx),'#B45309')}</div>
   <div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">👤</div>Phạt phiếu theo AM (${ams.length} AM)</div></div><div class="table-wrap" style="overflow-x:auto">${tblAM}</div></div>
   <div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏪</div>Phạt phiếu theo Bưu Cục (${bcs.length} BC — xếp theo tiền phạt giảm dần)</div></div><div class="table-wrap" style="overflow:auto;max-height:70vh">${tblBC}</div></div>
-  <div class="analysis-box" style="line-height:1.75">${L.join('<br>')}<br><span style="color:var(--text-sub)">• Nguồn: Metabase [CX] Báo cáo quản lý đơn hàng SME → mục Thống kê phiếu (lọc Vùng XBG, ngày tạo phiếu từ đầu tháng đến hôm nay). Số liệu là ảnh chụp tại thời điểm trích, chưa tự cập nhật theo giờ.</span></div>`;
+  <div class="analysis-box" style="line-height:1.75">${L.join('<br>')}<br><span style="color:var(--text-sub)">• Nguồn: Metabase [CX] Báo cáo quản lý đơn hàng SME → mục Thống kê phiếu (lọc Vùng XBG, ngày tạo phiếu từ đầu tháng đến hôm nay). ${D.source==='sheet'?'Số mới nhất do userscript ghi lên Sheet mỗi khi mở/F5 dashboard [CX] trên baocao.ghn.vn (tab còn mở thì tự làm mới 15 phút/lần); trang này đọc lại Sheet khi bấm 🔄 Tải lại.':'⚠️ Đang dùng ảnh chụp trong repo (chưa có tab PP trong Sheet'+(D.srcErr?': '+esc(D.srcErr):'')+').'}</span></div>`;
 }
 /* ===== p61 — CHI TIẾT LƯƠNG HOA HỒNG - THƯỞNG - PHẠT THEO NHÂN VIÊN =====
    Nguồn: Looker "[HR] NVPTTT - Chi phí lương hoa hồng" → bảng C (xuất sang sheet HH_NV, 1 dòng = 1 NV × 1 ngày × 1 BC).
