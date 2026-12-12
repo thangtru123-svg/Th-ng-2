@@ -1,0 +1,331 @@
+{
+ "source": "Metabase data-bi · dashboard [CX] Báo cáo quản lý đơn hàng SME · tab [CX-OE] Theo dõi phiếu HGLT · mục Thống kê phiếu (card 7239)",
+ "filter": {
+  "vung": "XBG"
+ },
+ "from": "2026-12-01",
+ "to": "2026-12-12",
+ "generatedAt": "2026-12-12T09:41:12Z",
+ "rows": [
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Lê Văn Lâm",
+   "bc": "(LSO) Chi Lăng",
+   "phieu": 11,
+   "pctDat": 0.727273,
+   "biPhat": 2,
+   "tienPhat": 180000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Lê Văn Lâm",
+   "bc": "(LSO) Hữu Lũng",
+   "phieu": 44,
+   "pctDat": 0.818182,
+   "biPhat": 7,
+   "tienPhat": 460000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Lê Văn Lâm",
+   "bc": "(LSO) Tam Thanh",
+   "phieu": 39,
+   "pctDat": 0.871795,
+   "biPhat": 5,
+   "tienPhat": 140000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Phạm Đức Thắng",
+   "bc": "(LSO) Bình Gia",
+   "phieu": 3,
+   "pctDat": 1,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Phạm Đức Thắng",
+   "bc": "(LSO) Đông Kinh",
+   "phieu": 17,
+   "pctDat": 1,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Vi Văn Trịnh",
+   "bc": "(LSO) Bắc Sơn",
+   "phieu": 14,
+   "pctDat": 1,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Vi Văn Trịnh",
+   "bc": "(LSO) Lộc Bình",
+   "phieu": 20,
+   "pctDat": 0.85,
+   "biPhat": 1,
+   "tienPhat": 20000,
+   "chuaXuLy": 1
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Vi Văn Trịnh",
+   "bc": "(LSO) Na Sầm",
+   "phieu": 13,
+   "pctDat": 0.923077,
+   "biPhat": 1,
+   "tienPhat": 40000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Vi Văn Trịnh",
+   "bc": "(LSO) Thất Khê",
+   "phieu": 14,
+   "pctDat": 0.928571,
+   "biPhat": 1,
+   "tienPhat": 20000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Vi Văn Trịnh",
+   "bc": "(LSO) Đình Lập",
+   "phieu": 18,
+   "pctDat": 0.888889,
+   "biPhat": 2,
+   "tienPhat": 40000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Lạng Sơn",
+   "am": "Vi Văn Trịnh",
+   "bc": "(LSO) Đồng Đăng",
+   "phieu": 12,
+   "pctDat": 0.916667,
+   "biPhat": 1,
+   "tienPhat": 20000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Cao Văn Đức",
+   "bc": "(QNI) Hạ Long",
+   "phieu": 88,
+   "pctDat": 0.75,
+   "biPhat": 21,
+   "tienPhat": 1700000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Cao Văn Đức",
+   "bc": "(QNI) Móng Cái 1",
+   "phieu": 101,
+   "pctDat": 0.80198,
+   "biPhat": 16,
+   "tienPhat": 520000,
+   "chuaXuLy": 2
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Cao Xuân Minh",
+   "bc": "(QNI) Mạo Khê",
+   "phieu": 27,
+   "pctDat": 0.777778,
+   "biPhat": 5,
+   "tienPhat": 140000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Cao Xuân Minh",
+   "bc": "(QNI) Quảng Yên",
+   "phieu": 55,
+   "pctDat": 0.981818,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Cao Xuân Minh",
+   "bc": "(QNI) Uông Bí",
+   "phieu": 66,
+   "pctDat": 0.909091,
+   "biPhat": 3,
+   "tienPhat": 60000,
+   "chuaXuLy": 1
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Cao Xuân Minh",
+   "bc": "(QNI) Đông Triều",
+   "phieu": 12,
+   "pctDat": 0.916667,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Chu Mạnh Dũng",
+   "bc": "(QNI) Cửa Ông 1",
+   "phieu": 18,
+   "pctDat": 0.888889,
+   "biPhat": 2,
+   "tienPhat": 100000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Chu Mạnh Dũng",
+   "bc": "(QNI) Cửa Ông 2",
+   "phieu": 15,
+   "pctDat": 0.933333,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Chu Mạnh Dũng",
+   "bc": "(QNI) Quang Hanh",
+   "phieu": 48,
+   "pctDat": 0.625,
+   "biPhat": 16,
+   "tienPhat": 740000,
+   "chuaXuLy": 1
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Hạ Thị Lan Anh",
+   "bc": "(QNI) Bãi Cháy",
+   "phieu": 19,
+   "pctDat": 0.947368,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Hạ Thị Lan Anh",
+   "bc": "(QNI) Hoành Bồ",
+   "phieu": 19,
+   "pctDat": 0.947368,
+   "biPhat": 1,
+   "tienPhat": 20000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Hạ Thị Lan Anh",
+   "bc": "(QNI) Việt Hưng",
+   "phieu": 27,
+   "pctDat": 0.925926,
+   "biPhat": 2,
+   "tienPhat": 40000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Nguyễn Phú Hưởng",
+   "bc": "(QNI) Ba Chẽ",
+   "phieu": 4,
+   "pctDat": 1,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Nguyễn Phú Hưởng",
+   "bc": "(QNI) Bình Liêu",
+   "phieu": 7,
+   "pctDat": 0.285714,
+   "biPhat": 4,
+   "tienPhat": 440000,
+   "chuaXuLy": 1
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Nguyễn Phú Hưởng",
+   "bc": "(QNI) Cô Tô 1",
+   "phieu": 11,
+   "pctDat": 0.818182,
+   "biPhat": 1,
+   "tienPhat": 160000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Nguyễn Phú Hưởng",
+   "bc": "(QNI) Quảng Hà",
+   "phieu": 14,
+   "pctDat": 1,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Nguyễn Phú Hưởng",
+   "bc": "(QNI) Tiên Yên",
+   "phieu": 17,
+   "pctDat": 0.647059,
+   "biPhat": 6,
+   "tienPhat": 640000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Nguyễn Phú Hưởng",
+   "bc": "(QNI) Vân Đồn 1",
+   "phieu": 10,
+   "pctDat": 0.9,
+   "biPhat": 1,
+   "tienPhat": 160000,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Nguyễn Phú Hưởng",
+   "bc": "(QNI) Đầm Hà",
+   "phieu": 5,
+   "pctDat": 1,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Trần Thu Ba",
+   "bc": "(QNI) Cao Xanh",
+   "phieu": 29,
+   "pctDat": 0.965517,
+   "biPhat": 0,
+   "tienPhat": 0,
+   "chuaXuLy": 0
+  },
+  {
+   "tinh": "Quảng Ninh",
+   "am": "Trần Thu Ba",
+   "bc": "(QNI) Hồng Gai",
+   "phieu": 35,
+   "pctDat": 0.942857,
+   "biPhat": 1,
+   "tienPhat": 20000,
+   "chuaXuLy": 0
+  }
+ ]
+}

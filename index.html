@@ -265,6 +265,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p20',this)"><span class="icon">👷</span>Năng suất nhân viên</button>
  <button class="nav-item" onclick="show('p46',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💰</span>Thu nhập NV</button>
  <button class="nav-item" onclick="show('p61',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💵</span>Lương hoa hồng NV</button>
+ <button class="nav-item" onclick="show('p62',this)" style="background:linear-gradient(135deg,rgba(185,28,28,0.16),rgba(239,68,68,0.08));border:1px solid rgba(185,28,28,0.35);font-weight:700"><span class="icon">🧾</span>Phạt phiếu HGLT (CX)</button>
  <button class="nav-item" onclick="show('p31',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">🚨</span>Bưu Cục Bất Ổn XBG</button>
  <div class="nav-section">Kinh Doanh</div>
  <button class="nav-item" onclick="show('p22',this)"><span class="icon">💼</span>Kinh Doanh XBG</button>
@@ -286,6 +287,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p59"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p60"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p61"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
+<div class="page" id="p62"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p44"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p45"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p46"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -7812,6 +7814,75 @@ function renderThuNhap(){
 }
 function _tnKpi(lbl,val,col){return `<div style="flex:1;min-width:150px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:11px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:21px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;}
 
+/* ===== p62 — PHẠT PHIẾU HỐI GIAO / LẤY / TRẢ (CX) THEO AM + BƯU CỤC (đại nhân đặt 12/12/2026) =====
+   Nguồn: Metabase data-bi · dashboard [CX] Báo cáo quản lý đơn hàng SME · tab [CX-OE] Theo dõi phiếu HGLT · mục "Thống kê phiếu" (card 7239),
+   lọc Vùng XBG, Ngày tạo phiếu từ đầu tháng → hôm nay. File phat_phieu.json (KHÔNG có nguồn thấp hơn mà server đọc được → làm mới = trích lại từ Metabase). */
+async function buildPhatPhieuPage(){
+ const el=document.getElementById('p62'); if(!el)return;
+ const seq=(window._ppSeq=(window._ppSeq||0)+1);
+ const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const HEAD='<div class="page-header"><div class="page-title">🧾 Phạt phiếu hối giao / lấy / trả (CX) — theo AM &amp; Bưu Cục</div></div>';
+ try{
+  el.innerHTML=HEAD+'<div class="loading"><div class="spinner"></div><div class="loading-text">Đang đọc số liệu...</div></div>';
+  const r=await fetch('phat_phieu.json?t='+Date.now()); if(!r.ok)throw new Error('phat_phieu.json HTTP '+r.status);
+  const D=await r.json(); if(seq!==window._ppSeq)return;
+  window._PP=D; window._ppTinh=window._ppTinh||'';
+  ppRender();
+ }catch(e){ if(seq!==window._ppSeq)return; el.innerHTML=HEAD+'<div class="analysis-box">Không tải được dữ liệu phạt phiếu: '+esc(e&&e.message||e)+'</div>'; }
+}
+function ppSetTinh(t){window._ppTinh=t;ppRender();}
+function ppRender(){
+ const el=document.getElementById('p62'), D=window._PP; if(!el||!D)return;
+ const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const nf=n=>Math.round(n).toLocaleString('vi-VN'), fd=d=>String(d).split('-').reverse().join('/');
+ const pct=v=>(Math.round(v*1000)/10).toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';   // làm tròn 1 số lẻ như Metabase
+ const tinh=window._ppTinh||''; const rows=D.rows.filter(x=>!tinh||x.tinh===tinh);
+ const mk=()=>({bc:0,phieu:0,dat:0,phat:0,tien:0,cx:0});
+ const add=(o,x)=>{o.bc++;o.phieu+=x.phieu;o.dat+=Math.round(x.phieu*x.pctDat);o.phat+=x.biPhat;o.tien+=x.tienPhat;o.cx+=x.chuaXuLy;return o;};
+ const T=rows.reduce(add,mk()); const aM={}; rows.forEach(x=>{add(aM[x.am]||(aM[x.am]=Object.assign(mk(),{am:x.am,tinh:x.tinh})),x);});
+ const ams=Object.values(aM).sort((a,b)=>b.tien-a.tien||b.phat-a.phat);
+ const bcs=rows.map(x=>Object.assign({},x,{dat:Math.round(x.phieu*x.pctDat)})).sort((a,b)=>b.tienPhat-a.tienPhat||b.biPhat-a.biPhat);
+ const rate=(o)=>o.phieu?o.dat/o.phieu:0, prate=(p,n)=>n?p/n:0;
+ const age=Math.round((Date.now()-Date.parse(D.generatedAt))/60000);
+ const at=new Date(D.generatedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'});
+ const ageTxt=age>=120?Math.floor(age/60)+' giờ trước':age+' phút trước';
+ const kpi=(lb,v,col)=>`<div style="flex:1;min-width:150px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:11px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lb}</div><div style="font-size:20px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${v}</div></div>`;
+ const TH='style="background:#1F3864;color:#fff;padding:7px 10px;font-size:12px;font-weight:700;text-align:center;line-height:1.35;border:1px solid #fff"';
+ const TDL='text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;font-weight:600;';
+ const TDN='text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;min-width:78px;';
+ const maxTien=Math.max(1,...ams.map(a=>a.tien)), maxTienBc=Math.max(1,...bcs.map(b=>b.tienPhat));
+ const heat=(v,mx)=>v>0?`background:rgba(220,38,38,${(0.08+0.30*v/mx).toFixed(2)});color:#991B1B;font-weight:800;`:'color:#9CA3AF;';
+ const dash=v=>v===0?'–':nf(v);
+ const cell=(txt,sty)=>`<td style="${TDN}${sty||''}">${txt}</td>`;
+ const dat=(p)=>p>=0.9?'color:#15803D;font-weight:700;':p<0.8?'color:#B91C1C;font-weight:700;':'';
+ const tblAM=`<table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>STT</th><th ${TH}>AM</th><th ${TH}>Số BC</th><th ${TH}>Số phiếu</th><th ${TH}>% Xử lý đạt</th><th ${TH}>Số phiếu<br>bị phạt</th><th ${TH}>% phiếu<br>bị phạt</th><th ${TH}>Tiền phạt<br>tạm tính (đ)</th><th ${TH}>Phạt TB / phiếu<br>bị phạt (đ)</th><th ${TH}>Phiếu chưa<br>xử lý</th></tr></thead><tbody>`
+  +ams.map((a,i)=>`<tr style="background:${i%2?'#FAFAFA':'#fff'}">${cell(i+1,'color:var(--text-sub);')}<td style="${TDL}">${esc(a.am)}</td>${cell(a.bc)}${cell(nf(a.phieu))}${cell(pct(rate(a)),dat(rate(a)))}${cell(dash(a.phat))}${cell(a.phieu?pct(prate(a.phat,a.phieu)):'–')}${cell(a.tien?nf(a.tien):'–',heat(a.tien,maxTien))}${cell(a.phat?nf(a.tien/a.phat):'–')}${cell(dash(a.cx),a.cx?'color:#B45309;font-weight:700;':'')}</tr>`).join('')
+  +`<tr style="background:#DCE6F1;font-weight:800"><td style="${TDL}"></td><td style="${TDL}font-weight:800">TỔNG</td>${cell(T.bc)}${cell(nf(T.phieu))}${cell(pct(rate(T)))}${cell(nf(T.phat))}${cell(pct(prate(T.phat,T.phieu)))}${cell(nf(T.tien))}${cell(T.phat?nf(T.tien/T.phat):'–')}${cell(nf(T.cx))}</tr></tbody></table>`;
+ const tblBC=`<table style="border-collapse:collapse;display:inline-block"><thead><tr><th ${TH}>STT</th><th ${TH}>Bưu Cục</th><th ${TH}>AM</th><th ${TH}>Số phiếu</th><th ${TH}>% Xử lý đạt</th><th ${TH}>Số phiếu<br>bị phạt</th><th ${TH}>% phiếu<br>bị phạt</th><th ${TH}>Tiền phạt<br>tạm tính (đ)</th><th ${TH}>Phiếu chưa<br>xử lý</th></tr></thead><tbody>`
+  +bcs.map((b,i)=>{const pr=b.phieu?b.dat/b.phieu:0;return `<tr style="background:${i%2?'#FAFAFA':'#fff'}">${cell(i+1,'color:var(--text-sub);')}<td style="${TDL}">${esc(b.bc)}</td><td style="${TDL}font-weight:500">${esc(b.am)}</td>${cell(nf(b.phieu))}${cell(pct(pr),dat(pr))}${cell(dash(b.biPhat))}${cell(b.phieu?pct(prate(b.biPhat,b.phieu)):'–')}${cell(b.tienPhat?nf(b.tienPhat):'–',heat(b.tienPhat,maxTienBc))}${cell(dash(b.chuaXuLy),b.chuaXuLy?'color:#B45309;font-weight:700;':'')}</tr>`;}).join('')
+  +`<tr style="background:#DCE6F1;font-weight:800"><td style="${TDL}"></td><td style="${TDL}font-weight:800" colspan="2">TỔNG (${T.bc} BC)</td>${cell(nf(T.phieu))}${cell(pct(rate(T)))}${cell(nf(T.phat))}${cell(pct(prate(T.phat,T.phieu)))}${cell(nf(T.tien))}${cell(nf(T.cx))}</tr></tbody></table>`;
+ // Nhận định — mỗi ý 1 dòng
+ const L=[]; const scope=tinh?tinh:'Vùng (Lạng Sơn + Quảng Ninh)';
+ L.push(`• ${esc(scope)}, từ ${fd(D.from)} đến ${fd(D.to)}: <b>${nf(T.phieu)}</b> phiếu, % xử lý đạt <b>${pct(rate(T))}</b>; <b>${nf(T.phat)}</b> phiếu bị phạt (${pct(prate(T.phat,T.phieu))}) → tiền phạt tạm tính <b>${nf(T.tien)} đ</b>; còn <b>${nf(T.cx)}</b> phiếu chưa xử lý.`);
+ L.push(`• So với kỳ liền trước: <b>không có dữ liệu</b> (file mới chỉ có tháng hiện tại, chưa lưu lịch sử kỳ trước).`);
+ if(ams.length){const w=ams[0],b=ams.slice().sort((x,y)=>x.tien-y.tien||x.phat-y.phat)[0];
+  L.push(`• 🔴 AM bị phạt nhiều nhất: <b>${esc(w.am)}</b> — ${nf(w.tien)} đ (${nf(w.phat)} phiếu bị phạt, chiếm ${T.tien?pct(w.tien/T.tien):'0,0%'} tổng tiền phạt).`);
+  L.push(`• 🟢 AM bị phạt ít nhất: <b>${esc(b.am)}</b> — ${nf(b.tien)} đ (${nf(b.phat)} phiếu bị phạt).`);}
+ if(bcs.length){const t3=bcs.filter(x=>x.tienPhat>0).slice(0,3);
+  if(t3.length)L.push(`• 🔴 BC bị phạt nhiều nhất: ${t3.map(x=>`<b>${esc(x.bc)}</b> (${nf(x.tienPhat)} đ · ${nf(x.biPhat)} phiếu)`).join(' · ')}.`);
+  const lo=bcs.filter(x=>x.phieu>=5).slice().sort((x,y)=>x.pctDat-y.pctDat)[0]; if(lo)L.push(`• 🔴 BC có % xử lý đạt thấp nhất (từ 5 phiếu trở lên): <b>${esc(lo.bc)}</b> — ${pct(lo.dat/lo.phieu)} (${nf(lo.phieu)} phiếu).`);
+  const zero=bcs.filter(x=>x.biPhat===0).length; L.push(`• 🟢 ${nf(zero)}/${nf(bcs.length)} BC không bị phạt phiếu nào trong kỳ.`);}
+ const tb=(t,l)=>`<button onclick="ppSetTinh('${t}')" style="padding:5px 12px;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${tinh===t?'#1F3864':'var(--border)'};background:${tinh===t?'#1F3864':'#fff'};color:${tinh===t?'#fff':'inherit'}">${l}</button>`;
+ el.innerHTML=`<div class="page-header"><div class="page-title">🧾 Phạt phiếu hối giao / lấy / trả (CX) — theo AM &amp; Bưu Cục</div><div class="page-meta">
+   <span style="background:#EFF6FF;color:#1D4ED8;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Kỳ ${fd(D.from)} → ${fd(D.to)}</span>
+   <span style="background:${age>180?'#FEF3C7':'#DCFCE7'};color:${age>180?'#B45309':'#15803D'};padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">Số liệu Metabase lúc ${at} (${ageTxt})</span>
+   <button style="background:#fff;color:#16A34A;border:1px solid #16A34A;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="buildPhatPhieuPage()">🔄 Tải lại</button></div></div>
+  <div style="display:flex;gap:8px;margin:2px 0 4px;flex-wrap:wrap">${tb('','Cả vùng')}${tb('Lạng Sơn','Lạng Sơn')}${tb('Quảng Ninh','Quảng Ninh')}</div>
+  <div style="display:flex;gap:11px;flex-wrap:wrap;margin:12px 0">${kpi('Số phiếu',nf(T.phieu),'#2563EB')}${kpi('% Xử lý đạt',pct(rate(T)),'#16A34A')}${kpi('Phiếu bị phạt',nf(T.phat)+' ('+pct(prate(T.phat,T.phieu))+')','#EA580C')}${kpi('Tiền phạt tạm tính',nf(T.tien)+' đ','#DC2626')}${kpi('Phiếu chưa xử lý',nf(T.cx),'#B45309')}</div>
+  <div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">👤</div>Phạt phiếu theo AM (${ams.length} AM)</div></div><div class="table-wrap" style="overflow-x:auto">${tblAM}</div></div>
+  <div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏪</div>Phạt phiếu theo Bưu Cục (${bcs.length} BC — xếp theo tiền phạt giảm dần)</div></div><div class="table-wrap" style="overflow:auto;max-height:70vh">${tblBC}</div></div>
+  <div class="analysis-box" style="line-height:1.75">${L.join('<br>')}<br><span style="color:var(--text-sub)">• Nguồn: Metabase [CX] Báo cáo quản lý đơn hàng SME → mục Thống kê phiếu (lọc Vùng XBG, ngày tạo phiếu từ đầu tháng đến hôm nay). Số liệu là ảnh chụp tại thời điểm trích, chưa tự cập nhật theo giờ.</span></div>`;
+}
 /* ===== p61 — CHI TIẾT LƯƠNG HOA HỒNG - THƯỞNG - PHẠT THEO NHÂN VIÊN =====
    Nguồn: Looker "[HR] NVPTTT - Chi phí lương hoa hồng" → bảng C (xuất sang sheet HH_NV, 1 dòng = 1 NV × 1 ngày × 1 BC).
    Cột sheet: Khoi,Vung,MaBC,BuuCuc,NhanVien,Ngay(YYYYMMDD),DonLTC,DonGTC,DonGTBTT,LHH_LTC,LHH_GTC,LHH_GTBTT,PhatCS,PhatCheckin,DonGia,LuongDamBao,NgayCong
@@ -8132,6 +8203,8 @@ async function init(){
  buildTonLCPage().catch(e=>console.warn('Tồn LC - Tồn trả Shop:',e&&e.message||e));
  // p59 — Xuất file Backlog (Excel): Aging > 8 ngày + LC giao/trả > 36h + Trả shop > 48h (gtc_live.json.tonLCOrders + tab Aging> 5 Ngày)
  buildBacklogExportPage().catch(e=>console.warn('Xuất file Backlog:',e&&e.message||e));
+ // p62 — Phạt phiếu hối giao/lấy/trả (CX) theo AM + Bưu Cục (phat_phieu.json, nguồn Metabase mục Thống kê phiếu)
+ buildPhatPhieuPage().catch(e=>console.warn('Phạt phiếu HGLT:',e&&e.message||e));
  // p60 — Kho Chuyển Tiếp Quảng Ninh + Lạng Sơn (gtc_live.json.kct, quét 30' cùng hàng mới)
  buildKCTPage().catch(e=>console.warn('Kho Chuyển Tiếp:',e&&e.message||e));
  // p48/p49 — Báo Cáo 1 (cần giao) + Báo Cáo 2 (tồn đọng) ĐK·BG (realtime bcReport + sheet /api/bc-report-sheet)
