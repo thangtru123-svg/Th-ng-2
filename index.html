@@ -7523,9 +7523,9 @@ async function buildGTCRealtimePage(){
   (d.bc||[]).forEach(x=>{ const t=x.tts; x._t=(t&&!t.err&&t.chuaGan!=null)?{cg:(+t.chuaGan||0)+(+t.daGan||0),da:+t.daGan||0,gtc:+t.gtc||0}:null;
    const ht=(_hmBy[(x.bc||'').trim()]||{}).tts;   // Tồn N-1 + Mới ca 1/2/3 của TTS (hangMoi[].tts); valid=false (ngày đầu tích lũy) hoặc thiếu → null = "chưa có"
    x._tTon=(ht&&ht.tonN1!=null)?+ht.tonN1:null; x._tCa1=(ht&&ht.valid&&ht.ca1!=null)?+ht.ca1:null; x._tCa2=(ht&&ht.valid&&ht.ca2!=null)?+ht.ca2:null; x._tCa3=(ht&&ht.valid&&ht.ca3!=null)?+ht.ca3:null;
-   // Tổng cần giao KHÔNG tính hàng mới ca 3 (về sau 15h, giao ngày sau): trừ ca 3 khỏi (chưa gán + đã gán); thiếu số ca 3 → null (không bịa)
-   if(x._t){ if(x._tCa3==null) x._t=null; else x._t.cg=Math.max(0,x._t.cg-x._tCa3); }
-   x._tcg=(x.canGiao!=null&&x._ca3!=null)?Math.max(0,(+x.canGiao)-(+x._ca3)):null; });
+   // Tổng cần giao = Tồn N-1 + Mới ca 1 + Mới ca 2 (KHÔNG tính ca 3: về sau 15h, giao ngày sau). Thiếu 1 số → null "chưa có" (không bịa)
+   x._tcg=(x._ton!=null&&x._ca1!=null&&x._ca2!=null)?(x._ton+x._ca1+x._ca2):null;
+   if(x._t){ if(x._tTon==null||x._tCa1==null||x._tCa2==null) x._t=null; else x._t.cg=x._tTon+x._tCa1+x._tCa2; } });
   const _sumF=(arr,f)=>arr.reduce((s,x)=>s+(x[f]!=null?+x[f]:0),0);
   const _hasF=(arr,f)=>arr.some(x=>x[f]!=null);
   const _amMap={};
@@ -7546,7 +7546,7 @@ async function buildGTCRealtimePage(){
   const _scopeLbl=(window._ONLY_2T!==false)?('Lạng Sơn + Quảng Ninh · '+(d.bc?d.bc.length:0)+' BC'):('Toàn Vùng XBG · '+(d.bc?d.bc.length:0)+' BC');
   const upd=new Date(d.updatedAt);
   const updStr=isNaN(upd)?'—':upd.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'});
-  // Tổng cần giao = (Chưa gán + Đã gán) − hàng mới ca 3 (ca 3 về sau 15h, giao ngày sau → KHÔNG tính vào % ngày N; sửa 13/12)
+  // Tổng cần giao = Tồn N-1 + Mới ca 1 + Mới ca 2 (ca 3 về sau 15h, giao ngày sau → KHÔNG tính vào % ngày N; chốt lại 14/12 — bản 13/12 trừ ca 3 khỏi chưa gán+đã gán bị lệch)
   const _tcg=r=>(r._tcg!=null?+r._tcg:null);
   const _den=r=>_tcg(r);   // mẫu số % Gán & % GTC = Tổng cần giao (đã trừ ca 3)
   const _sortKey=r=>{const dn=_den(r);return dn?r.gtc/dn:-1;};   // xếp theo % GTC (gtc/(ca1+ca2)) giảm dần
@@ -7574,7 +7574,7 @@ async function buildGTCRealtimePage(){
   // Dòng TỔNG CỘNG (= số Vùng V) — không gắn data-grt để luôn hiện kể cả khi lọc tìm BC
   const amTot=`<tr style="background:#EEF2F7;font-weight:800"><td ${tdC}></td><td ${tdL}><b>TỔNG CỘNG (${am.length} AM)</b></td>${rowCells(V)}</tr>`;
   const bcTot=`<tr style="background:#EEF2F7;font-weight:800"><td ${tdC}></td><td ${tdL}><b>TỔNG CỘNG (${bc.length} BC)</b></td><td ${tdL}></td>${rowCells(V)}</tr>`;
-  const _colHead=`<th ${TH}>Tồn N-1</th><th ${TH}>Mới ca 1<br><span style="font-weight:500;font-size:10px">0h→9h</span></th><th ${TH}>Mới ca 2<br><span style="font-weight:500;font-size:10px">9h→15h</span></th><th ${TH3}>Mới ca 3<br><span style="font-weight:500;font-size:10px">15h→24h · TK</span></th><th ${TH}>Tổng cần giao<br><span style="font-weight:500;font-size:10px">chưa gán + đã gán − ca 3</span></th><th ${TH}>Đã gán</th><th ${TH}>% Gán<br><span style="font-weight:500;font-size:10px">/ tổng cần giao</span></th><th ${TH}>GTC</th><th ${TH}>% GTC<br><span style="font-weight:500;font-size:10px">/ tổng cần giao</span></th>`;
+  const _colHead=`<th ${TH}>Tồn N-1</th><th ${TH}>Mới ca 1<br><span style="font-weight:500;font-size:10px">0h→9h</span></th><th ${TH}>Mới ca 2<br><span style="font-weight:500;font-size:10px">9h→15h</span></th><th ${TH3}>Mới ca 3<br><span style="font-weight:500;font-size:10px">15h→24h · TK</span></th><th ${TH}>Tổng cần giao<br><span style="font-weight:500;font-size:10px">tồn N-1 + ca 1 + ca 2</span></th><th ${TH}>Đã gán</th><th ${TH}>% Gán<br><span style="font-weight:500;font-size:10px">/ tổng cần giao</span></th><th ${TH}>GTC</th><th ${TH}>% GTC<br><span style="font-weight:500;font-size:10px">/ tổng cần giao</span></th>`;
   // ===== Bảng TTS (đơn mã VNGH — TikTok Shop) song song với bảng Tổng: cùng thứ tự dòng để đối chiếu =====
   const _tcell=(x,extra)=>`<td style="text-align:center;padding:6px 5px;font-size:12.5px;border:1px solid #CBD5E1;white-space:nowrap;${extra||''}">${x}</td>`;
   const tCells=r=>{ const t=r._t;
@@ -7595,7 +7595,7 @@ async function buildGTCRealtimePage(){
     </div>
    </div>
    <div class="kpis" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
-    ${kpi('Tổng cần giao',(_tcg(V)==null?_na:_grtVN(_tcg(V))+' đơn'),'Chưa gán '+_grtVN((_tcg(V)||0)-(+V.daGan||0))+' + Đã gán '+_grtVN(V.daGan)+' (đã trừ ca 3) · '+_scopeLbl,'#1F3864')}
+    ${kpi('Tổng cần giao',(_tcg(V)==null?_na:_grtVN(_tcg(V))+' đơn'),'Tồn N-1 '+_grtVN(V._ton)+' + Ca 1 '+_grtVN(V._ca1)+' + Ca 2 '+_grtVN(V._ca2)+' · '+_scopeLbl,'#1F3864')}
     ${kpi('Tổng đơn đã gán',_grtVN(V.daGan)+' đơn','% Gán '+_pG(V.daGan,_den(V))+' (đã gán / tổng cần giao) · Chuyến tạo trong ngày','#C8461A')}
     ${kpi('Tổng đơn GTC',_grtVN(V.gtc)+' đơn','% GTC '+_pD(V.gtc,_den(V))+' (GTC / tổng cần giao)','#DC2626')}
     ${kpi('Hàng mới ca 3 (tham khảo)',(V._ca3==null?_na:_grtVN(V._ca3)+' đơn'),'15h→24h · không tính vào % ngày N','#64748B')}
@@ -7639,12 +7639,12 @@ async function buildGTCRealtimePage(){
     <b>Cách tính:</b><br>
     • <b>Hàng tồn N-1</b> = đơn Giao + Ưu tiên giao ở mốc tuổi hàng ≥ 6–12h, <b>chụp cứng lúc ~7h sáng</b> rồi giữ nguyên cả ngày.<br>
     • <b>Hàng mới ca 1 / ca 2 / ca 3</b> = đơn mới về (mốc 0–6h, cộng dồn theo mã) <b>chốt lần lượt lúc 9h / 15h / 24h</b>; mỗi ca chạy realtime trong khung giờ của nó rồi đứng yên. Ca 1 = đến 9h · Ca 2 = 9h→15h · Ca 3 = 15h→24h (<i>tham khảo, không tính vào % ngày N</i>).<br>
-    • <b>Tổng cần giao</b> = Chưa gán + Đã gán − <b>Mới ca 3</b> (hàng về sau 15h giao ngày sau nên KHÔNG tính vào ngày N; ca 3 chỉ hiển thị tham khảo). Nếu BC thiếu số ca 3 thì ghi "chưa có", không bịa.<br>
-    • <b>% Gán</b> chặn trần <b>99,9%</b>: BC lấy cả đơn ca 3 gán vào chuyến thì Đã gán có thể lớn hơn Tổng cần giao (đã trừ ca 3) → vẫn hiển thị tối đa 99,9%.<br>
+    • <b>Tổng cần giao</b> = <b>Tồn N-1 + Mới ca 1 + Mới ca 2</b> (hàng mới ca 3 về sau 15h giao ngày sau nên KHÔNG tính vào ngày N; chỉ hiển thị tham khảo). BC thiếu 1 trong 3 số thì ghi "chưa có", không bịa.<br>
+    • <b>% Gán</b> chặn trần <b>99,9%</b>: BC lấy cả đơn ca 3 gán vào chuyến thì Đã gán có thể lớn hơn Tổng cần giao (không có ca 3) → vẫn hiển thị tối đa 99,9%.<br>
     • <b>% Gán</b> = Đã gán ÷ Tổng cần giao · <b>% GTC</b> = GTC ÷ Tổng cần giao (luôn ≤ 100%).<br>
     • <b>Tồn N-1 / Mới ca 1-2-3</b> = cơ cấu hàng theo giờ về (tham khảo); đo bằng snapshot tuổi hàng nên có thể lệch nhẹ vài đơn so với Tổng cần giao (đếm theo chuyến).<br>
     • <b>Đã gán</b> = đơn gán vào chuyến tạo hôm nay · <b>GTC</b> = đơn giao thành công (DELIVER, isSucceeded) của chuyến tạo hôm nay.<br>
-    • <b>Bảng Đơn TTS</b> (bên phải, cùng thứ tự dòng với bảng Tổng) = đơn TikTok Shop (mã VNGH), cùng cách tính các cột như bảng Tổng: <b>Tổng cần giao</b> = TTS chưa gán + TTS đã gán − ca 3 TTS · <b>Đã gán / GTC</b> = đơn TTS trong chuyến giao tạo hôm nay · <b>Tồn N-1 / Mới ca 1-2-3</b> = tồn đầu ngày chụp 7h và hàng mới TTS cộng dồn theo mã, chốt 9h/15h/24h. Cột Tồn/Mới ca của TTS bắt đầu tích lũy từ 16/11 ~20h nên <b>ngày 16/11 ghi "chưa có"</b>, từ 17/11 đủ số. † = AM có BC chưa quét được số TTS (không tính vào tổng).<br>
+    • <b>Bảng Đơn TTS</b> (bên phải, cùng thứ tự dòng với bảng Tổng) = đơn TikTok Shop (mã VNGH), cùng cách tính các cột như bảng Tổng: <b>Tổng cần giao</b> = Tồn N-1 TTS + Mới ca 1 + Mới ca 2 TTS · <b>Đã gán / GTC</b> = đơn TTS trong chuyến giao tạo hôm nay · <b>Tồn N-1 / Mới ca 1-2-3</b> = tồn đầu ngày chụp 7h và hàng mới TTS cộng dồn theo mã, chốt 9h/15h/24h. Cột Tồn/Mới ca của TTS bắt đầu tích lũy từ 16/11 ~20h nên <b>ngày 16/11 ghi "chưa có"</b>, từ 17/11 đủ số. † = AM có BC chưa quét được số TTS (không tính vào tổng).<br>
     • Realtime qua nhanh.ghn.vn, Action quét 30'/lần (mốc chốt lệch ~±30'). Ca 1/2/3 chỉ đủ chuẩn từ ngày triển khai trở đi; ô "chưa có" = nhịp quét chưa sinh đủ dữ liệu.
    </div>`;
   _grtRenderHan().catch(()=>{});
