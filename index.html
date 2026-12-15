@@ -5760,15 +5760,22 @@ async function buildTinhHinhBCPage(){
     db:dbMap[k]||null, pgan:A.pgan, nvList:nv1.map(o=>({name:nm(o.nv),gtc:o.gtc,gan:o.gan})),
     low:low?{name:nm(low.nv),gtc:low.gtc,gan:low.gan}:null, send:A.pg<TINHHINH_NGUONG});
   });
-  window._TINHHINH={day:latest,rows};
+  // Đại nhân chốt 15/12: không có BC nào < ngưỡng → bắn TOP 3 BC có %GTC Total N-1 thấp nhất trong 10 BC của chị Thư (đánh dấu fb)
+  let fallback=false;
+  if(!rows.some(r=>!r.noData&&r.send)){
+   const worst=rows.filter(r=>!r.noData&&r.pg!=null).sort((a,b)=>a.pg-b.pg).slice(0,3);
+   worst.forEach(r=>{r.send=true;r.fb=true;});
+   fallback=worst.length>0;
+  }
+  window._TINHHINH={day:latest,rows,fallback};
   // ── render ──
   const fD=iso=>{if(!iso)return'—';const p=iso.split('-');return p.length===3?`${p[2]}/${p[1]}`:iso;};
   const pc=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
   const vn=v=>Math.round(v).toLocaleString('vi-VN');
   const nSend=rows.filter(r=>r.send).length;
   const kpi=(l,v,c)=>`<div style="flex:1;min-width:140px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${c};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${l}</div><div style="font-size:26px;font-weight:800;color:${c};line-height:1.1;margin-top:3px">${v}</div></div>`;
-  let h=`<div class="page-header"><div class="page-title">📋 Tình hình Bưu Cục (N-1)</div><div class="page-meta"><span class="tag tag-orange">📅 N-1 = ${fD(latest)}</span><span class="tag" style="background:#FEE2E2;color:#B91C1C;font-weight:700">Chỉ bắn BC có %GTC Total &lt; ${TINHHINH_NGUONG}% (bấm tay khi không có BC nào &lt; ${TINHHINH_NGUONG}% → bắn toàn bộ)</span><button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="buildTinhHinhBCPage()">🔄 Tải lại</button><button class="tg-inpage-btn" onclick="sendTinhHinhBCToTelegram(this)">📤 Bắn TG @anhthuvu123</button></div></div>`;
-  h+=`<div style="display:flex;gap:11px;flex-wrap:wrap;margin-bottom:16px">${kpi('BC theo dõi',rows.length,'#1F3864')}${kpi('Sẽ bắn (&lt;'+TINHHINH_NGUONG+'%)',nSend,'var(--red)')}${kpi('Không bắn (≥'+TINHHINH_NGUONG+'%)',rows.length-nSend,'#16A34A')}</div>`;
+  let h=`<div class="page-header"><div class="page-title">📋 Tình hình Bưu Cục (N-1)</div><div class="page-meta"><span class="tag tag-orange">📅 N-1 = ${fD(latest)}</span><span class="tag" style="background:#FEE2E2;color:#B91C1C;font-weight:700">Chỉ bắn BC có %GTC Total &lt; ${TINHHINH_NGUONG}% · nếu không có BC nào &lt; ${TINHHINH_NGUONG}% → bắn TOP 3 BC tệ nhất</span><button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="buildTinhHinhBCPage()">🔄 Tải lại</button><button class="tg-inpage-btn" onclick="sendTinhHinhBCToTelegram(this)">📤 Bắn TG @anhthuvu123</button></div></div>`;
+  h+=`<div style="display:flex;gap:11px;flex-wrap:wrap;margin-bottom:16px">${kpi('BC theo dõi',rows.length,'#1F3864')}${kpi(fallback?'Sẽ bắn (Top 3 tệ nhất)':'Sẽ bắn (&lt;'+TINHHINH_NGUONG+'%)',nSend,'var(--red)')}${kpi(fallback?'Không bắn':'Không bắn (≥'+TINHHINH_NGUONG+'%)',rows.length-nSend,'#16A34A')}</div>`;
   h+=_tvPanelHtml();
   const line=(l,v)=>`<div style="padding:5px 0;border-bottom:1px dashed var(--border);font-size:13px;line-height:1.5"><span style="color:var(--text-sub)">• ${l}:</span> ${v}</div>`;
   const fill='<span style="color:#9CA3AF;font-style:italic">( Tự điền )</span>';
@@ -5779,7 +5786,7 @@ async function buildTinhHinhBCPage(){
    const cmp=dlt==null?'không có dữ liệu ngày N-2':`<b style="color:${dlt<0?'#B91C1C':'#16A34A'}">${dlt<0?'Giảm':'Tăng'} ${Math.abs(dlt).toFixed(1).replace('.',',')}%</b> (${pc(r.pg)} so với ${pc(r.pgPrev)} ngày ${fD(r.d0)})`;
    const nvBd=r.nvPrev==null?'':` · N-2: ${r.nvPrev} NV (${r.nv-r.nvPrev>=0?'+':''}${r.nv-r.nvPrev})`;
    h+=`<div class="card" style="padding:14px 16px;border-left:4px solid ${r.send?'var(--red)':'#16A34A'}">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><div style="font-weight:800;font-size:15px;color:#1F3864">${esc(r.bc)}</div><span style="font-size:11px;font-weight:800;border-radius:20px;padding:2px 10px;${r.send?'background:#FEE2E2;color:#B91C1C':'background:#DCFCE7;color:#166534'}">${r.send?'SẼ BẮN':'KHÔNG BẮN'} · %GTC ${pc(r.pg)}</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><div style="font-weight:800;font-size:15px;color:#1F3864">${esc(r.bc)}</div><span style="font-size:11px;font-weight:800;border-radius:20px;padding:2px 10px;${r.send?'background:#FEE2E2;color:#B91C1C':'background:#DCFCE7;color:#166534'}">${r.send?(r.fb?'SẼ BẮN (TOP 3 TỆ NHẤT)':'SẼ BẮN'):'KHÔNG BẮN'} · %GTC ${pc(r.pg)}</span></div>
     ${line('Tổng đơn cần giao','<b>'+vn(r.vol)+' đơn</b>')}
     ${line('NS TB / nhân viên ngày N-1',r.ns==null?'không có dữ liệu':'<b>'+vn(r.ns)+' đơn</b>')}
     ${line('Vol đơn GTC ngày N-1','<b>'+vn(r.gtc)+' đơn</b>')}
@@ -5918,7 +5925,8 @@ function _tvTin2Msgs(rows){
    +`• NV năng suất thấp nhất: ${r.low?_tvEsc(r.low.name)+' — GTC '+_tvVn(r.low.gtc)+' đơn (gán '+_tvVn(r.low.gan)+' đơn)':'không có dữ liệu'}\n`
    +ganL+nsGap+deep;
  });
- const header=`<b>Báo cáo năng suất 10h ngày ${_tvToday()}</b>\n• Năng suất mục tiêu: ${TV_NS_MUCTIEU}đ/NV\n• BC có tỉ lệ GTC &lt;${TINHHINH_NGUONG}%:`;
+ const fb=list.every(r=>r.fb);
+ const header=`<b>Báo cáo năng suất 10h ngày ${_tvToday()}</b>\n• Năng suất mục tiêu: ${TV_NS_MUCTIEU}đ/NV\n`+(fb?`• Không có BC nào có tỉ lệ GTC &lt;${TINHHINH_NGUONG}% — Top ${list.length} BC có %GTC thấp nhất:`:`• BC có tỉ lệ GTC &lt;${TINHHINH_NGUONG}%:`);
  return _tvChunk(header,blocks);
 }
 async function _tvSendMsgs(msgs,chatId){
@@ -5948,7 +5956,7 @@ async function sendTin2ThuVu(btn,silent,chatId){
   if(!window._TINHHINH)await buildTinhHinhBCPage();
   if(!window._TINHHINH)throw new Error('chưa tải xong dữ liệu Tình hình BC');
   const msgs=_tvTin2Msgs(window._TINHHINH.rows);
-  if(!msgs.length){if(silent)return {ok:true,n:0}; alert('Không có BC nào có %GTC N-1 < '+TINHHINH_NGUONG+'% — không bắn Tin 2.');return {ok:true,n:0};}
+  if(!msgs.length){if(silent)return {ok:true,n:0}; alert('Không có dữ liệu BC nào — không bắn Tin 2.');return {ok:true,n:0};}
   await _tvSendMsgs(msgs,dest);
   const n=window._TINHHINH.rows.filter(r=>!r.noData&&r.send).length;
   if(!silent)alert('✅ Đã bắn Tin 2 ('+n+' BC, '+msgs.length+' tin) cho '+(dest===TG_ANHTHU_ID?'@anhthuvu123':'@thangvohinh (gửi thử)')+'.');
@@ -5965,7 +5973,7 @@ async function previewTinThuVu(which,btn){
   if(which===1)msgs=_tvTin1Msgs(await _tvLoadTop10());
   else{ if(!window._TINHHINH)await buildTinhHinhBCPage(); msgs=_tvTin2Msgs(window._TINHHINH&&window._TINHHINH.rows); }
   const plain=t=>t.replace(/<\/?b>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
-  box.textContent=msgs.length?msgs.map((m,i)=>(msgs.length>1?`──── tin ${i+1}/${msgs.length} ────\n`:'')+plain(m)).join('\n\n'):(which===1?'Không có BC diện chị Thư nào nằm trong 10 BC GTC N-1 thấp nhất Vùng → Tin 1 sẽ không được bắn.':'Không có BC nào có %GTC N-1 < '+TINHHINH_NGUONG+'% → Tin 2 sẽ không được bắn.');
+  box.textContent=msgs.length?msgs.map((m,i)=>(msgs.length>1?`──── tin ${i+1}/${msgs.length} ────\n`:'')+plain(m)).join('\n\n'):(which===1?'Không có BC diện chị Thư nào nằm trong 10 BC GTC N-1 thấp nhất Vùng → Tin 1 sẽ không được bắn.':'Không có dữ liệu BC nào → Tin 2 sẽ không được bắn.');
   box.style.display='block';
  }catch(e){ box.textContent='Lỗi: '+(e&&e.message||e); box.style.display='block'; }
  finally{ if(btn){btn.disabled=false;btn.textContent=_t;} }
@@ -5983,7 +5991,7 @@ function _tvPanelHtml(){
  </div>`;
  return `<div style="margin:0 0 16px"><div style="font-weight:800;color:var(--orange-dark);margin-bottom:8px">📨 2 tin gửi Thư Vũ — thay các tin p51 riêng lẻ trong "Bắn tất cả"</div>
   <div style="display:flex;gap:14px;flex-wrap:wrap">${card(1,'Tin 1 — BÁO CÁO GTC 9H','Lấy 10 BC có %GTC Total N-1 thấp nhất cả Vùng, chỉ giữ BC diện chị Thư quản lý; định biên nhân sự (đi làm/hiện có, còn thiếu) tự tính, nguyên nhân + phương án để trống cho chị tự điền.')}
-  ${card(2,'Tin 2 — Báo cáo năng suất 10h','BC diện chị Thư có %GTC N-1 &lt; '+TINHHINH_NGUONG+'%, gộp 1 tin đánh số: NS so mục tiêu '+TV_NS_MUCTIEU+'đ/NV, %Gán, NV thấp nhất, điều kiện đạt '+TINHHINH_NGUONG+'%, NV giao kém.')}</div></div>`;
+  ${card(2,'Tin 2 — Báo cáo năng suất 10h','BC diện chị Thư có %GTC N-1 &lt; '+TINHHINH_NGUONG+'% (không có BC nào &lt; '+TINHHINH_NGUONG+'% → Top 3 BC tệ nhất), gộp 1 tin đánh số: NS so mục tiêu '+TV_NS_MUCTIEU+'đ/NV, %Gán, NV thấp nhất, điều kiện đạt '+TINHHINH_NGUONG+'%, NV giao kém.')}</div></div>`;
 }
 /* ===== p52 — BÁO CÁO HÀNG VỀ REALTIME (Lạng Sơn + Quảng Ninh) =====
    Volume hàng mới theo ngày của TUẦN HIỆN TẠI (T2→CN) + cột TB tuần N-1.
