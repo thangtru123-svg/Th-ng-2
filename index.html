@@ -338,7 +338,7 @@ const TG_TOKEN   = '7471088067:AAGje2KrjUTzlkIiU05h1bm21IUkB0J2J0s';
 const TG_AGING_CHAT   = -1003802272887;
 const TG_AGING_THREAD = 4; // topic "Aging/ Backlog"
 const TG_VH_THREAD   = 5; // topic "Vận hành chung"
-const TG_FD_THREAD   = 8250; // topic "FD - Mục tiêu toàn vùng 8%"
+const TG_FD_THREAD   = 8250; // topic "FD - Mục tiêu toàn vùng 7%"
 const TG_PICKUP_THREAD = 7; // topic "Pickup / Luân chuyển"
 const TG_TTS_THREAD   = 3; // topic "TTS - Vận hành"
 const TG_VANDE_THREAD = null; // topic "Vấn đề chung" = General topic → gửi KHÔNG kèm thread (thread 1 báo "not found")
@@ -1265,7 +1265,7 @@ function buildFDDayTable(sheetArr,labels,dates,nameLabel,gtcMap,amMap,nameFilter
 /* ===== p39 — TỈ LỆ TRẢ - AM - BƯU CỤC (target theo BC ổn định / bất ổn) ===== */
 // Target FD (%): BC không bất ổn (ổn định) vs BC bất ổn. Vượt target = tô đỏ, đạt = tô xanh.
 const FD_TARGET={
- stable:{Total:8, SME:8, TTS:6.5, Shopee:7},
+ stable:{Total:7, SME:8, TTS:6.5, Shopee:7},
  unstable:{Total:12, SME:13, TTS:9, Shopee:9}
 };
 const FD_TGT_BC={'(HPH) Phù Liễn':{Total:9,SME:9,TTS:6,Shopee:7},'(HPH) An Hải':{Total:10,SME:12,TTS:7,Shopee:7},'(HPH) Đông Hải':{Total:9,SME:12,TTS:7,Shopee:6},'(HPH) Cát Hải':{Total:8,SME:11,TTS:2.95,Shopee:6},'(HPH) Ngô Quyền':{Total:7.31,SME:9,TTS:3.07,Shopee:4.1},'(HPH) Hồng Bàng':{Total:6.4,SME:9,TTS:4.19,Shopee:3.93},'(QNI) Hạ Long':{Total:9,SME:11,TTS:7,Shopee:7},'(QNI) Móng Cái 1':{Total:6.4,SME:6.5,TTS:4.77,Shopee:7.23},'(QNI) Quảng Yên':{Total:9,SME:12,TTS:7,Shopee:7},'(QNI) Uông Bí':{Total:9,SME:12,TTS:6,Shopee:6},'(QNI) Đông Triều':{Total:5.23,SME:8,TTS:3.79,Shopee:3.29},'(QNI) Mạo Khê':{Total:5.07,SME:7,TTS:4.38,Shopee:2.92},'(QNI) Cô Tô 1':{Total:9,SME:12,TTS:7,Shopee:7},'(QNI) Vân Đồn 1':{Total:7.5,SME:11,TTS:6.26,Shopee:6.45},'(QNI) Quang Hanh':{Total:7.58,SME:11,TTS:5.06,Shopee:6.15},'(QNI) Cửa Ông 1':{Total:5.91,SME:8,TTS:4.44,Shopee:4.55},'(QNI) Cửa Ông 2':{Total:5.9,SME:9,TTS:3.27,Shopee:4.63},'(BGI) Tân Yên':{Total:9,SME:12,TTS:7,Shopee:7},'(BGI) Nhã Nam':{Total:9,SME:12,TTS:7,Shopee:7},'(BGI) Việt Yên':{Total:9,SME:12,TTS:7,Shopee:7},'(BGI) Đa Mai':{Total:9,SME:10,TTS:7,Shopee:3},'(BGI) Lạng Giang':{Total:9,SME:12,TTS:7,Shopee:7},'(BGI) Hiệp Hòa':{Total:9,SME:12,TTS:6,Shopee:7},'(BGI) Xuân Cẩm':{Total:9,SME:12,TTS:7,Shopee:7},'(BGI) Kép':{Total:6.5,SME:9,TTS:4.03,Shopee:5.65},'(QNI) Việt Hưng':{Total:7.5,SME:11,TTS:6.33,Shopee:5.24},'(QNI) Hoành Bồ':{Total:7.54,SME:9,TTS:5.75,Shopee:7.4},'(HDU) Phú Thái':{Total:9,SME:12,TTS:7,Shopee:7},'(HDU) Chu Văn An':{Total:9,SME:12,TTS:7,Shopee:7},'(HDU) Nam An Phụ':{Total:9,SME:12,TTS:7,Shopee:7},'(HDU) Phạm Sư Mạnh':{Total:5.64,SME:8,TTS:3.88,Shopee:4.35},'(HPH) Hải An 1':{Total:10,SME:12,TTS:7,Shopee:7},'(HPH) Hải An 2':{Total:9,SME:12,TTS:7,Shopee:7},'(BNI) Yên Trung':{Total:9,SME:12,TTS:7,Shopee:7},'(BNI) Đồng Nguyên':{Total:9,SME:12,TTS:7,Shopee:7},'(BNI) Vũ Ninh':{Total:9,SME:12,TTS:7,Shopee:7},'(BNI) Yên Phong':{Total:9,SME:12,TTS:7,Shopee:7},'(BNI) Đại Đồng':{Total:9,SME:12,TTS:7,Shopee:7},'(BNI) Từ Sơn':{Total:7.5,SME:11,TTS:5.34,Shopee:6.38},'(BNI) Võ Cường':{Total:7.5,SME:11,TTS:5.18,Shopee:6.74},'(HPH) Hồng An':{Total:9,SME:12,TTS:7,Shopee:7},'(HPH) An Phong':{Total:9,SME:12,TTS:7,Shopee:7},'(LSO) Hữu Lũng':{Total:9,SME:12,TTS:7,Shopee:7},'(LSO) Chi Lăng':{Total:7.63,SME:8.5,TTS:5.59,Shopee:7.87},'(LSO) Tam Thanh':{Total:7.41,SME:9,TTS:5.27,Shopee:6.64},'(LSO) Đông Kinh':{Total:6.13,SME:8,TTS:3.22,Shopee:6.35},'(HPH) Lưu Kiếm':{Total:9,SME:12,TTS:7,Shopee:7},'(HPH) Thủy Nguyên':{Total:9,SME:12,TTS:7,Shopee:7},'(HPH) Bạch Đằng':{Total:9.08,SME:11,TTS:6,Shopee:8.22},'(HPH) Kiến An':{Total:7.29,SME:9,TTS:5.57,Shopee:5.72},'(BNI) Nam Sơn':{Total:9,SME:12,TTS:7,Shopee:7},'(BNI) Đào Viên':{Total:9,SME:12,TTS:6,Shopee:7},'(BNI) Phương Liễu':{Total:9,SME:11,TTS:6.5,Shopee:7},'(BNI) Phật Tích':{Total:8,SME:11,TTS:5.88,Shopee:8.04},'(QNI) Quảng Hà':{Total:9,SME:12,TTS:7,Shopee:7},'(QNI) Bình Liêu':{Total:7.32,SME:8,TTS:5.2,Shopee:7},'(QNI) Tiên Yên':{Total:6.48,SME:9,TTS:4.47,Shopee:5.21},'(QNI) Ba Chẽ':{Total:5.89,SME:5,TTS:4.04,Shopee:7},'(QNI) Đầm Hà':{Total:5.86,SME:7,TTS:4.64,Shopee:5.85},'(BNI) Trung Chính':{Total:8,SME:12,TTS:5,Shopee:7},'(HDU) Kẻ Sặt':{Total:9,SME:12,TTS:7,Shopee:7},'(BNI) Thuận Thành 2':{Total:9,SME:12,TTS:7,Shopee:7},'(BNI) Thuận Thành':{Total:9,SME:11,TTS:7,Shopee:7},'(BNI) Gia Bình':{Total:7.5,SME:11,TTS:5.28,Shopee:5.82},'(BGI) Trường Sơn':{Total:9,SME:12,TTS:7,Shopee:7},'(BGI) Lục Nam':{Total:9,SME:12,TTS:6,Shopee:7},'(BGI) Chũ':{Total:9,SME:12,TTS:7,Shopee:7},'(BGI) Sơn Động':{Total:6.49,SME:9,TTS:3.68,Shopee:5.92},'(HDU) Tứ Minh':{Total:10,SME:12,TTS:7,Shopee:7},'(HDU) Cẩm Giang':{Total:9,SME:12,TTS:7,Shopee:7},'(HDU) Nam Sách':{Total:9,SME:12,TTS:5,Shopee:6},'(HDU) Ninh Giang':{Total:6.27,SME:9,TTS:3.97,Shopee:5.65},'(HDU) Thanh Miện':{Total:5.55,SME:8,TTS:2.71,Shopee:5.7},'(BGI) Nếnh':{Total:9.5,SME:12,TTS:7.5,Shopee:7},'(BGI) Yên Thế':{Total:9,SME:12,TTS:6,Shopee:7},'(BGI) Bố Hạ':{Total:6.89,SME:9,TTS:5.99,Shopee:4.76},'(BGI) Yên Dũng':{Total:10,SME:12,TTS:7,Shopee:7},'(BGI) Bắc Giang':{Total:10,SME:12,TTS:7,Shopee:7},'(HDU) Tân Hưng':{Total:9,SME:12,TTS:7,Shopee:7},'(HDU) Tứ Kỳ':{Total:9,SME:12,TTS:7,Shopee:7},'(HDU) Thanh Hà':{Total:9,SME:12,TTS:7,Shopee:7},'(HDU) Thành Đông':{Total:9,SME:12,TTS:7.5,Shopee:6},'(HDU) Gia Lộc':{Total:7.09,SME:9,TTS:4.22,Shopee:6.84},'(LSO) Thất Khê':{Total:9,SME:12,TTS:7,Shopee:7},'(LSO) Lộc Bình':{Total:9,SME:11,TTS:6.5,Shopee:7},'(LSO) Bắc Sơn':{Total:7.5,SME:8.65,TTS:5.8,Shopee:7},'(LSO) Na Sầm':{Total:7.8,SME:9,TTS:4.86,Shopee:7},'(LSO) Bình Gia':{Total:7.38,SME:9,TTS:3.11,Shopee:7.45},'(LSO) Đình Lập':{Total:7.31,SME:8,TTS:4.21,Shopee:7},'(LSO) Đồng Đăng':{Total:5.84,SME:6,TTS:4.89,Shopee:6.69},'(QNI) Cao Xanh':{Total:9,SME:12,TTS:7,Shopee:7},'(QNI) Hồng Gai':{Total:9,SME:12,TTS:7,Shopee:7},'(HPH) Nam Đồ Sơn':{Total:9,SME:12,TTS:7,Shopee:7},'(HPH) Gia Viên':{Total:9,SME:12,TTS:7,Shopee:7},'(HPH) Kiến Hưng':{Total:9,SME:12,TTS:7,Shopee:7},'(HPH) An Lão':{Total:9,SME:12,TTS:6,Shopee:7},'(HPH) Dương Kinh':{Total:9,SME:12,TTS:7,Shopee:7},'(HPH) Vĩnh Bảo':{Total:7.85,SME:11,TTS:5.01,Shopee:6.31},'(HPH) Tân Minh':{Total:7.14,SME:9,TTS:4.03,Shopee:7.1},'(HPH) An Biên 3':{Total:4.17,SME:7,TTS:2.82,Shopee:2.79},'(HPH) An Biên 2':{Total:3.51,SME:5.5,TTS:1.96,Shopee:1.97}};
@@ -1280,7 +1280,7 @@ function buildFDByAMPage(fd){
   <div class="page-meta"><span class="tag tag-orange">👤 Mỗi AM một bảng · chi tiết Bưu Cục · sắp theo tỉ lệ trả cao → thấp</span></div>
  </div>
  <div class="date-filter-bar"><label>Ngày:</label><select id="fdAmbc_d" onchange="renderFDByAM()">${mkOpts(allD[0])}</select>
-  <span style="font-size:12px;color:var(--text-sub);margin-left:10px">Target ổn định: Total 8% · SME 8% · TTS 6,5% · Shopee 7% &nbsp;|&nbsp; Target bất ổn: Total 12% · SME 13% · TTS 9% · Shopee 9%</span></div>
+  <span style="font-size:12px;color:var(--text-sub);margin-left:10px">Target ổn định: Total 7% · SME 8% · TTS 6,5% · Shopee 7% &nbsp;|&nbsp; Target bất ổn: Total 12% · SME 13% · TTS 9% · Shopee 9%</span></div>
  <div id="fdAmbcBody"><div class="loading"><div class="spinner"></div></div></div>`;
 }
 function renderFDByAM(){
@@ -2491,8 +2491,8 @@ async function _fdSendWeekOverview(){
   <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px">${box('Total')}${box('SME')}${box('TTS')}${box('Shopee')}</div>
   <div style="margin-top:14px;font-size:13px;line-height:1.9;color:#1e293b">
    • Số Bưu Cục VƯỢT target Total tuần ${latestWk}: <b style="color:#DC2626">${over}/${tot}</b> (bất ổn ${overBO} · ổn định ${overOD}).<br>
-   • Target ổn định: Total ≤8% · SME ≤8% · TTS &lt;6,5% · Shopee &lt;7%. &nbsp; Target bất ổn: Total &lt;12% · SME ≤13% · TTS &lt;9% · Shopee &lt;9%.<br>
-   • Toàn Vùng Total tuần ${latestWk}: <b>${P(gT)}</b>${gT!=null?(gT>8?` — cao hơn mốc 8% <b style="color:#DC2626">${(gT-8).toFixed(2)}%</b>.`:` — đạt mốc 8%.`):''}
+   • Target ổn định: Total ≤7% · SME ≤8% · TTS &lt;6,5% · Shopee &lt;7%. &nbsp; Target bất ổn: Total &lt;12% · SME ≤13% · TTS &lt;9% · Shopee &lt;9%.<br>
+   • Toàn Vùng Total tuần ${latestWk}: <b>${P(gT)}</b>${gT!=null?(gT>7?` — cao hơn mốc 7% <b style="color:#DC2626">${(gT-7).toFixed(2)}%</b>.`:` — đạt mốc 7%.`):''}
   </div></div>`;
  const tmp=document.createElement('div');tmp.id='tg-fdwk-tmp';tmp.style.cssText='position:fixed;top:-9999px;left:0;z-index:-1;background:#fff';tmp.innerHTML=html;document.body.appendChild(tmp);
  await new Promise(r=>setTimeout(r,320));
@@ -4106,7 +4106,7 @@ const TG_THANG_THREAD=33680;
 const _cGTC=v=>v>=65?'var(--green)':v>=50?'var(--yellow)':'var(--red)';
 const _cODR=v=>v>=98?'var(--green)':v>=96?'var(--yellow)':'var(--red)';
 const _cOPR=v=>v>=90?'var(--green)':v>=80?'var(--yellow)':'var(--red)';
-const _cFD =v=>v<=8?'var(--green)':v<=15?'var(--yellow)':'var(--red)';
+const _cFD =v=>v<=7?'var(--green)':v<=15?'var(--yellow)':'var(--red)';
 
 function _thangEmptyCard(title,icon,msg){
  return `<div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">${icon}</div>${title}</div></div><div style="padding:16px 14px;color:var(--text-sub);font-size:13px">⚠️ ${msg}</div></div>`;
@@ -4259,7 +4259,7 @@ function buildThangPage(){
  ];
  const t1=_thangMulti({id:'thang-t1',title:'Bảng 1 — GTC Total',icon:'📦',badge:'17 Bưu Cục · 7 ngày · Vol / Số đơn GTC / %GTC',sheet:D.gtcTotalBC,cfg:{bcCol:1,dateCol:2,volCol:3,rateCol:5,cntCol:6,volParse:'num'},subCols:gtcSub,pctColor:_cGTC,betterHigh:true,avgLabel:'TB %GTC',capUnit:'% GTC'});
  const t2=_thangMulti({id:'thang-t2',title:'Bảng 2 — GTC TTS',icon:'🎯',badge:'17 Bưu Cục · 7 ngày · Vol / Số đơn GTC / %GTC',sheet:D.gtcTTSBC,cfg:{bcCol:1,dateCol:2,volCol:3,rateCol:5,cntCol:6,volParse:'num'},subCols:gtcSub,pctColor:_cGTC,betterHigh:true,avgLabel:'TB %GTC',capUnit:'% GTC TTS'});
- const t3=_thangMulti({id:'thang-t3',title:'Bảng 3 — Tỉ lệ trả (TLT)',icon:'🔄',badge:'17 Bưu Cục · 7 ngày · %Trả / Số đơn trả (thấp = tốt, MT ≤8%)',sheet:FD.totalBC,cfg:{bcCol:0,dateCol:1,volCol:2,rateCol:3,cntCol:null,volParse:'pct'},subCols:[
+ const t3=_thangMulti({id:'thang-t3',title:'Bảng 3 — Tỉ lệ trả (TLT)',icon:'🔄',badge:'17 Bưu Cục · 7 ngày · %Trả / Số đơn trả (thấp = tốt, MT ≤7%)',sheet:FD.totalBC,cfg:{bcCol:0,dateCol:1,volCol:2,rateCol:3,cntCol:null,volParse:'pct'},subCols:[
   {label:'%Trả',pct:true,val:o=>o&&o.vol>0?o.rv/o.vol:null},
   {label:'Đơn trả',val:(o,core,d)=>{const fd=o&&o.vol>0?o.rv/o.vol:null;const n=(nGTCmap[core]||{})[d];if(fd==null||n==null||n<=0||fd<=0||fd>=50)return null;return Math.round(fd/100*n/(1-fd/100));}}
  ],pctColor:_cFD,betterHigh:false,avgLabel:'TB %Trả',capUnit:'% trả'});
@@ -4397,13 +4397,13 @@ function _lowCompute(){
  // ----- KPI -----
  const kpi=[
   {label:'% GTC',val:gtcAll,unit:'%',target:'≥70%',ok:gtcAll!=null&&gtcAll>=70},
-  {label:'% Gán',val:ganAll,unit:'%',target:'',ok:null,extra:fdAll!=null?`FD ${fdAll.toFixed(2)}% (≤8%)`:''},
+  {label:'% Gán',val:ganAll,unit:'%',target:'',ok:null,extra:fdAll!=null?`FD ${fdAll.toFixed(2)}% (≤7%)`:''},
   {label:'ODR',val:odrG?odrG.pct:null,unit:'%',target:'≥96%',ok:odrG&&odrG.pct>=96,extra:`${odrUnder} BC (Vol≥30) dưới ngưỡng`},
   {label:'OPR',val:oprG?oprG.pct:null,unit:'%',target:'≥80%',ok:oprG&&oprG.pct>=80,extra:`${oprUnder} BC (Vol≥30) dưới ngưỡng`},
   {label:'Aging',val:null,unit:'',target:'',ok:null,extra:`≥8N: ${fmt(ag8)} đơn · ≥5N: ${fmt(ag5)} đơn`},
   {label:'Sản lượng giao',val:gAllVol,unit:'',target:'',ok:null,extra:`GTC ${fmt(gAllNG)} đơn`}
  ];
- kpi[1].fdOk=fdAll!=null&&fdAll<=8;
+ kpi[1].fdOk=fdAll!=null&&fdAll<=7;
  // ----- Kế hoạch (data-driven) -----
  const topAg8=ag8Sorted.slice(0,5).map(([am,n])=>`${am} (${fmt(n)} đơn)`).join(' · ')||'—';
  const topFD=[...Object.values(M)].filter(b=>b.fd!=null&&b.fd>=15).sort((a,b)=>b.fd-a.fd).slice(0,4).map(b=>`${b.name} ${b.fd.toFixed(1)}%`).join(' · ')||'—';
@@ -4422,7 +4422,7 @@ function _lowCompute(){
    {k:'GTC',gap:70-(gtcAll||0),head:'KÉO GTC TOÀN VÙNG',detail:`GTC ${gtcAll!=null?gtcAll.toFixed(1):'—'}% còn xa mục tiêu ≥70%. Ưu tiên các Bưu Cục GTC thấp nhất: ${topGTCall}; đẩy tỉ lệ gán + giao trong ngày.`},
    {k:'ODR',gap:96-(odrG?odrG.pct:0),head:'KÉO ODR (GIAO ĐÚNG HẠN)',detail:`ODR ${odrG?odrG.pct.toFixed(1):'—'}% dưới mục tiêu ≥96%. Siết giao đúng hạn các Bưu Cục: ${topODR}.`},
    {k:'OPR',gap:80-(oprG?oprG.pct:0),head:'KÉO OPR (LẤY ĐÚNG HẠN)',detail:`OPR ${oprG?oprG.pct.toFixed(1):'—'}% dưới mục tiêu ≥80%. Bổ sung lực lượng lấy hàng: ${topOPR}.`},
-   {k:'FD',gap:(fdAll||0)-8,head:'GIẢM TỈ LỆ TRẢ',detail:`FD ${fdAll!=null?fdAll.toFixed(2):'—'}% vượt mục tiêu ≤8%. Rà soát Bưu Cục trả cao: ${topFD}.`}
+   {k:'FD',gap:(fdAll||0)-7,head:'GIẢM TỈ LỆ TRẢ',detail:`FD ${fdAll!=null?fdAll.toFixed(2):'—'}% vượt mục tiêu ≤7%. Rà soát Bưu Cục trả cao: ${topFD}.`}
   ].filter(x=>x.gap>0.05).sort((a,b)=>b.gap-a.gap);
   if(gaps.length)plan.push(gaps[0]);
   else plan.push({head:'DUY TRÌ VẬN HÀNH',k:'OK',detail:`Các chỉ số chính đạt/gần mục tiêu — duy trì và xử các Bưu Cục lowlight bên dưới.`});
@@ -5568,7 +5568,7 @@ async function buildBatOnVungPage(){
     +cellP(r.gt,true)+cellP(r.gtts,r.gtts!=null&&r.gtts<BATON_VUNG_NGUONG)
     +cellN(r.ag5,r.ag5>50)+cellN(r.ag8,r.ag8>0)
     +cellP(r.odr,r.odr!=null&&r.odr<96)+cellP(r.opr,r.opr!=null&&r.opr<80)
-    +cellP(r.fdt,r.fdt!=null&&r.fdt>8)+cellP(r.fdtts,r.fdtts!=null&&r.fdtts>6.5)+cellP(r.fdcod,r.fdcod!=null&&r.fdcod>5)
+    +cellP(r.fdt,r.fdt!=null&&r.fdt>7)+cellP(r.fdtts,r.fdtts!=null&&r.fdtts>6.5)+cellP(r.fdcod,r.fdcod!=null&&r.fdcod>5)
     +`</tr>`;
   }).join('');
 
@@ -5577,7 +5577,7 @@ async function buildBatOnVungPage(){
    <th style="padding:8px 10px;text-align:center;font-size:11.5px;font-weight:800;color:#FFFFFF;width:32px">#</th>
    <th style="padding:8px 13px;text-align:left;font-size:11.5px;font-weight:800;color:#FFFFFF">AM</th>
    <th style="padding:8px 13px;text-align:left;font-size:11.5px;font-weight:800;color:#FFFFFF">Bưu Cục</th>
-   ${TH('%GTC Total','N-1 · &lt;60%')}${TH('%GTC TTS','N-1')}${TH('Aging &gt;5N','snapshot')}${TH('Aging &gt;8N','Nhóm BL')}${TH('ODR','N-1 · ≥96%')}${TH('OPR','N-1 · ≥80%')}${TH('FD Total','N-1 · ≤8%')}${TH('FD TTS','N-1 · ≤6,5%')}${TH('FD TTS COD','N-1 · <5%')}
+   ${TH('%GTC Total','N-1 · &lt;60%')}${TH('%GTC TTS','N-1')}${TH('Aging &gt;5N','snapshot')}${TH('Aging &gt;8N','Nhóm BL')}${TH('ODR','N-1 · ≥96%')}${TH('OPR','N-1 · ≥80%')}${TH('FD Total','N-1 · ≤7%')}${TH('FD TTS','N-1 · ≤6,5%')}${TH('FD TTS COD','N-1 · <5%')}
    </tr></thead><tbody>${body}</tbody></table></div>`;
 
   // nhận định (mỗi ý 1 dòng)
@@ -5639,7 +5639,7 @@ async function sendBatOnVungToTelegram(btn){
    ODR/OPR (_D.odrBC/oprBC) · Aging >5N/>8N (_agingRows, _lowAgGe8) · Tồn LC (gtc_live.json.tonLC — chỉ hiển thị, CHƯA có ngưỡng nên không chấm).
    KHÔNG có Thu tiền–Bắn kiểm (p53) theo ý đại nhân. Ô thiếu số → "—" (không có dữ liệu), không tính vào điểm.
    Điểm = SỐ CHỈ SỐ CHƯA ĐẠT / số chỉ số có dữ liệu (đếm đơn giản, dễ giải thích với AM). */
-const SK_TGT={gtc:65,gtcRed:60,ns:70,fdT:8,fdS:6.5,odr:96,opr:80,ag5:20,ag8:0};
+const SK_TGT={gtc:65,gtcRed:60,ns:70,fdT:7,fdS:6.5,odr:96,opr:80,ag5:20,ag8:0};
 async function buildSucKhoePage(){
  const el=document.getElementById('p63'); if(!el)return;
  const seq=(window._skSeq=(window._skSeq||0)+1);
@@ -5730,7 +5730,7 @@ async function buildSucKhoePage(){
    +cell('ag5',s.ag5,s.ag5==null?'—':nf(s.ag5)+' đơn')+cell('ag8',s.ag8,s.ag8==null?'—':nf(s.ag8)+' đơn')
    +`<td style="padding:7px 9px;text-align:center;white-space:nowrap;color:var(--text-main)">${r.ton==null?'—':nf(r.ton)+' đơn'}</td>`
    +`<td style="padding:7px 9px;text-align:center">${spark(r.spark)}</td></tr>`;};
-  h+=`<div class="card" id="sk-card"><div class="card-header"><div class="card-title"><div class="card-icon">🩺</div>Chấm đèn 8 chỉ số — bấm vào 1 Bưu Cục để xem 7 ngày gần nhất</div></div><div class="table-wrap" style="overflow-x:auto;display:inline-block;max-width:100%"><table id="sk-tbl" style="border-collapse:collapse;font-size:13px;white-space:nowrap"><thead><tr style="background:#1F3864">${TH('#')}<th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#fff">Bưu Cục</th><th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#fff">AM</th>${TH('Chưa đạt','số chỉ số')}${TH('Vol','đơn N-1')}${TH('%GTC Total','≥65% · &lt;60% đỏ')}${TH('NS/NV','≥70 đơn')}${TH('FD Total','≤8%')}${TH('FD TTS','≤6,5%')}${TH('ODR','≥96%')}${TH('OPR','&gt;80%')}${TH('Aging &gt;5N','≤20 đơn')}${TH('Aging &gt;8N','0 đơn')}${TH('Tồn LC','hiện tại · chưa chấm')}${TH('%GTC 7 ngày','xu hướng')}</tr></thead><tbody>${rows.map(rowH).join('')}</tbody></table></div></div>`;
+  h+=`<div class="card" id="sk-card"><div class="card-header"><div class="card-title"><div class="card-icon">🩺</div>Chấm đèn 8 chỉ số — bấm vào 1 Bưu Cục để xem 7 ngày gần nhất</div></div><div class="table-wrap" style="overflow-x:auto;display:inline-block;max-width:100%"><table id="sk-tbl" style="border-collapse:collapse;font-size:13px;white-space:nowrap"><thead><tr style="background:#1F3864">${TH('#')}<th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#fff">Bưu Cục</th><th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#fff">AM</th>${TH('Chưa đạt','số chỉ số')}${TH('Vol','đơn N-1')}${TH('%GTC Total','≥65% · &lt;60% đỏ')}${TH('NS/NV','≥70 đơn')}${TH('FD Total','≤7%')}${TH('FD TTS','≤6,5%')}${TH('ODR','≥96%')}${TH('OPR','&gt;80%')}${TH('Aging &gt;5N','≤20 đơn')}${TH('Aging &gt;8N','0 đơn')}${TH('Tồn LC','hiện tại · chưa chấm')}${TH('%GTC 7 ngày','xu hướng')}</tr></thead><tbody>${rows.map(rowH).join('')}</tbody></table></div></div>`;
   // nhận định: mỗi ý 1 dòng
   const top=rows.slice(0,3).filter(r=>r.sc.n>0), best=[...rows].sort((a,b)=>a.sc.n-b.sc.n||(b.v.gtc??-1)-(a.v.gtc??-1))[0];
   const cntBad={};KEYS.forEach(k=>{cntBad[k]=rows.filter(r=>grade(k,r.v[k])&&grade(k,r.v[k])!=='ok').length;});
@@ -10879,7 +10879,7 @@ function _vyRender(A){
   ${row('Aging > 5 ngày',badge(fmt(A.aging5)+' đơn',A.aging5<50))}
   ${row('ODR',badge(A.odr+'%',A.odr>=96))}
   ${row('OPR',badge(A.opr+'%',A.opr>=80))}
-  ${row('FD Total',badge(A.fd+'%',A.fd<=8))}
+  ${row('FD Total',badge(A.fd+'%',A.fd<=7))}
 
   <div style="font-weight:800;font-size:14px;color:#1F3864;margin:14px 0 4px">🕐 Giờ giấc</div>
   ${row('Giờ tải sáng về ca 1',inp('gioTaiCa1','5h45','90px'))}

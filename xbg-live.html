@@ -934,7 +934,7 @@ function setSub(g,key,btn){
   if(cont){[].forEach.call(cont.querySelectorAll('.subpage'),function(p){ p.classList.toggle('hidden', p.getAttribute('data-sub')!==g+'-'+key); });}
   try{window.scrollTo(0,0);}catch(e){}
 }
-function fdCls(x){ return x==null?'mut':(x<=8?'ok':(x<=12?'mid':'lo')); }
+function fdCls(x){ return x==null?'mut':(x<=7?'ok':(x<=12?'mid':'lo')); }
 function odrCls(x){ return x==null?'mut':(x>=96?'ok':(x>=90?'mid':'lo')); }
 function oprCls(x){ return x==null?'mut':(x>=80?'ok':(x>=70?'mid':'lo')); }
 function nS(x){ return x==null?'—':(''+x).replace('.',',')+'%'; }
