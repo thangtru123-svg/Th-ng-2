@@ -231,7 +231,6 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p27',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">📉</span>Rớt LC theo ngày</button>
  <button class="nav-item" onclick="show('p30',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">🔒</span>Khoá ID vi phạm</button>
  <button class="nav-item" onclick="show('p35',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">🚨</span>Quá Hạn / Truy Thu</button>
- <button class="nav-item" onclick="show('p38',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">🔁</span>Tổng quan truy thu XBG</button>
  <button class="nav-item" onclick="show('p41',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">🚚</span>Báo cáo GTC realtime trong ngày</button>
  <button class="nav-item" onclick="show('p52',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">📦</span>Báo cáo hàng về Realtime</button>
  <button class="nav-item" onclick="show('p42',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">💰</span>Check COD giá trị cao</button>
@@ -322,7 +321,6 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p35"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p30"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p31"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
-<div class="page" id="p38"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p39"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p41"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p42"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -560,7 +558,6 @@ function _2TConfig(id,name,gid){
     if(n==='Cơ cấu AM') return null;                             // cần đủ để dựng map, KHÔNG lọc
     if(n===AGING_HIST_SHEET) return {mode:'bc',col:1};           // Lịch sử Aging: cột bc=1
     if(n===AGING_RAW_SHEET)  return {mode:'bc',col:3};           // Aging> 5 Ngày: cột bc=3
-    if(!n && String(gid)==='1544692169') return {mode:'bc',col:5}; // p38 Truy thu: cột Kho=5 (có tiền tố)
     if(!n && String(gid)===String(AGING_GID)) return {mode:'bc',col:2}; // Export: cột bc=2
     return null;
   }
@@ -4518,102 +4515,6 @@ async function sendLowlightToTelegram(btn){
 }
 
 
-/* ===== p38: TỔNG QUAN TRUY THU VÙNG XBG ===== */
-const TT_SHEET='Truy thu XBG';   // tên hiển thị (đọc theo TT_GID nên đổi tên tab không lỗi)
-const TT_GID='1544692169';
-const TT_SID='1jCWPRvfGA7d2uHL6_xT8ZxU3tgpOdlBK1-c4QT961ew';
-const TT_CC_SHEET='Cơ cấu AM';
-const TT_TG_CHAT=TG_AGING_CHAT;   // nhóm aging, topic "Vấn đề chung" (thread null)
-const TT_SRC_URL='https://docs.google.com/spreadsheets/d/1jCWPRvfGA7d2uHL6_xT8ZxU3tgpOdlBK1-c4QT961ew/edit?gid=1544692169#gid=1544692169';
-let _ttTab='am';
-function _ttEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-function _ttInt(s){const v=parseInt((s==null?'':String(s)).replace(/[^\d-]/g,''),10);return isFinite(v)?v:0;}
-function _ttVN(n){return Math.round(n||0).toLocaleString('vi-VN');}
-async function _ttFetch(q){const p=/^gid=/.test(q)?q:('sheet='+encodeURIComponent(q));const url=`https://docs.google.com/spreadsheets/d/${TT_SID}/gviz/tq?tqx=out:csv&`+p;const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);return parseCSV(await r.text());}
-// Cột: C(2)=Nhóm lý do · F(5)=Kho(BC) · G(6)=Tỉnh · M(12)=Cần truy thu · N(13)=Đã truy thu · P(15)=Còn phải thu
-function _ttCompute(raw,cc){
- const bcAM={};cc.slice(1).forEach(r=>{const bc=(r[1]||'').trim(),am=(r[3]||'').trim();if(bc&&am){(bcAM[bc]=bcAM[bc]||[]);if(!bcAM[bc].includes(am))bcAM[bc].push(am);}});
- const amOf=bc=>(bcAM[(bc||'').trim()]||[]).join(', ')||'(chưa map AM)';
- const A={},B={};const tot={db:0,can:0,da:0,con:0};
- raw.slice(1).forEach(r=>{const bc=(r[5]||'').trim();if(!bc)return;const db=_ttInt(r[11]),can=_ttInt(r[12]),da=_ttInt(r[13]),con=_ttInt(r[15]);
-  const am=amOf(bc);
-  (A[am]=A[am]||{am,db:0,can:0,da:0,con:0});A[am].db+=db;A[am].can+=can;A[am].da+=da;A[am].con+=con;
-  (B[bc]=B[bc]||{bc,am,db:0,can:0,da:0,con:0});B[bc].db+=db;B[bc].can+=can;B[bc].da+=da;B[bc].con+=con;
-  tot.db+=db;tot.can+=can;tot.da+=da;tot.con+=con;});
- return {t1:Object.values(A).sort((a,b)=>b.con-a.con),t2:Object.values(B).sort((a,b)=>b.con-a.con),tot};
-}
-const _ttReasonCol={'Quá hạn giao/trả':'#B4232A','Khiếu nại/Sai SOP/Giao trễ':'#E08A1E','Mất/Thiếu/Tráo hàng':'#7C3AED','Hàng hư hỏng':'#2563EB'};
-function _ttPill(reason){const c=_ttReasonCol[reason]||'#6B7280';return `<span style="background:${c};color:#fff;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap">${_ttEsc(reason)}</span>`;}
-function _ttTable(rows,withBC,limit){
- const data=limit?rows.slice(0,limit):rows;
- const maxCon=Math.max(1,...rows.map(r=>r.con));
- const hm=v=>`background:rgba(180,35,42,${(0.05+Math.min(1,(v||0)/maxCon)*0.4).toFixed(2)})`;
- const T=rows.reduce((a,r)=>({db:a.db+r.db,can:a.can+r.can,da:a.da+r.da,con:a.con+r.con}),{db:0,can:0,da:0,con:0});
- const money=v=>`<td style="text-align:right;padding:6px 12px;font-size:13px;color:#1a2230;font-weight:600">${_ttVN(v)}</td>`;
- let body=`<tr style="background:#1F3864;color:#fff;font-weight:800"><td style="padding:9px 8px;color:#fff"></td><td style="padding:9px 12px;color:#fff" colspan="${withBC?2:1}">TỔNG VÙNG XBG</td><td style="text-align:right;color:#fff">${_ttVN(T.db)}</td><td style="text-align:right;color:#fff">${_ttVN(T.can)}</td><td style="text-align:right;color:#fff">${_ttVN(T.da)}</td><td style="text-align:right;color:#fff">${_ttVN(T.con)}</td></tr>`;
- data.forEach((r,i)=>{body+=`<tr style="color:#1a2230"><td style="text-align:center;padding:6px 8px;font-size:12px;color:#6b7280">${i+1}</td>${withBC?`<td style="padding:6px 12px;font-size:13px;font-weight:700">${_ttEsc(r.bc)}</td>`:''}<td style="padding:6px 12px;font-size:13px;${withBC?'color:#6b7280':'font-weight:700'}">${_ttEsc(r.am)}</td>${money(r.db)}${money(r.can)}${money(r.da)}<td style="text-align:right;padding:6px 12px;font-size:13px;font-weight:800;color:#7a1410;${hm(r.con)}">${_ttVN(r.con)}</td></tr>`;});
- return `<div class="table-wrap"><table style="border-collapse:collapse;min-width:${withBC?780:660}px;background:#fff">
-  <thead><tr style="background:#1F3864;color:#fff"><th style="padding:9px 8px;color:#fff">#</th>${withBC?'<th style="padding:9px 12px;text-align:left;color:#fff">Bưu Cục</th>':''}<th style="padding:9px 12px;text-align:left;color:#fff">AM</th><th style="padding:9px 12px;text-align:right;color:#fff">Tổng đền bù</th><th style="padding:9px 12px;text-align:right;color:#fff">Cần truy thu</th><th style="padding:9px 12px;text-align:right;color:#fff">Đã truy thu</th><th style="padding:9px 12px;text-align:right;color:#fff">Còn phải thu</th></tr></thead><tbody>${body}</tbody></table></div>`;
-}
-function _ttTabBtn(m,label){const on=_ttTab===m;return `<button class="tt-tab" onclick="ttSwitch('${m}')" style="border:1px solid ${on?'#1F3864':'#d9d9d9'};background:${on?'#1F3864':'#fff'};color:${on?'#fff':'#333'};padding:8px 16px;border-radius:9px;font-weight:700;cursor:pointer;font-size:13px">${label}</button>`;}
-function _ttRender(){const c=document.getElementById('ttTable');if(!c||!window._TT)return;const d=window._TT.data;
- c.innerHTML=_ttTab==='am'?_ttTable(d.t1,false):_ttTable(d.t2,true);
- const tb=document.getElementById('ttTabs');if(tb)tb.innerHTML=_ttTabBtn('am','① Theo AM')+' '+_ttTabBtn('bc','② Theo Bưu Cục');}
-function ttSwitch(m){_ttTab=m;_ttRender();}
-async function refreshTruyThu(btn){if(btn){btn.disabled=true;btn.dataset.t=btn.innerHTML;btn.innerHTML='⏳ Đang cập nhật…';}
- Object.keys(window._apiCache||{}).forEach(k=>{if(k.indexOf(TT_SID+'|')===0)delete window._apiCache[k];});
- try{await buildTruyThuPage();}finally{}}
-async function buildTruyThuPage(){
- const el=document.getElementById('p38');
- el.innerHTML='<div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải Tổng quan truy thu…</div></div>';
- try{
-  const [raw,cc]=await Promise.all([_ttFetch('gid='+TT_GID),_ttFetch(TT_CC_SHEET)]);
-  const data=_ttCompute(raw,cc);window._TT={data};const T=data.tot;
-  const kpi=(t,v,s,col)=>`<div style="background:#fff;border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-width:160px;box-shadow:var(--shadow-sm)"><div style="font-size:12px;color:var(--text-sub);font-weight:600">${t}</div><div style="font-size:21px;font-weight:800;color:${col||'var(--text-main)'};margin-top:2px">${v}</div><div style="font-size:11.5px;color:var(--text-sub)">${s}</div></div>`;
-  const pctThu=T.can?((T.da/T.can)*100).toFixed(1):0;
-  el.innerHTML=`
-   <div class="page-header">
-    <div class="page-title">🔁 Tổng quan truy thu Vùng XBG</div>
-    <div class="page-meta">
-     <span style="background:var(--orange-light);color:var(--orange-dark);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600">Nguồn: ${_ttEsc(TT_SHEET)}</span>
-     <button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="refreshTruyThu(this)">🔄 Cập nhật dữ liệu</button>
-     <button class="tg-inpage-btn" onclick="sendTruyThuToTelegram(this)">📤 Bắn Telegram</button>
-    </div>
-   </div>
-   <div class="kpis" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
-    ${kpi('Tổng đền bù',_ttVN(T.db)+'đ','GHN đã đền khách','#6B7280')}
-    ${kpi('Cần truy thu',_ttVN(T.can)+'đ','mục tiêu truy thu','#C8461A')}
-    ${kpi('Đã truy thu',_ttVN(T.da)+'đ',pctThu+'% / Cần','#16A34A')}
-    ${kpi('Còn phải thu',_ttVN(T.con)+'đ','= Tổng đền bù − Đã','#DC2626')}
-   </div>
-   <div id="ttTabs" style="display:flex;gap:8px;margin-bottom:12px"></div>
-   <div id="ttTable"></div>
-   <div class="analysis-box" style="margin-top:14px;padding:12px 14px;font-size:12.5px;line-height:1.7">
-    <b>Cách tính:</b> gộp theo (AM/Bưu Cục), cộng <b>Tổng đền bù</b> (cột L), <b>Cần truy thu</b> (M), <b>Đã truy thu</b> (N), <b>Còn phải thu</b> (P) — đọc thẳng từ sheet. ⚠️ <b>Còn phải thu = Tổng đền bù − Đã truy thu</b> (theo gốc số tiền GHN đã đền khách), <b>KHÔNG</b> phải Cần − Đã. "Cần truy thu" là mục tiêu truy thu (gốc khác, thường lớn hơn Tổng đền bù). AM lấy theo Kho "Chịu trách nhiệm" ghép tab "Cơ cấu AM" (1 BC có thể nhiều AM). Sắp xếp theo Còn phải thu giảm dần.
-   </div>`;
-  _ttRender();
- }catch(e){el.innerHTML=(typeof errPage==='function'?errPage('Không tải được Tổng quan truy thu: '+(e&&e.message||e)):'<div style="padding:20px;color:#b91c1c">Lỗi: '+(e&&e.message||e)+'</div>');}
-}
-async function sendTruyThuToTelegram(btn){
- if(!window._TT){alert('Chưa có dữ liệu, bấm Cập nhật trước.');return;}
- if(!confirm('Bắn 2 bảng Tổng quan truy thu (theo AM + theo Bưu Cục Top 40) lên Telegram?'))return;
- if(btn){btn.disabled=true;btn.dataset.t=btn.innerHTML;btn.innerHTML='⏳ Đang gửi…';}
- const d=window._TT.data,T=d.tot,dateL=new Date().toLocaleDateString('vi-VN');
- const mk=(id,title,sub,html,wide)=>{const el=document.createElement('div');el.id=id;el.style.cssText='position:fixed;left:-99999px;top:0;width:'+(wide?940:780)+'px;background:#fff;padding:22px 24px;box-sizing:border-box;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1e2530';el.innerHTML=`<div style="font-size:19px;font-weight:800;color:#1F3864">${title}</div><div style="font-size:12px;color:#6b7280;margin:4px 0 12px">${sub}</div>`+html+`<div style="margin-top:14px;font-size:12.5px;color:#1F3864;font-weight:700;word-break:break-all">🔗 ${TT_SRC_URL}</div>`;document.body.appendChild(el);return el;};
- try{
-  const e1=mk('ttCapAM','TỔNG QUAN TRUY THU VÙNG XBG — THEO AM','Nguồn: '+TT_SHEET+' · '+dateL,_ttTable(d.t1,false),false);
-  const i1=await _captureEl(e1.id,2,true);e1.remove();
-  const r1=await _tgSendPhoto(TT_TG_CHAT,null,i1,`<b>TỔNG QUAN TRUY THU VÙNG XBG — THEO AM</b>\nĐền bù ${_ttVN(T.db)}đ · Cần ${_ttVN(T.can)}đ · Đã ${_ttVN(T.da)}đ · Còn ${_ttVN(T.con)}đ (=Đền bù−Đã)\n🔗 ${TT_SRC_URL}`);
-  if(!r1||!r1.ok)throw new Error('Bảng AM lỗi: '+((r1&&r1.description)||'?'));
-  const e2=mk('ttCapBC','TỔNG QUAN TRUY THU VÙNG XBG — THEO BƯU CỤC (Top 40 Còn phải thu)','Nguồn: '+TT_SHEET+' · '+dateL,_ttTable(d.t2,true,40),true);
-  const i2=await _captureEl(e2.id,2,true);e2.remove();
-  const r2=await _tgSendPhoto(TT_TG_CHAT,null,i2,`<b>TỔNG QUAN TRUY THU VÙNG XBG — THEO BƯU CỤC (Top 40)</b>\nTổng Còn phải thu ${_ttVN(T.con)}đ\n🔗 ${TT_SRC_URL}`);
-  if(!r2||!r2.ok)throw new Error('Bảng BC lỗi: '+((r2&&r2.description)||'?'));
-  alert('Đã bắn 2 bảng Tổng quan truy thu lên Telegram ✓');
- }catch(e){alert('Lỗi bắn Telegram: '+(e&&e.message||e));}
- finally{if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t||'📤 Bắn Telegram';}}
-}
-
 /* ===== p39: BÁO CÁO GTC KHU VỰC 13 BƯU CỤC ===== */
 const GK_SID='1Ec4qUpehq5ruroCTmw20cRDzkQiGmj9GLpS5f18UFE8';
 const GK_NS_GID='1723871284', GK_DB_GID='1185230434';
@@ -8423,8 +8324,6 @@ async function init(){
  }else p6el.innerHTML=errPage('Không thể tải OPR TTS. Kiểm tra sheet "OPR TTS - AM" / "OPR TTS - Bưu Cục".');
  // p7 — Aging (await để có data cho overview)
  await buildAgingPage();
- // p38 — Truy thu LC trả + Móc tráo (không chặn init)
- buildTruyThuPage().catch(e=>console.warn('Truy thu LC:',e&&e.message||e));
  // p39 — Báo cáo GTC khu vực 13 BC (không chặn init)
  buildGKPage().catch(e=>console.warn('GTC khu vực:',e&&e.message||e));
  // p41 — Báo cáo GTC realtime trong ngày (đọc gtc_live.json, tự cập nhật 30')
