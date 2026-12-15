@@ -265,6 +265,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p20',this)"><span class="icon">👷</span>Năng suất nhân viên</button>
  <button class="nav-item" onclick="show('p46',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💰</span>Thu nhập NV</button>
  <button class="nav-item" onclick="show('p61',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💵</span>Lương hoa hồng NV</button>
+ <button class="nav-item" onclick="show('p63',this)" style="background:linear-gradient(135deg,rgba(21,128,61,0.16),rgba(34,197,94,0.08));border:1px solid rgba(21,128,61,0.35);font-weight:700"><span class="icon">🩺</span>Sức khoẻ Bưu Cục</button>
  <button class="nav-item" onclick="show('p62',this)" style="background:linear-gradient(135deg,rgba(185,28,28,0.16),rgba(239,68,68,0.08));border:1px solid rgba(185,28,28,0.35);font-weight:700"><span class="icon">🧾</span>Phạt phiếu HGLT (CX)</button>
  <button class="nav-item" onclick="show('p31',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">🚨</span>Bưu Cục Bất Ổn XBG</button>
  <div class="nav-section">Kinh Doanh</div>
@@ -287,6 +288,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p59"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p60"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p61"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
+<div class="page" id="p63"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p62"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p44"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p45"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -5632,6 +5634,142 @@ async function sendBatOnVungToTelegram(btn){
  }catch(e){alert('Lỗi bắn TG: '+e.message);}
  finally{ if(btn){btn.disabled=false;btn.textContent=_t||'📤 Bắn TG (đồng loạt)';} }
 }
+/* ===== p63 — SỨC KHOẺ BƯU CỤC (đại nhân đặt 15/12/2026): 1 bảng chấm đèn toàn Vùng, mỗi BC 8 chỉ số N-1 so mục tiêu =====
+   Nguồn (chỉ số thật, không bịa): %GTC Total/Vol (_D.gtcTotalBC) · NS = GTC÷NV(GTC>0) (sheet NS gid 1723871284) · FD Total/TTS (_FD) ·
+   ODR/OPR (_D.odrBC/oprBC) · Aging >5N/>8N (_agingRows, _lowAgGe8) · Tồn LC (gtc_live.json.tonLC — chỉ hiển thị, CHƯA có ngưỡng nên không chấm).
+   KHÔNG có Thu tiền–Bắn kiểm (p53) theo ý đại nhân. Ô thiếu số → "—" (không có dữ liệu), không tính vào điểm.
+   Điểm = SỐ CHỈ SỐ CHƯA ĐẠT / số chỉ số có dữ liệu (đếm đơn giản, dễ giải thích với AM). */
+const SK_TGT={gtc:65,gtcRed:60,ns:70,fdT:8,fdS:6.5,odr:96,opr:80,ag5:20,ag8:0};
+async function buildSucKhoePage(){
+ const el=document.getElementById('p63'); if(!el)return;
+ const seq=(window._skSeq=(window._skSeq||0)+1);
+ const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const HEAD='<div class="page-header"><div class="page-title">🩺 Sức khoẻ Bưu Cục</div></div>';
+ try{
+  const dt=s=>(String(s==null?'':s).match(/\d{4}-\d{2}-\d{2}/)||[''])[0];
+  const P=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isNaN(n)?null:n;};
+  const mkMap=(rows,bi,di,vi,mul)=>{const m={};(rows||[]).slice(1).forEach(r=>{const bc=(r[bi]||'').trim();if(!bc||/grand total/i.test(bc))return;const d=dt(r[di]);if(!d)return;const v=P(r[vi]);if(v==null)return;(m[bc]=m[bc]||{})[d]=v*(mul||1);});return m;};
+  const datesOf=m=>{const s=new Set();Object.values(m).forEach(o=>Object.keys(o).forEach(d=>s.add(d)));return [...s].sort();};
+  const D=window._D||{},F=window._FD||{};
+  if(!D.gtcTotalBC){el.innerHTML=HEAD+'<div class="analysis-box">Chưa tải xong dữ liệu GTC. Không có dữ liệu thì không hiển thị số.</div>';return;}
+  const gtcM=mkMap(D.gtcTotalBC,1,2,5,100), volM=mkMap(D.gtcTotalBC,1,2,3,1);
+  const odrM=mkMap(D.odrBC,1,2,4,100), oprM=mkMap(D.oprBC,1,2,4,100);
+  const fdTM=mkMap(F.totalBC,0,1,3,100), fdSM=mkMap(F.ttsBC,0,1,3,100);
+  // NS theo BC theo ngày (NV đếm khi GTC>0, như p20/p44)
+  let nsRaw=window._nsRaw;
+  if(!nsRaw){try{const res=await fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284`);nsRaw=parseCSV(await res.text()).slice(1).filter(r=>r[0]&&r[2]&&r[3]);window._nsRaw=nsRaw;}catch(_){nsRaw=[];}}
+  if(seq!==window._skSeq)return;
+  const nsA={};nsRaw.forEach(r=>{const bc=(r[0]||'').trim(),d=dt(r[2]);if(!bc||!d)return;const g=P(r[4])||0,nv=(r[1]||'').trim();const o=(nsA[bc]=nsA[bc]||{});const e=o[d]||(o[d]={gtc:0,nvs:new Set()});e.gtc+=g;if(g>0&&nv)e.nvs.add(nv);});
+  const nsM={},nvM={};Object.keys(nsA).forEach(bc=>{Object.keys(nsA[bc]).forEach(d=>{const e=nsA[bc][d];if(e.nvs.size>0){(nsM[bc]=nsM[bc]||{})[d]=e.gtc/e.nvs.size;(nvM[bc]=nvM[bc]||{})[d]=e.nvs.size;}});});
+  // Aging theo ngày snapshot
+  const ag=window._agingRows||[];
+  const agDs=[...new Set(ag.map(r=>dt(r[11])).filter(Boolean))].sort();
+  const agCnt=d=>{const a5={},a8={};ag.forEach(r=>{if(dt(r[11])!==d)return;const bc=(r[2]||'').trim();if(!bc)return;a5[bc]=(a5[bc]||0)+1;if(typeof _lowAgGe8==='function'&&_lowAgGe8(r))a8[bc]=(a8[bc]||0)+1;});return{a5,a8};};
+  const agL=agDs.length?agCnt(agDs[agDs.length-1]):{a5:{},a8:{}}, agP=agDs.length>1?agCnt(agDs[agDs.length-2]):null;
+  // ngày N-1 / N-2 từng nguồn
+  const dts={gtc:datesOf(gtcM),ns:datesOf(nsM),fdT:datesOf(fdTM),fdS:datesOf(fdSM),odr:datesOf(odrM),opr:datesOf(oprM)};
+  const L=k=>dts[k][dts[k].length-1], Pv=k=>dts[k][dts[k].length-2];
+  const maps={gtc:gtcM,ns:nsM,fdT:fdTM,fdS:fdSM,odr:odrM,opr:oprM};
+  const at=(k,bc,d)=>{const o=maps[k][bc];return (o&&d&&o[d]!=null)?o[d]:null;};
+  // Tồn LC (chỉ hiển thị)
+  let tonLC={},tonAt='';
+  try{const live=await fetch('gtc_live.json?t='+Date.now()).then(r=>r.ok?r.json():null);const TL=live&&live.tonLC;if(TL&&Array.isArray(TL.hubs)){TL.hubs.forEach(h=>{if(!h.err&&h.lcGiao&&h.lcTra&&h.traShop){const s=a=>a.reduce((x,y)=>x+y,0);tonLC[h.name]=s(h.lcGiao)+s(h.lcTra)+s(h.traShop);}});tonAt=TL.generatedAt||'';}}catch(_){}
+  if(seq!==window._skSeq)return;
+  const cc=window._CC_BCAM||{};
+  const bcs=Object.keys(gtcM).filter(bc=>gtcM[bc][L('gtc')]!=null);
+  // chấm 1 chỉ số: 'ok' | 'warn' | 'bad' | null
+  const grade=(k,v)=>{ if(v==null)return null;
+   if(k==='gtc')return v>=SK_TGT.gtc?'ok':(v>=SK_TGT.gtcRed?'warn':'bad');
+   if(k==='ns')return v>=SK_TGT.ns?'ok':'bad';
+   if(k==='fdT')return v<=SK_TGT.fdT?'ok':'bad';
+   if(k==='fdS')return v<=SK_TGT.fdS?'ok':'bad';
+   if(k==='odr')return v>=SK_TGT.odr?'ok':'bad';
+   if(k==='opr')return v>SK_TGT.opr?'ok':'bad';
+   if(k==='ag5')return v<=SK_TGT.ag5?'ok':'bad';
+   if(k==='ag8')return v<=SK_TGT.ag8?'ok':'bad'; return null;};
+  const KEYS=['gtc','ns','fdT','fdS','odr','opr','ag5','ag8'];
+  const score=v=>{let n=0,t=0;KEYS.forEach(k=>{const g=grade(k,v[k]);if(g){t++;if(g!=='ok')n++;}});return{n,t};};
+  const rows=bcs.map(bc=>{
+   const v={gtc:at('gtc',bc,L('gtc')),ns:at('ns',bc,L('ns')),fdT:at('fdT',bc,L('fdT')),fdS:at('fdS',bc,L('fdS')),odr:at('odr',bc,L('odr')),opr:at('opr',bc,L('opr')),ag5:agDs.length?(agL.a5[bc]||0):null,ag8:agDs.length?(agL.a8[bc]||0):null};
+   const p={gtc:at('gtc',bc,Pv('gtc')),ns:at('ns',bc,Pv('ns')),fdT:at('fdT',bc,Pv('fdT')),fdS:at('fdS',bc,Pv('fdS')),odr:at('odr',bc,Pv('odr')),opr:at('opr',bc,Pv('opr')),ag5:agP?(agP.a5[bc]||0):null,ag8:agP?(agP.a8[bc]||0):null};
+   const g7=dts.gtc.slice(-7);const spark=g7.map(d=>at('gtc',bc,d));
+   const sp=spark.filter(x=>x!=null);const avg7=sp.length?sp.reduce((s,x)=>s+x,0)/sp.length:null;
+   return{bc,am:(cc[bc]&&cc[bc].join(', '))||'—',v,p,vol:at('gtc',bc,L('gtc'))!=null?(volM[bc]&&volM[bc][L('gtc')]):null,nv:at('ns',bc,L('ns'))!=null?nvM[bc][L('ns')]:null,
+    ton:tonLC[bc]!=null?tonLC[bc]:null,spark,avg7,sc:score(v),scP:score(p),dates7:g7};
+  });
+  rows.forEach(r=>{r.bad=KEYS.filter(k=>{const g=grade(k,r.v[k]);return g&&g!=='ok';});});
+  rows.sort((a,b)=>b.sc.n-a.sc.n||(a.v.gtc??999)-(b.v.gtc??999));
+  window._SK={rows,dts,L:{gtc:L('gtc'),ns:L('ns')},agDay:agDs[agDs.length-1]};
+  // ---- render ----
+  const fD=iso=>{if(!iso)return'—';const p=iso.split('-');return p.length===3?`${p[2]}/${p[1]}`:iso;};
+  const pc=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
+  const nf=v=>v==null?'—':Math.round(v).toLocaleString('vi-VN');
+  const COL={ok:{bg:'#F0FDF4',fg:'#15803D'},warn:{bg:'#FFFBEB',fg:'#B45309'},bad:{bg:'#FEF2F2',fg:'#B91C1C'}};
+  const cell=(k,v,txt)=>{const g=grade(k,v);const c=g?COL[g]:null;return `<td style="padding:7px 9px;text-align:center;white-space:nowrap;font-weight:${g==='bad'?800:600};${c?`background:${c.bg};color:${c.fg}`:'color:var(--text-sub)'}">${txt}</td>`;};
+  const spark=(arr)=>{const a=arr.filter(x=>x!=null);if(a.length<2)return '<span style="color:var(--text-sub)">—</span>';const mn=Math.min(...a),mx=Math.max(...a),rg=(mx-mn)||1,w=72,h=22;const pts=arr.map((x,i)=>x==null?null:[(i*(w-4)/Math.max(arr.length-1,1)+2).toFixed(1),(h-3-((x-mn)/rg)*(h-6)).toFixed(1)]).filter(Boolean);const last=a[a.length-1],first=a[0];const col=last>=first?'#15803D':'#B91C1C';return `<svg width="${w}" height="${h}" style="vertical-align:middle"><polyline fill="none" stroke="${col}" stroke-width="1.6" points="${pts.map(p=>p.join(',')).join(' ')}"/><circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="2.2" fill="${col}"/></svg>`;};
+  const delta=(a,b,inv)=>{if(a==null||b==null)return '';const d=a-b;if(Math.abs(d)<0.05)return '';const good=inv?d<0:d>0;return ` <span style="font-size:10px;font-weight:700;color:${good?'#15803D':'#B91C1C'}">${d>0?'▲':'▼'}${Math.abs(d).toFixed(1).replace('.',',')}%</span>`;};
+  const scBadge=s=>{const r=s.t?s.n/s.t:0;const c=s.n===0?COL.ok:(r>=0.5?COL.bad:COL.warn);return `<span style="display:inline-block;min-width:44px;padding:2px 9px;border-radius:20px;font-weight:800;font-size:12px;background:${c.bg};color:${c.fg};border:1px solid ${c.fg}33">${s.n}/${s.t}</span>`;};
+  const TH=(t,sub)=>`<th style="padding:8px 9px;text-align:center;font-weight:800;font-size:11.5px;color:#fff;white-space:nowrap">${t}${sub?`<div style="font-size:9px;font-weight:600;color:#DBE4F3;margin-top:1px">${sub}</div>`:''}</th>`;
+  const kpi=(lbl,val,col)=>`<div style="flex:1;min-width:130px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:26px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;
+  const nOk=rows.filter(r=>r.sc.n===0).length, nBad=rows.filter(r=>r.sc.t&&r.sc.n/r.sc.t>=0.5).length, nWarn=rows.length-nOk-nBad;
+  const nBadP=rows.filter(r=>r.scP.t&&r.scP.n/r.scP.t>=0.5).length;
+  const amSet=[...new Set(rows.flatMap(r=>r.am.split(', ')).filter(x=>x&&x!=='—'))].sort((a,b)=>a.localeCompare(b,'vi'));
+  window._skFilter={q:'',am:'',only:false};
+  let h=`<div class="page-header"><div class="page-title">🩺 Sức khoẻ Bưu Cục</div><div class="page-meta"><span class="tag tag-orange">📅 N-1: GTC ${fD(L('gtc'))} · NS ${fD(L('ns'))} · FD ${fD(L('fdT'))} · ODR ${fD(L('odr'))} · Aging ${fD(agDs[agDs.length-1])}</span><button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="buildSucKhoePage()">🔄 Tải lại</button></div></div>`;
+  h+=`<div style="display:flex;gap:11px;flex-wrap:wrap;margin-bottom:16px">${kpi('Số BC',rows.length,'#1F3864')}${kpi('Đạt cả 8 chỉ số',nOk,'#15803D')}${kpi('Chưa đạt 1 phần',nWarn,'#B45309')}${kpi('Chưa đạt ≥ nửa chỉ số',nBad,'#B91C1C')}</div>`;
+  h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><input id="sk-q" placeholder="🔍 Tìm Bưu Cục…" oninput="skApply()" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;min-width:200px"><select id="sk-am" onchange="skApply()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px"><option value="">Tất cả AM</option>${amSet.map(a=>`<option>${esc(a)}</option>`).join('')}</select><label style="font-size:13px;cursor:pointer"><input type="checkbox" id="sk-only" onchange="skApply()"> Chỉ BC chưa đạt chỉ số nào đó</label></div>`;
+  const rowH=(r,i)=>{const s=r.v;
+   return `<tr class="sk-row" data-bc="${esc(r.bc)}" data-am="${esc(r.am)}" data-bad="${r.sc.n>0?1:0}" style="background:${i%2?'#FAFAFA':'#FFF'};border-bottom:1px solid var(--border);cursor:pointer" onclick="skToggle(this)">`
+   +`<td class="sk-i" style="padding:7px 8px;text-align:center;font-weight:700;color:${i<3?'var(--red)':'var(--text-sub)'}">${i+1}</td>`
+   +`<td style="padding:7px 12px;font-weight:700;white-space:nowrap">${esc(r.bc)}</td><td style="padding:7px 12px;font-size:12px;white-space:nowrap">${esc(r.am)}</td>`
+   +`<td style="padding:7px 9px;text-align:center">${scBadge(r.sc)}</td>`
+   +`<td style="padding:7px 9px;text-align:center;white-space:nowrap">${nf(r.vol)}</td>`
+   +cell('gtc',s.gtc,pc(s.gtc)+delta(s.gtc,r.p.gtc,false))+cell('ns',s.ns,nf(s.ns)+(s.ns!=null&&r.p.ns!=null?` <span style="font-size:10px;font-weight:700;color:${s.ns>=r.p.ns?'#15803D':'#B91C1C'}">${s.ns>=r.p.ns?'▲':'▼'}${Math.abs(Math.round(s.ns-r.p.ns))}</span>`:''))
+   +cell('fdT',s.fdT,pc(s.fdT)+delta(s.fdT,r.p.fdT,true))+cell('fdS',s.fdS,pc(s.fdS)+delta(s.fdS,r.p.fdS,true))
+   +cell('odr',s.odr,pc(s.odr)+delta(s.odr,r.p.odr,false))+cell('opr',s.opr,pc(s.opr)+delta(s.opr,r.p.opr,false))
+   +cell('ag5',s.ag5,s.ag5==null?'—':nf(s.ag5)+' đơn')+cell('ag8',s.ag8,s.ag8==null?'—':nf(s.ag8)+' đơn')
+   +`<td style="padding:7px 9px;text-align:center;white-space:nowrap;color:var(--text-main)">${r.ton==null?'—':nf(r.ton)+' đơn'}</td>`
+   +`<td style="padding:7px 9px;text-align:center">${spark(r.spark)}</td></tr>`;};
+  h+=`<div class="card" id="sk-card"><div class="card-header"><div class="card-title"><div class="card-icon">🩺</div>Chấm đèn 8 chỉ số — bấm vào 1 Bưu Cục để xem 7 ngày gần nhất</div></div><div class="table-wrap" style="overflow-x:auto;display:inline-block;max-width:100%"><table id="sk-tbl" style="border-collapse:collapse;font-size:13px;white-space:nowrap"><thead><tr style="background:#1F3864">${TH('#')}<th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#fff">Bưu Cục</th><th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#fff">AM</th>${TH('Chưa đạt','số chỉ số')}${TH('Vol','đơn N-1')}${TH('%GTC Total','≥65% · &lt;60% đỏ')}${TH('NS/NV','≥70 đơn')}${TH('FD Total','≤8%')}${TH('FD TTS','≤6,5%')}${TH('ODR','≥96%')}${TH('OPR','&gt;80%')}${TH('Aging &gt;5N','≤20 đơn')}${TH('Aging &gt;8N','0 đơn')}${TH('Tồn LC','hiện tại · chưa chấm')}${TH('%GTC 7 ngày','xu hướng')}</tr></thead><tbody>${rows.map(rowH).join('')}</tbody></table></div></div>`;
+  // nhận định: mỗi ý 1 dòng
+  const top=rows.slice(0,3).filter(r=>r.sc.n>0), best=[...rows].sort((a,b)=>a.sc.n-b.sc.n||(b.v.gtc??-1)-(a.v.gtc??-1))[0];
+  const cntBad={};KEYS.forEach(k=>{cntBad[k]=rows.filter(r=>grade(k,r.v[k])&&grade(k,r.v[k])!=='ok').length;});
+  const LBL={gtc:'%GTC',ns:'NS',fdT:'FD Total',fdS:'FD TTS',odr:'ODR',opr:'OPR',ag5:'Aging >5N',ag8:'Aging >8N'};
+  const worstK=KEYS.slice().sort((a,b)=>cntBad[b]-cntBad[a])[0];
+  let an=`🩺 Tổng <b>${rows.length}</b> Bưu Cục: <b>${nOk}</b> đạt cả 8 chỉ số · <b>${nWarn}</b> chưa đạt một phần · <b>${nBad}</b> chưa đạt từ nửa số chỉ số trở lên.`;
+  an+=`<br>So ngày liền trước: số BC chưa đạt từ nửa chỉ số ${nBad>nBadP?'<b style="color:#B91C1C">tăng</b>':nBad<nBadP?'<b style="color:#15803D">giảm</b>':'không đổi'} (${nBadP} → ${nBad} BC).`;
+  an+=`<br>Chỉ số nhiều BC chưa đạt nhất: <b>${LBL[worstK]}</b> (${cntBad[worstK]}/${rows.length} BC). Chi tiết: `+KEYS.map(k=>`${LBL[k]} ${cntBad[k]}`).join(' · ')+'.';
+  if(top.length)an+=`<br>🔴 Tệ nhất: `+top.map(r=>`<b>${esc(r.bc)}</b> (${r.sc.n}/${r.sc.t}: ${r.bad.map(k=>LBL[k]).join(', ')})`).join('; ')+'.';
+  if(best)an+=`<br>🟢 Tốt nhất: <b>${esc(best.bc)}</b> (${best.sc.n}/${best.sc.t} chỉ số chưa đạt, %GTC ${pc(best.v.gtc)}).`;
+  an+=`<br>Ghi chú: Tồn LC chỉ hiển thị (chưa có ngưỡng nên không chấm)${tonAt?` — quét lúc ${new Date(tonAt).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})}`:' — chưa có dữ liệu'}. Ô "—" là không có dữ liệu, không tính vào điểm.`;
+  h+=`<div class="analysis-box" style="margin-top:14px;line-height:1.9">${an}</div>`;
+  el.innerHTML=h;
+ }catch(e){el.innerHTML=HEAD+'<div class="analysis-box">Lỗi: '+esc(e&&e.message||e)+'</div>';console.error('Sức khoẻ BC:',e);}
+}
+function skApply(){
+ const q=(document.getElementById('sk-q').value||'').trim().toLowerCase(),am=document.getElementById('sk-am').value,only=document.getElementById('sk-only').checked;
+ let n=0;document.querySelectorAll('#sk-tbl tbody tr.sk-row').forEach(tr=>{
+  const ok=(!q||tr.dataset.bc.toLowerCase().includes(q))&&(!am||tr.dataset.am.split(', ').includes(am))&&(!only||tr.dataset.bad==='1');
+  tr.style.display=ok?'':'none';const nx=tr.nextElementSibling;if(nx&&nx.classList.contains('sk-det'))nx.style.display=ok&&nx.dataset.open==='1'?'':'none';
+  if(ok){n++;tr.querySelector('.sk-i').textContent=n;}});
+}
+function skToggle(tr){
+ const nx=tr.nextElementSibling;
+ if(nx&&nx.classList.contains('sk-det')){nx.remove();return;}
+ const S=window._SK;if(!S)return;const r=S.rows.find(x=>x.bc===tr.dataset.bc);if(!r)return;
+ const pc=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%', dd=iso=>{const p=iso.split('-');return `${p[2]}/${p[1]}`;};
+ const m=window._D, mk=(rows,bi,di,vi,mul)=>{const o={};(rows||[]).slice(1).forEach(x=>{if((x[bi]||'').trim()!==r.bc)return;const d=((String(x[di]).match(/\d{4}-\d{2}-\d{2}/))||[''])[0];const v=parseFloat(String(x[vi]).replace(/,/g,''));if(d&&!isNaN(v))o[d]=v*mul;});return o;};
+ const g=mk(m.gtcTotalBC,1,2,5,100),vol=mk(m.gtcTotalBC,1,2,3,1),odr=mk(m.odrBC,1,2,4,100),opr=mk(m.oprBC,1,2,4,100),fdT=mk(window._FD.totalBC,0,1,3,100),fdS=mk(window._FD.ttsBC,0,1,3,100);
+ const days=r.dates7;
+ const td=(o,d,f)=>`<td style="padding:5px 10px;text-align:center">${o[d]==null?'—':f(o[d])}</td>`;
+ const head=days.map(d=>`<th style="padding:5px 10px;text-align:center;font-size:11px;color:var(--text-sub)">${dd(d)}</th>`).join('');
+ const line=(lbl,o,f)=>`<tr><td style="padding:5px 10px;font-weight:700;text-align:left">${lbl}</td>${days.map(d=>td(o,d,f)).join('')}</tr>`;
+ const nf=v=>Math.round(v).toLocaleString('vi-VN');
+ const det=document.createElement('tr');det.className='sk-det';det.dataset.open='1';
+ det.innerHTML=`<td colspan="14" style="padding:10px 18px;background:#F8FAFC;border-bottom:2px solid var(--border)"><div style="font-weight:800;margin-bottom:6px">${r.bc} — 7 ngày gần nhất (AM: ${r.am}${r.nv!=null?` · NV đi làm N-1: ${r.nv}`:''})</div><table style="border-collapse:collapse;font-size:12.5px"><thead><tr><th></th>${head}</tr></thead><tbody>${line('%GTC Total',g,pc)}${line('Vol (đơn)',vol,nf)}${line('FD Total',fdT,pc)}${line('FD TTS',fdS,pc)}${line('ODR',odr,pc)}${line('OPR',opr,pc)}</tbody></table></td>`;
+ tr.after(det);
+}
+
 /* ===== p51 — TÌNH HÌNH BƯU CỤC N-1 (10 BC theo dõi; CHỈ BẮN BC có %GTC Total N-1 < 60%) ===== */
 const TINHHINH_BCS=['(LSO) Hữu Lũng','(LSO) Tam Thanh','(LSO) Chi Lăng','(QNI) Hạ Long','(QNI) Móng Cái 1','(QNI) Quảng Yên','(QNI) Uông Bí','(QNI) Hoành Bồ','(QNI) Bãi Cháy','(QNI) Việt Hưng'];
 const TINHHINH_NGUONG=60;            // chỉ bắn BC có %GTC Total N-1 < 60%
@@ -8330,6 +8468,8 @@ async function init(){
  buildBatThuongPage().catch(e=>console.warn('BC bất thường:',e&&e.message||e));
  // p45 — Bưu Cục Bất Ổn (Vùng tự set %GTC Total<60%) (cần _D/_FD + _agingRows + _CC_BCAM)
  buildBatOnVungPage().catch(e=>console.warn('BC bất ổn Vùng:',e&&e.message||e));
+ // p63 — Sức khoẻ Bưu Cục (cần _D/_FD + _agingRows + _CC_BCAM + gtc_live.json; KHÔNG gồm p53 Thu tiền)
+ buildSucKhoePage().catch(e=>console.warn('Sức khoẻ BC:',e&&e.message||e));
  // p51 — Tình hình BC N-1 (10 BC; bắn DM @anhthuvu123 chỉ BC %GTC Total<60%)
  buildTinhHinhBCPage().catch(e=>console.warn('Tình hình BC:',e&&e.message||e));
  // p16 — Báo Cáo Vận Hành Ngày
