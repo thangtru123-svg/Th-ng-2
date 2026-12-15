@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         XBG – Đồng bộ dữ liệu báo cáo → Google Sheet (Lương hoa hồng + Truy thu)
 // @namespace    xbg-truythu
-// @version      2.4
+// @version      2.5
 // @description  1 script – 1 bảng điều khiển: mở báo cáo baocao.ghn.vn nào thì tự cào & đẩy dữ liệu báo cáo đó lên Google Sheet riêng (Lương hoa hồng NV → HH_NV; Truy thu NV còn làm việc → TruyThu_NV_XBG) cho dashboard p61.
 // @match        https://datastudio.google.com/embed/*
 // @match        https://lookerstudio.google.com/embed/*
@@ -31,8 +31,8 @@
   var headless = location.hash.indexOf('xbgsync') >= 0;             // khung ẩn do chính script tạo (cào truy thu khi đang xem tab khác)
   var AFTER_HOUR = 9.25;                                             // cả 2 việc: mỗi ngày tự chạy 1 lần, sau 09:15
   var HH_MAX_ROWS = 1500, HH_CHUNK = 1500;                           // lương hoa hồng: bảng ≤ 1500 dòng mới tự chạy
-  // Khung ẩn phải NẰM TRONG vùng nhìn thấy của trình duyệt (chỉ ở sau trang, gần như trong suốt): khung khác nguồn đặt ngoài màn hình bị Chrome bóp việc vẽ → Looker không vẽ thêm dòng khi cuộn → cào thiếu.
-  var HIDDEN_CSS = 'position:fixed;left:0;top:0;width:1500px;height:1000px;border:0;opacity:0.01;pointer-events:none;z-index:-1';
+  // Khung cào hiện thành ô xem trước nhỏ (thu 20%, góc trái dưới) chứ không ẩn hẳn: khung khác nguồn bị ẩn/ngoài màn hình bị Chrome bóp việc vẽ → Looker không vẽ thêm dòng khi cuộn → cào thiếu. Layout vẫn 1500x1000.
+  var HIDDEN_CSS = 'position:fixed;left:12px;bottom:12px;width:1500px;height:1000px;border:2px solid #1F3864;background:#fff;transform:scale(0.2);transform-origin:0 100%;pointer-events:none;z-index:2147483000';
   var running = false;
 
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -155,18 +155,23 @@
         if (!lab().startsWith(pre)) continue;
         var c = t.querySelector('.centerColsContainer');
         c.scrollTop = 0; await fsleep(150);
-        var pmap = {}, g = 0;
-        while (g < 150) {
+        var pmap = {}, g = 0, stall = 0;
+        var sig = function () { var r = c.querySelectorAll('.row'); return r.length + '|' + (r[0] ? r[0].className : '') + '|' + (r.length ? r[r.length - 1].className : ''); };
+        while (g < 400) {
           var rs = c.querySelectorAll('.row');
           for (var i = 0; i < rs.length; i++) {
             var vals = Array.prototype.map.call(rs[i].querySelectorAll('.cell-value'), function (e) { return e.textContent; });
             if (vals.length !== 17) continue;
-            var key = vals[4] + '~' + vals[5] + '~' + vals[2];       // nhận diện dòng theo NỘI DUNG (NV~Ngày~Mã BC), không dựa số block/index của Looker (đổi theo kích thước khung → đè nhau)
+            var key = vals[4] + '~' + vals[5] + '~' + vals[2];       // nhận diện dòng theo NỘI DUNG (NV~Ngày~Mã BC), không dựa số block/index của Looker
             if (pmap[key] === undefined) pmap[key] = vals;
           }
           if (Object.keys(pmap).length >= exp) break;
-          c.scrollTop = Math.min(c.scrollTop + 250, c.scrollHeight);
-          await fsleep(40); g++;
+          var atEnd = c.scrollTop + c.clientHeight >= c.scrollHeight - 2;
+          if (atEnd) { if (++stall >= 6) break; await fsleep(400); g++; continue; }   // tới đáy mà chưa đủ → chờ Looker vẽ thêm, tối đa ~2,4 giây
+          var before = sig();
+          c.scrollTop = Math.min(c.scrollTop + 200, c.scrollHeight);
+          for (var w = 0; w < 40 && sig() === before; w++) await fsleep(30);   // chờ Looker vẽ khối dòng mới (khung bị bóp vẽ chậm) rồi mới cuộn tiếp
+          g++;
         }
         lastN = Object.keys(pmap).length;
         if (lab().startsWith(pre) && lastN === exp) {
