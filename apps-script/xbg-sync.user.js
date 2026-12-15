@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         XBG – Đồng bộ dữ liệu báo cáo → Google Sheet (Lương hoa hồng + Truy thu)
 // @namespace    xbg-truythu
-// @version      2.2
+// @version      2.3
 // @description  1 script – 1 bảng điều khiển: mở báo cáo baocao.ghn.vn nào thì tự cào & đẩy dữ liệu báo cáo đó lên Google Sheet riêng (Lương hoa hồng NV → HH_NV; Truy thu NV còn làm việc → TruyThu_NV_XBG) cho dashboard p61.
 // @match        https://datastudio.google.com/embed/*
 // @match        https://lookerstudio.google.com/embed/*
@@ -31,6 +31,8 @@
   var headless = location.hash.indexOf('xbgsync') >= 0;             // khung ẩn do chính script tạo (cào truy thu khi đang xem tab khác)
   var AFTER_HOUR = 9.25;                                             // cả 2 việc: mỗi ngày tự chạy 1 lần, sau 09:15
   var HH_MAX_ROWS = 1500, HH_CHUNK = 1500;                           // lương hoa hồng: bảng ≤ 1500 dòng mới tự chạy
+  // Khung ẩn phải NẰM TRONG vùng nhìn thấy của trình duyệt (chỉ ở sau trang, gần như trong suốt): khung khác nguồn đặt ngoài màn hình bị Chrome bóp việc vẽ → Looker không vẽ thêm dòng khi cuộn → cào thiếu.
+  var HIDDEN_CSS = 'position:fixed;left:0;top:0;width:1500px;height:1000px;border:0;opacity:0.01;pointer-events:none;z-index:-1';
   var running = false;
 
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -142,7 +144,7 @@
     var waitChange = async function (before) { var e = performance.now() + 8000; while (lab() === before && performance.now() < e) await yld(); };
     var map = {};
     for (var p = 0; p < pages; p++) {
-      var pre = (p * 100 + 1) + ' ', exp = Math.min(100, total - p * 100), ok = false, tries = 0;
+      var pre = (p * 100 + 1) + ' ', exp = Math.min(100, total - p * 100), ok = false, tries = 0, lastN = 0;
       while (!ok && tries < 8) {
         tries++;
         var nav = 0;
@@ -166,12 +168,13 @@
           c.scrollTop = Math.min(c.scrollTop + 250, c.scrollHeight);
           await fsleep(40); g++;
         }
-        if (lab().startsWith(pre) && Object.keys(pmap).length === exp) {
+        lastN = Object.keys(pmap).length;
+        if (lab().startsWith(pre) && lastN === exp) {
           ok = true;
           for (var k in pmap) { var rr = pmap[k]; map[rr[4] + '~' + rr[5] + '~' + rr[2]] = rr; }
         }
       }
-      if (!ok) throw new Error('Đọc trang ' + (p + 1) + '/' + pages + ' thất bại');
+      if (!ok) throw new Error('Đọc trang ' + (p + 1) + '/' + pages + ' thất bại (nhãn "' + lab() + '", đọc được ' + lastN + '/' + exp + ' dòng, khung ' + window.innerWidth + 'x' + window.innerHeight + ')');
       if (progress) progress(p + 1, pages);
     }
     return { map: map, total: total };
@@ -394,7 +397,7 @@
         spawnedAt = Date.now();
         frame = document.createElement('iframe');
         frame.src = location.href.replace(/page\/p_[a-z0-9]+/, 'page/' + JOBS.tt.page).split('#')[0] + '#xbgsync';
-        frame.style.cssText = 'position:fixed;left:-3000px;top:0;width:1500px;height:1000px;border:0;opacity:0;pointer-events:none';
+        frame.style.cssText = HIDDEN_CSS;
         document.body.appendChild(frame);
       }
     }
@@ -433,7 +436,7 @@
     var url = await embedUrl(k);
     var f = document.createElement('iframe');
     f.src = url + '#xbgsync' + (force ? '-force' : '');
-    f.style.cssText = 'position:fixed;left:-3000px;top:0;width:1500px;height:1000px;border:0;opacity:0;pointer-events:none';
+    f.style.cssText = HIDDEN_CSS;
     document.body.appendChild(f);
     var ok = false;
     while (Date.now() - t0 < 8 * 60e3) {
