@@ -27,7 +27,8 @@ const KNOWN_CHATS = new Set([
   1747498029,     // ADMIN_CHAT — DM @thangvohinh
   5420832446,     // TG_ANHTHU_ID — DM @anhthuvu123
   -5462665350,    // Room "AM Hưởng - vận hành BC Vân đồn-cô tô" (id cũ, trước khi nâng cấp supergroup)
-  -1005905800241  // cùng room sau khi nâng cấp supergroup 09/12
+  -1005905800241, // cùng room sau khi nâng cấp supergroup 09/12
+  -5140054881     // Room "KCT vùng XBG" (LXBG_KCT, kho chuyển tiếp) — bị báo "chat mới" lặp 15/12
 ]);
 let _reportedThisWarm = new Set(); // chỉ để đỡ báo trùng nhiều lần trong lúc function còn "ấm" — reset khi cold start, không cần bền
 
