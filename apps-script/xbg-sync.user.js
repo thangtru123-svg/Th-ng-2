@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         XBG – Đồng bộ dữ liệu báo cáo → Google Sheet (Lương hoa hồng + Truy thu)
 // @namespace    xbg-truythu
-// @version      2.1
+// @version      2.2
 // @description  1 script – 1 bảng điều khiển: mở báo cáo baocao.ghn.vn nào thì tự cào & đẩy dữ liệu báo cáo đó lên Google Sheet riêng (Lương hoa hồng NV → HH_NV; Truy thu NV còn làm việc → TruyThu_NV_XBG) cho dashboard p61.
 // @match        https://datastudio.google.com/embed/*
 // @match        https://lookerstudio.google.com/embed/*
@@ -29,8 +29,8 @@
   if (!cur && !isBaocao) return;                                     // khung Looker của báo cáo khác → bỏ qua
 
   var headless = location.hash.indexOf('xbgsync') >= 0;             // khung ẩn do chính script tạo (cào truy thu khi đang xem tab khác)
-  var MIN_GAP_H = 6;                                                 // truy thu: tự chạy nếu lần thành công gần nhất cách > 6 giờ
-  var HH_AFTER_HOUR = 9.25, HH_MAX_ROWS = 1500, HH_CHUNK = 1500;     // lương hoa hồng: tự chạy sau 09:15, bảng ≤ 1500 dòng
+  var AFTER_HOUR = 9.25;                                             // cả 2 việc: mỗi ngày tự chạy 1 lần, sau 09:15
+  var HH_MAX_ROWS = 1500, HH_CHUNK = 1500;                           // lương hoa hồng: bảng ≤ 1500 dòng mới tự chạy
   var running = false;
 
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -60,6 +60,10 @@
 
   /* ================= trạng thái dùng chung giữa các khung ================= */
   function say(k, text, color) { GM_setValue('st_' + k, JSON.stringify({ t: text, c: color || '', ts: Date.now() })); }
+  function dueDaily(k) {
+    var last = GM_getValue('last_' + k, 0), now = new Date();
+    return now.getHours() + now.getMinutes() / 60 >= AFTER_HOUR && (!last || new Date(last).toDateString() !== now.toDateString());
+  }
   function ago(ts) { return ts ? new Date(ts).toLocaleString('vi-VN') : 'chưa lần nào'; }
 
   /* ================= bảng điều khiển (1 bảng cho cả 2 việc) ================= */
@@ -237,7 +241,7 @@
     var h = new Date().getHours() + new Date().getMinutes() / 60;
     if (GM_getValue('hh_done', '') === today() + '|' + last) { say('hh', '✅ Hôm nay đã đồng bộ (' + nf(last) + ' dòng). Bấm nút nếu muốn chạy lại.', '#15803D'); return; }
     if (last > HH_MAX_ROWS) { say('hh', 'Bảng có ' + nf(last) + ' dòng (lớn) – không tự chạy. Bấm nút nếu đúng ý.', '#B45309'); return; }
-    if (h < HH_AFTER_HOUR) { say('hh', 'Chưa tới 09:15 (báo cáo cập nhật 09:00) – chưa tự chạy. Bấm nút nếu vẫn muốn.', '#B45309'); return; }
+    if (h < AFTER_HOUR) { say('hh', 'Chưa tới 09:15 (báo cáo cập nhật 09:00) – chưa tự chạy. Bấm nút nếu vẫn muốn.', '#B45309'); return; }
     runHH(false);
   }
 
@@ -368,7 +372,7 @@
     } finally { running = false; GM_setValue('lock_tt', 0); if (btn) btn.disabled = false; }
   }
 
-  /* Mở báo cáo truy thu ở BẤT KỲ tab nào cũng tự chạy khi đến hạn (> 6 giờ):
+  /* Mở báo cáo truy thu ở BẤT KỲ tab nào cũng tự chạy khi đến hạn (mỗi ngày 1 lần, sau 09:15):
      - đang ở trang "Thống kê truy thu theo nhân viên" → cào ngay tại đó;
      - đang ở tab khác → tạo 1 khung ẩn (ngoài màn hình) nạp trang NV rồi cào trong đó, không đụng trang đang xem. */
   async function ttAuto() {
@@ -381,7 +385,7 @@
         frame.remove(); frame = null;
       }
       if (running) continue;
-      var due = Date.now() - last > MIN_GAP_H * 3600e3;
+      var due = dueDaily('tt');
       var requested = Date.now() - GM_getValue('autorun_tt', 0) < 3 * 60e3;     // vừa bấm nút từ tab khác
       if (!due && !requested) { if (headless) return; continue; }
       if (Date.now() < GM_getValue('failUntil_tt', 0)) { if (headless) return; continue; }
@@ -442,11 +446,9 @@
     if (!ok && !(stOf(k).ts > t0)) say(k, '❌ Khung ẩn không phản hồi (quá 8 phút)', '#B91C1C');
     return ok;
   }
-  function due(k) {
+  function due(k) {                                                  // mỗi việc 1 lần/ngày, sau 09:15
     if (Date.now() < GM_getValue('failUntil_' + k, 0)) return false;
-    var last = GM_getValue('last_' + k, 0), now = new Date();
-    if (k === 'hh') return now.getHours() + now.getMinutes() / 60 >= HH_AFTER_HOUR && (!last || new Date(last).toDateString() !== now.toDateString());
-    return Date.now() - last > MIN_GAP_H * 3600e3;
+    return dueDaily(k);
   }
   async function orchestrate(force) {
     if (orchRunning) return;
@@ -462,7 +464,7 @@
   }
   function startOrchestrator() {
     buildPanel('Đồng bộ cả 2 ngay', function () { orchestrate(true); },
-      'Tự chạy khi đại nhân mở baocao.ghn.vn: Lương hoa hồng sau 09:15 mỗi ngày, Truy thu mỗi 6 giờ. Chạy trong khung ẩn, không đổi trang đang xem.');
+      'Tự chạy khi đại nhân mở baocao.ghn.vn: cả Lương hoa hồng và Truy thu mỗi ngày 1 lần, sau 09:15. Chạy trong khung ẩn, không đổi trang đang xem.');
     GM_setValue('orch_alive', Date.now());
     setInterval(function () { GM_setValue('orch_alive', Date.now()); }, 5000);
     GM_registerMenuCommand('Đồng bộ cả 2 ngay', function () { orchestrate(true); });
