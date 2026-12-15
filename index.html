@@ -495,7 +495,7 @@ async function _sheetViaApi(url){
       catch(e){ // 500 not_configured ⇒ chưa set env ⇒ fallback; lỗi khác sau khi proxy đã OK ⇒ ném ra
         if(_proxyOk===true) throw e;
         if(e&&e._status&&e._status!==500) throw e; // vd 403 (không phải @ghn) thì không fallback vô ích
-        _proxyOk=false;
+        if(e&&e.message==='not_configured') _proxyOk=false; // CHỈ khoá proxy khi server chưa cấu hình; lỗi 500 tạm thời khác → fallback lượt này, giữ proxy
       }
     }
     if(raw==null) raw=await _sheetDirectCsv(id,name,gid);
@@ -519,7 +519,7 @@ async function _rawSheetCsv(id,name,gid){
   // Proxy (/api/sheet) trước; nếu LỖI BẤT KỲ (403/500/network…) → fallback đọc trực tiếp bằng token user.
   // (Trước đây 403 bị throw → _ensureClusterAM rỗng → TẮT lọc 2 tỉnh, xổ hết tỉnh.)
   if(_proxyOk!==false){ try{ const c=await _sheetViaProxy(id,name,gid); _proxyOk=true; return c; }
-    catch(e){ _proxyOk=false; console.warn('[proxy] lỗi, chuyển đọc trực tiếp:',e&&e.message); } }
+    catch(e){ if(e&&e.message==='not_configured')_proxyOk=false; /* lỗi tạm thời (429…) → chỉ fallback lượt này, KHÔNG khoá proxy cả phiên */ console.warn('[proxy] lỗi, chuyển đọc trực tiếp:',e&&e.message); } }
   return await _sheetDirectCsv(id,name,gid);
 }
 // Tập AM thuộc cụm 2 tỉnh = AM quản lý ≥1 BC (QNI|LSO) theo sheet "GTC Total theo Bưu Cục"

@@ -59,7 +59,12 @@ const DATA_TTL = 30 * 1000;
 const _titleCache = {};
 async function gidToTitle(tok, id, gid) {
   if (!_titleCache[id]) {
-    const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=sheets(properties(sheetId,title))`, { headers: { Authorization: 'Bearer ' + tok } });
+    let r = null;
+    for (let t = 0; t < 4; t++) { // 429 (quota đọc/phút của tài khoản chủ) → chờ rồi thử lại
+      r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=sheets(properties(sheetId,title))`, { headers: { Authorization: 'Bearer ' + tok } });
+      if (r.status !== 429) break;
+      await new Promise(z => setTimeout(z, 1500 * (t + 1)));
+    }
     if (!r.ok) throw new Error('meta ' + r.status);
     const j = await r.json();
     const m = { _first: (j.sheets && j.sheets[0] && j.sheets[0].properties.title) || 'Sheet1' };
@@ -130,6 +135,9 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).send(csv);
   } catch (e) {
-    res.status(500).json({ error: String(e && e.message || e) });
+    const m = String(e && e.message || e);
+    // Quota Google (429) là lỗi TẠM THỜI → trả 429 để client chờ thử lại, KHÔNG trả 500 (client hiểu 500 = chưa cấu hình → bỏ proxy)
+    if (/\b429\b/.test(m)) { res.status(429).json({ error: 'sheets_429', detail: m }); return; }
+    res.status(500).json({ error: m });
   }
 }
