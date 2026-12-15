@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         XBG – Đồng bộ dữ liệu báo cáo → Google Sheet (Lương hoa hồng + Truy thu)
 // @namespace    xbg-truythu
-// @version      2.3
+// @version      2.4
 // @description  1 script – 1 bảng điều khiển: mở báo cáo baocao.ghn.vn nào thì tự cào & đẩy dữ liệu báo cáo đó lên Google Sheet riêng (Lương hoa hồng NV → HH_NV; Truy thu NV còn làm việc → TruyThu_NV_XBG) cho dashboard p61.
 // @match        https://datastudio.google.com/embed/*
 // @match        https://lookerstudio.google.com/embed/*
@@ -159,10 +159,10 @@
         while (g < 150) {
           var rs = c.querySelectorAll('.row');
           for (var i = 0; i < rs.length; i++) {
-            var r = rs[i], mb = r.className.match(/block-(\d+)/), mi = r.className.match(/index-(\d+)/);
-            if (!mb || !mi) continue;
-            var key = (+mb[1]) * 18 + (+mi[1]);
-            if (pmap[key] === undefined) pmap[key] = Array.prototype.map.call(r.querySelectorAll('.cell-value'), function (e) { return e.textContent; });
+            var vals = Array.prototype.map.call(rs[i].querySelectorAll('.cell-value'), function (e) { return e.textContent; });
+            if (vals.length !== 17) continue;
+            var key = vals[4] + '~' + vals[5] + '~' + vals[2];       // nhận diện dòng theo NỘI DUNG (NV~Ngày~Mã BC), không dựa số block/index của Looker (đổi theo kích thước khung → đè nhau)
+            if (pmap[key] === undefined) pmap[key] = vals;
           }
           if (Object.keys(pmap).length >= exp) break;
           c.scrollTop = Math.min(c.scrollTop + 250, c.scrollHeight);
@@ -171,7 +171,7 @@
         lastN = Object.keys(pmap).length;
         if (lab().startsWith(pre) && lastN === exp) {
           ok = true;
-          for (var k in pmap) { var rr = pmap[k]; map[rr[4] + '~' + rr[5] + '~' + rr[2]] = rr; }
+          for (var k in pmap) map[k] = pmap[k];
         }
       }
       if (!ok) throw new Error('Đọc trang ' + (p + 1) + '/' + pages + ' thất bại (nhãn "' + lab() + '", đọc được ' + lastN + '/' + exp + ' dòng, khung ' + window.innerWidth + 'x' + window.innerHeight + ')');
