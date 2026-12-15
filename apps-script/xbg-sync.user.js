@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         XBG – Đồng bộ dữ liệu báo cáo → Google Sheet (Lương hoa hồng + Truy thu)
 // @namespace    xbg-truythu
-// @version      2.0
+// @version      2.1
 // @description  1 script – 1 bảng điều khiển: mở báo cáo baocao.ghn.vn nào thì tự cào & đẩy dữ liệu báo cáo đó lên Google Sheet riêng (Lương hoa hồng NV → HH_NV; Truy thu NV còn làm việc → TruyThu_NV_XBG) cho dashboard p61.
 // @match        https://datastudio.google.com/embed/*
 // @match        https://lookerstudio.google.com/embed/*
+// @match        https://baocao.ghn.vn/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -24,7 +25,8 @@
     tt: { id: '11c0b1a7-531d-4a71-bc1f-3a343fe2aa29', icon: '⚖️', name: 'Truy thu', page: 'p_9j8um0hxsd' }
   };
   var cur = Object.keys(JOBS).filter(function (k) { return location.href.indexOf(JOBS[k].id) >= 0; })[0];
-  if (!cur) return;                                                  // khung Looker của báo cáo khác → bỏ qua
+  var isBaocao = location.hostname === 'baocao.ghn.vn';              // trang baocao.ghn.vn (khung ngoài): chạy bộ điều phối, 1 nút cho cả 2 việc
+  if (!cur && !isBaocao) return;                                     // khung Looker của báo cáo khác → bỏ qua
 
   var headless = location.hash.indexOf('xbgsync') >= 0;             // khung ẩn do chính script tạo (cào truy thu khi đang xem tab khác)
   var MIN_GAP_H = 6;                                                 // truy thu: tự chạy nếu lần thành công gần nhất cách > 6 giờ
@@ -60,9 +62,9 @@
   function say(k, text, color) { GM_setValue('st_' + k, JSON.stringify({ t: text, c: color || '', ts: Date.now() })); }
   function ago(ts) { return ts ? new Date(ts).toLocaleString('vi-VN') : 'chưa lần nào'; }
 
-  /* ================= bảng điều khiển (1 nút cho cả 2 việc) ================= */
+  /* ================= bảng điều khiển (1 bảng cho cả 2 việc) ================= */
   var rows = {}, btn = null;
-  if (!headless) {
+  function buildPanel(btnText, btnFn, noteText) {
     var box = document.createElement('div');
     box.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;width:330px;background:#fff;border:2px solid #1F3864;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25);font:12px/1.45 Arial,sans-serif;color:#222;padding:10px';
     box.innerHTML = '<div style="font-weight:800;color:#1F3864;margin-bottom:6px">⟳ Đồng bộ dữ liệu → Sheet p61</div>';
@@ -72,30 +74,25 @@
       box.appendChild(d); rows[k] = d;
     });
     btn = document.createElement('button');
-    btn.textContent = 'Đồng bộ ' + JOBS[cur].name + ' ngay';
+    btn.textContent = btnText;
     btn.style.cssText = 'margin-top:4px;background:#1F3864;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:700';
-    btn.onclick = function () { runJob(cur, true); };
+    btn.onclick = btnFn;
     box.appendChild(btn);
     var note = document.createElement('div');
     note.style.cssText = 'margin-top:5px;color:#666;font-size:11px';
-    note.textContent = 'Việc còn lại tự chạy khi đại nhân mở báo cáo của nó trên baocao.ghn.vn.';
+    note.textContent = noteText;
     box.appendChild(note);
     document.body.appendChild(box);
     var paint = function () {
       Object.keys(JOBS).forEach(function (k) {
         var st = {}; try { st = JSON.parse(GM_getValue('st_' + k, '{}')); } catch (e) {}
         var last = GM_getValue('last_' + k, 0);
-        var t = st.t || (last ? '✅ Lần cuối ' + ago(last) : 'Chưa đồng bộ lần nào');
-        rows[k].textContent = JOBS[k].icon + ' ' + JOBS[k].name + ': ' + t;
+        rows[k].textContent = JOBS[k].icon + ' ' + JOBS[k].name + ': ' + (st.t || (last ? '✅ Lần cuối ' + ago(last) : 'Chưa đồng bộ lần nào'));
         rows[k].style.color = st.c || '#222';
       });
     };
     setInterval(paint, 1500); paint();
   }
-  GM_registerMenuCommand('Đồng bộ Lương hoa hồng ngay', function () { if (cur === 'hh') runJob('hh', true); else alert('Mở báo cáo [HR] NVPTTT (lương hoa hồng) để chạy việc này.'); });
-  GM_registerMenuCommand('Đồng bộ Truy thu ngay', function () { if (cur === 'tt') runJob('tt', true); else alert('Mở báo cáo truy thu để chạy việc này.'); });
-  GM_registerMenuCommand('Nhập lại URL/SECRET – Lương hoa hồng', function () { cfg('hh', true); });
-  GM_registerMenuCommand('Nhập lại URL/SECRET – Truy thu', function () { cfg('tt', true); });
 
   function runJob(k, manual) { return k === 'hh' ? runHH(manual) : runTT(manual); }
 
@@ -191,7 +188,8 @@
     if (running) return;
     var c = cfg('hh', false);
     if (!c.url || !c.secret) { say('hh', '⚠ Chưa nhập URL/SECRET — bấm nút để nhập', '#B45309'); return; }
-    running = true; if (btn) btn.disabled = true;
+    if (!manual && Date.now() - GM_getValue('lock_hh', 0) < 6 * 60e3) return;   // khung khác đang chạy
+    running = true; GM_setValue('lock_hh', Date.now()); if (btn) btn.disabled = true;
     try {
       var t = hhFindTable();
       if (!t) throw new Error('Chưa thấy bảng lương hoa hồng');
@@ -222,7 +220,8 @@
       say('hh', '✅ +' + nf(added) + ' dòng mới, cập nhật ' + nf(updated) + '. Ngày ' + fmtYmd(dMin) + ' → ' + fmtYmd(dMax) + '. Sheet có ' + nf(sheetTotal) + ' dòng.' + warn, warn ? '#B45309' : '#15803D');
     } catch (e) {
       say('hh', '❌ ' + (e && e.message || e), '#B91C1C');
-    } finally { running = false; if (btn) btn.disabled = false; }
+      GM_setValue('failUntil_hh', Date.now() + 30 * 60e3);
+    } finally { running = false; GM_setValue('lock_hh', 0); if (btn) btn.disabled = false; }
   }
 
   async function hhAuto() {
@@ -397,7 +396,110 @@
     }
   }
 
-  /* ================= khởi động đúng việc của báo cáo đang mở ================= */
-  if (cur === 'hh') { if (!headless) hhAuto(); }
-  else ttAuto();
+  /* ================================================================== */
+  /* ===== BỘ ĐIỀU PHỐI trên baocao.ghn.vn: 1 nút chạy cả 2 việc ========= */
+  /* Với mỗi việc: gọi API baocao lấy link nhúng của báo cáo đó → mở 1 khung ẩn (ngoài màn hình) → script trong khung tự cào & đẩy → dọn khung → việc kế. */
+  var DASH = { hh: '64a7c1b8b6e809b80c0d003e', tt: '63bd175cd4435a369fade891' };   // mã dashboard trên baocao.ghn.vn
+  var orchRunning = false;
+  function orchAlive() { return Date.now() - GM_getValue('orch_alive', 0) < 15000; }
+  function stOf(k) { try { return JSON.parse(GM_getValue('st_' + k, '{}')); } catch (e) { return {}; } }
+
+  async function embedUrl(k) {
+    var uid = GM_getValue('uid', '');
+    if (!uid) {
+      uid = (prompt('Nhập User ID baocao (số in chìm trên báo cáo, dạng "GHN 1234567"):', '') || '').trim();
+      if (!/^\d+$/.test(uid)) throw new Error('Chưa có User ID hợp lệ');
+      GM_setValue('uid', uid);
+    }
+    var tk = localStorage.getItem('token_report'), ip = localStorage.getItem('IP');
+    if (!tk) throw new Error('Chưa đăng nhập baocao.ghn.vn');
+    var r = await fetch('https://baocao-api.ghn.vn/baocao-service/report/dashboard/detail', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'token': tk, 'remote-ip': ip || '' },
+      body: JSON.stringify({ id: DASH[k], user_id: +uid })
+    }).then(function (x) { return x.json(); });
+    var m = JSON.stringify(r).match(/https:[^"]*?(?:looker|data)studio\.google\.com\/embed[^"]*/);
+    if (!m) throw new Error('Không lấy được link báo cáo ' + JOBS[k].name + ' (kiểm tra User ID)');
+    return JSON.parse('"' + m[0] + '"').replace(/page\/\w+/, 'page/' + JOBS[k].page).split('#')[0];
+  }
+  async function orchOne(k, force) {
+    var c = cfg(k, false);
+    if (!c.url || !c.secret) { say(k, '⚠ Chưa nhập URL/SECRET — dùng menu Tampermonkey "Nhập lại URL/SECRET"', '#B45309'); return false; }
+    var before = GM_getValue('last_' + k, 0), t0 = Date.now();
+    say(k, '⏳ Đang mở khung ẩn…');
+    var url = await embedUrl(k);
+    var f = document.createElement('iframe');
+    f.src = url + '#xbgsync' + (force ? '-force' : '');
+    f.style.cssText = 'position:fixed;left:-3000px;top:0;width:1500px;height:1000px;border:0;opacity:0;pointer-events:none';
+    document.body.appendChild(f);
+    var ok = false;
+    while (Date.now() - t0 < 8 * 60e3) {
+      await sleep(2000);
+      if (GM_getValue('last_' + k, 0) > before) { ok = true; break; }
+      var st = stOf(k);
+      if (st.ts > t0 && /^[❌⚠]/.test(st.t || '')) break;           // khung ẩn báo lỗi/cảnh báo → dừng chờ
+    }
+    f.remove();
+    if (!ok && !(stOf(k).ts > t0)) say(k, '❌ Khung ẩn không phản hồi (quá 8 phút)', '#B91C1C');
+    return ok;
+  }
+  function due(k) {
+    if (Date.now() < GM_getValue('failUntil_' + k, 0)) return false;
+    var last = GM_getValue('last_' + k, 0), now = new Date();
+    if (k === 'hh') return now.getHours() + now.getMinutes() / 60 >= HH_AFTER_HOUR && (!last || new Date(last).toDateString() !== now.toDateString());
+    return Date.now() - last > MIN_GAP_H * 3600e3;
+  }
+  async function orchestrate(force) {
+    if (orchRunning) return;
+    orchRunning = true; if (btn) btn.disabled = true;
+    try {
+      for (var i = 0, ks = ['hh', 'tt']; i < ks.length; i++) {
+        var k = ks[i];
+        if (!force && !due(k)) continue;
+        try { await orchOne(k, force); }
+        catch (e) { say(k, '❌ ' + (e && e.message || e), '#B91C1C'); GM_setValue('failUntil_' + k, Date.now() + 30 * 60e3); }
+      }
+    } finally { orchRunning = false; if (btn) btn.disabled = false; }
+  }
+  function startOrchestrator() {
+    buildPanel('Đồng bộ cả 2 ngay', function () { orchestrate(true); },
+      'Tự chạy khi đại nhân mở baocao.ghn.vn: Lương hoa hồng sau 09:15 mỗi ngày, Truy thu mỗi 6 giờ. Chạy trong khung ẩn, không đổi trang đang xem.');
+    GM_setValue('orch_alive', Date.now());
+    setInterval(function () { GM_setValue('orch_alive', Date.now()); }, 5000);
+    GM_registerMenuCommand('Đồng bộ cả 2 ngay', function () { orchestrate(true); });
+    GM_registerMenuCommand('Nhập lại URL/SECRET – Lương hoa hồng', function () { cfg('hh', true); });
+    GM_registerMenuCommand('Nhập lại URL/SECRET – Truy thu', function () { cfg('tt', true); });
+    GM_registerMenuCommand('Nhập lại User ID baocao', function () { GM_setValue('uid', ''); alert('Lần đồng bộ kế tiếp sẽ hỏi lại User ID.'); });
+    setTimeout(function () { orchestrate(false); }, 8000);
+    setInterval(function () { orchestrate(false); }, 30 * 60e3);     // tab baocao để mở → 30 phút kiểm tra đến hạn 1 lần
+  }
+
+  /* ===== chạy trong khung ẩn (do bộ điều phối tạo): chờ bảng rồi cào + đẩy đúng 1 lần ===== */
+  async function headlessRun() {
+    if (cur === 'tt') {
+      var n = 0; while (!ttReady() && n++ < 240) await sleep(500);
+      if (!ttReady()) { say('tt', '⚠ Không thấy bảng trong khung ẩn', '#B45309'); return; }
+      await sleep(2500); await runTT(true); return;
+    }
+    var t = null, last = -1, stable = 0;
+    for (var i = 0; i < 240; i++) {
+      await sleep(500);
+      t = hhFindTable();
+      if (t) { var m = hhTotal(t); if (m > 0 && m === last) stable++; else stable = 0; last = m; if (stable >= 4) break; }
+    }
+    if (!t || last <= 0) { say('hh', '⚠ Không thấy bảng (hoặc bảng trống) trong khung ẩn', '#B45309'); return; }
+    if (last > HH_MAX_ROWS) { say('hh', '⚠ Bảng có ' + nf(last) + ' dòng (lớn) – không tự chạy', '#B45309'); return; }
+    await runHH(true);
+  }
+
+  /* ================= khởi động ================= */
+  (async function main() {
+    if (isBaocao) { if (window.top === window.self) startOrchestrator(); return; }
+    if (headless) { await headlessRun(); return; }
+    if (window.top !== window.self) { await sleep(3000); if (orchAlive()) return; }   // đang nằm trong baocao.ghn.vn và bộ điều phối còn sống → nó lo hết
+    buildPanel('Đồng bộ ' + JOBS[cur].name + ' ngay', function () { runJob(cur, true); },
+      'Việc còn lại tự chạy khi mở báo cáo của nó (hoặc dùng trang baocao.ghn.vn để chạy cả 2 một nút).');
+    GM_registerMenuCommand('Đồng bộ ' + JOBS[cur].name + ' ngay', function () { runJob(cur, true); });
+    GM_registerMenuCommand('Nhập lại URL/SECRET – ' + JOBS[cur].name, function () { cfg(cur, true); });
+    if (cur === 'hh') hhAuto(); else ttAuto();
+  })();
 })();
