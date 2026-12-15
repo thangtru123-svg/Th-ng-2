@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         XBG – Đồng bộ truy thu NV (Looker → Google Sheet)
 // @namespace    xbg-truythu
-// @version      1.1
+// @version      1.2
 // @description  Mở báo cáo truy thu trên baocao.ghn.vn → tự cào bảng "Thống kê truy thu theo nhân viên" (chỉ NV còn làm việc, Ngày nghỉ việc = null) → đẩy vào Google Sheet riêng tư cho dashboard p61.
 // @match        https://datastudio.google.com/embed/*
 // @match        https://lookerstudio.google.com/embed/*
@@ -23,8 +23,8 @@
   if (location.href.indexOf(REPORT_ID) < 0) return;
 
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-  var onNV = location.href.indexOf(PAGE_NV) >= 0;
   var running = false;
+  var headless = location.hash.indexOf('xbgsync') >= 0;          // khung ẩn do chính script tạo ra để tự cào, người dùng không thấy
 
   /* ---------- cấu hình: hỏi 1 lần, lưu trong Tampermonkey (KHÔNG nằm trong file/repo) ---------- */
   function cfg(force) {
@@ -44,7 +44,7 @@
   box.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;font:600 12px Arial;background:#1F3864;color:#fff;padding:8px 12px;border-radius:18px;cursor:pointer;box-shadow:0 2px 8px #0005;max-width:320px';
   box.textContent = '⟳ Đồng bộ truy thu → p61';
   box.onclick = function () { start(true); };
-  document.body.appendChild(box);
+  if (!headless) document.body.appendChild(box);
   function say(t, color) { box.textContent = t; box.style.background = color || '#1F3864'; }
 
   /* ---------- cào bảng (bảng ảo hoá: cuộn từng đoạn, 100 dòng/trang, dedupe theo STT toàn cục) ---------- */
@@ -161,12 +161,13 @@
     if (running) return;
     var c = cfg(false);
     if (!c.url || !c.secret) { say('⚠ Chưa nhập URL/SECRET — bấm để nhập', '#B45309'); return; }
-    if (!onNV) {                                                    // đang ở tab khác của báo cáo → chuyển sang trang NV rồi tự chạy
+    if (!manual && Date.now() - GM_getValue('lock', 0) < 4 * 60e3) return;   // khung khác đang chạy
+    if (!tableReady()) {                                                    // đang ở tab khác của báo cáo → chuyển sang trang NV rồi tự chạy
       GM_setValue('autorun', Date.now());
       location.replace(location.href.replace(/page\/p_[a-z0-9]+/, 'page/' + PAGE_NV));
       return;
     }
-    running = true;
+    running = true; GM_setValue('lock', Date.now());
     try {
       var s = await scrapeAll();
       var got = Object.keys(s.rows).length;
@@ -182,16 +183,42 @@
       say('✅ Đã đồng bộ ' + r.rows + ' NV còn làm việc (' + got + (s.early ? '' : '/' + s.total) + ' dòng Looker, ' + s.secs + 's) — ' + new Date().toLocaleTimeString('vi-VN'), '#15803D');
     } catch (e) {
       say('❌ ' + (e && e.message || e), '#B91C1C');
+      GM_setValue('failUntil', Date.now() + 30 * 60e3);            // lỗi → 30 phút sau mới tự thử lại
       console.error('[truythu-sync]', e);
-    } finally { running = false; }
+    } finally { running = false; GM_setValue('lock', 0); }
   }
 
   /* ---------- tự chạy ---------- */
+  function tableReady() {
+    if (!document.querySelector('.tableBody .centerColsContainer .row') || !infoOf()) return false;
+    return Array.prototype.some.call(document.querySelectorAll('.headerCell'), function (e) { return /Ngày nghỉ việc/.test(e.innerText); });
+  }
+  /* Mở báo cáo ở BẤT KỲ tab nào cũng tự chạy khi đến hạn (>6h):
+     - đang xem đúng trang "Thống kê truy thu theo nhân viên" → cào ngay tại đó;
+     - đang ở tab khác → tạo 1 khung ẩn (ngoài màn hình) nạp trang NV rồi cào trong đó, không đụng trang đang xem. */
   (async function auto() {
-    var last = GM_getValue('last', 0), flag = GM_getValue('autorun', 0);
-    var due = Date.now() - last > MIN_GAP_H * 3600e3;
-    var requested = Date.now() - flag < 3 * 60e3;                  // vừa bấm nút từ tab khác
-    if (onNV && (due || requested)) { GM_setValue('autorun', 0); await sleep(4000); start(false); }
-    else if (last) say('⟳ Đồng bộ truy thu → p61 (lần cuối ' + new Date(last).toLocaleString('vi-VN') + ')');
+    var t0 = Date.now(), spawnedAt = 0, frame = null, shownLast = 0;
+    for (;;) {
+      await sleep(3000);
+      var last = GM_getValue('last', 0);
+      if (frame && (last > spawnedAt || Date.now() - spawnedAt > 4 * 60e3)) {   // khung ẩn xong (hoặc quá 4 phút) → dọn
+        if (last <= spawnedAt) GM_setValue('failUntil', Date.now() + 30 * 60e3);
+        frame.remove(); frame = null;
+      }
+      if (!headless && last && last !== shownLast && !running) { shownLast = last; say('✅ Đồng bộ truy thu lần cuối ' + new Date(last).toLocaleString('vi-VN'), '#15803D'); }
+      if (running) continue;
+      var due = Date.now() - last > MIN_GAP_H * 3600e3;
+      var requested = Date.now() - GM_getValue('autorun', 0) < 3 * 60e3;       // vừa bấm nút từ tab khác
+      if (!due && !requested) { if (headless) return; continue; }
+      if (Date.now() < GM_getValue('failUntil', 0)) { if (headless) return; continue; }
+      if (tableReady()) { GM_setValue('autorun', 0); await sleep(2500); start(false); continue; }
+      if (!headless && !frame && Date.now() - t0 > 15000) {                    // không ở trang NV sau 15 giây → khung ẩn
+        spawnedAt = Date.now();
+        frame = document.createElement('iframe');
+        frame.src = location.href.replace(/page\/p_[a-z0-9]+/, 'page/' + PAGE_NV).split('#')[0] + '#xbgsync';
+        frame.style.cssText = 'position:fixed;left:-3000px;top:0;width:1500px;height:1000px;border:0;opacity:0;pointer-events:none';
+        document.body.appendChild(frame);
+      }
+    }
   })();
 })();
