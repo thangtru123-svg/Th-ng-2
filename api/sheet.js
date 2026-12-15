@@ -21,6 +21,7 @@ const ALLOW_IDS = new Set([
   '1nAtrYVZUHTOlp695fDPeFTDwN94jeCo8-pPrb3HXYko', // Data đơn N-1 (Đơn fail ODR TTS, p54)
   '1UWpoJkp19URHvRh6sWn2Cda5dpCe5tPJu69voHS20do', // Định biên & hiện có nhân sự theo BC (HRBP) — p51
   '1rdl5CHXFf-a99CC9_B1q7I6PyfLuItdi4Rni8doy57M', // Lương hoa hồng NV (HH_NV) — p61
+  '16dGa_R6GvTY5nEAvUzgTEL0GbqSmTlSwSbpa4AAjBYE', // Truy thu NV còn làm việc (Looker) — cột "Còn bị truy thu" p61
   '1w4Ufjf6_P46bfK5LxW0ORqUhr__q1ghNqfGZ3_w6KQ0'  // Whitelist (nếu còn dùng)
 ]);
 
