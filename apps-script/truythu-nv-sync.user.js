@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         XBG – Đồng bộ truy thu NV (Looker → Google Sheet)
 // @namespace    xbg-truythu
-// @version      1.0
+// @version      1.1
 // @description  Mở báo cáo truy thu trên baocao.ghn.vn → tự cào bảng "Thống kê truy thu theo nhân viên" (chỉ NV còn làm việc, Ngày nghỉ việc = null) → đẩy vào Google Sheet riêng tư cho dashboard p61.
 // @match        https://datastudio.google.com/embed/*
 // @match        https://lookerstudio.google.com/embed/*
@@ -61,7 +61,7 @@
     return r ? Array.prototype.map.call(r.querySelectorAll('.cell'), function (x) { return x.innerText.trim(); }) : null;
   }
   function realClick(el) {                                         // phải bấm đúng phần tử .clickable-area (bấm ô tiêu đề ngoài cùng KHÔNG ăn)
-    var r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: window, button: 0, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    var r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, button: 0, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerId: 1, pointerType: 'mouse', isPrimary: true };
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function (t) { el.dispatchEvent(t.indexOf('pointer') === 0 ? new PointerEvent(t, o) : new MouseEvent(t, o)); });
     el.click();
   }
