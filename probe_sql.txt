@@ -1,0 +1,2 @@
+DESCRIBE sr_dim.dim_warehouse
+SELECT * FROM sr_dim.dim_warehouse WHERE CAST(warehouse_id AS VARCHAR) IN ('21153000','21335000','22645000','20090000','22963000','23161000','21157000') LIMIT 10
