@@ -150,12 +150,12 @@ const BL_EDGE = [6, 12, 24, 36, 48, 72, 96, 120, 192];
 const blIdx = (h) => { h = +h || 0; let i = 0; while (i < BL_EDGE.length && h >= BL_EDGE[i]) i++; return i; };
 // Đã gán = đã có trong chuyến hôm nay (join tripitem), hoặc trạng thái đang giao/đang thu tiền → KHÔNG tính vào Chưa gán (Tổng và TTS dùng chung)
 const blAssignedToday = (r) => r.action === 'START_DELIVERY_TRIP' || +r.in_trip === 1 || r.status === 'delivering' || r.status === 'money_collect_delivering';
-async function loadBacklogSnapshot(hubs) {
+async function loadBacklogSnapshot(hubs, withWh = true) {
   const ids = hubs.map(h => String(+h.id)).join(',');
   // in_trip = đơn đã nằm trong chuyến giao HÔM NAY (tripitem DELIVER của chuyến FINISHED/ON_TRIP, cùng điều kiện với "Đã gán") → loại khỏi "Chưa gán", tránh đếm 2 lần
   // (đơn giao thất bại trong ngày vẫn nằm trong tồn kho với action DELIVER_FAILED nhưng đã được tính ở Đã gán — chênh ~4-6 nghìn đơn cuối ngày 10/12).
   const T = 'sr_clean.lastmile__lastmile_trip_v2__trip', I = 'sr_clean.lastmile__lastmile_trip_v2__tripitem';
-  const base = `SELECT b.location_id AS location_id, b.backlog_type AS backlog_type, b.action AS action, b.status AS status, b.aging_h AS aging_h, b.client_group AS client_group, b.order_code AS order_code, CAST(b.snapshot_time AS VARCHAR) AS st`;
+  const base = `SELECT b.location_id AS location_id, b.backlog_type AS backlog_type, b.action AS action, b.status AS status, b.aging_h AS aging_h, b.client_group AS client_group, b.order_code AS order_code, CAST(b.snapshot_time AS VARCHAR) AS st${withWh ? ', b.deliver_warehouse_id AS dwh, b.return_warehouse_id AS rwh' : ''}`;
   let rows;
   try {
     ({ rows } = await dataApiQuery(`${base}, CASE WHEN x.order_code IS NULL THEN 0 ELSE 1 END AS in_trip FROM sr_iceberg.ops.dtm_ops_backlog_order b LEFT JOIN (SELECT DISTINCT i.order_code AS order_code FROM ${I} i JOIN ${T} t ON i.trip_code = t.trip_code AND i.dt = t.dt WHERE t.dt = '${TODAY_ISO}' AND i.type = 'DELIVER' AND t.status IN ('FINISHED','ON_TRIP')) x ON x.order_code = b.order_code WHERE b.location_id IN (${ids})`));
@@ -389,7 +389,7 @@ async function pool(items, n, fn) {
     } catch (e) { console.error('[data-api] LỖI → dùng đường cũ / giữ số lần quét trước:', String((e && e.message) || e).slice(0, 200)); DA = null; }
   } else console.log('[data-api] chưa có DATA_API_TOKEN — dùng đường cũ');
   if (DATA_TOKEN && !COD_ONLY) {
-    try { BLS = await loadBacklogSnapshot([...HUBS, { id: '20792000' }, { id: '20773000' }]); console.log(`[backlog-api] OK — ảnh chụp tồn ${BLS.at} (${BLS.ageMin} phút trước) · ${Object.keys(BLS.byHub).length}/${HUBS.length + 2} hub có dòng (gồm 2 KCT)`); }
+    try { const _bh = [...HUBS, { id: '20792000' }, { id: '20773000' }]; try { BLS = await loadBacklogSnapshot(_bh, true); } catch (e0) { console.warn('[backlog-api] truy vấn kèm kho giao/kho trả lỗi → thử lại không có 2 cột đó (p60 theo Bưu Cục sẽ trống):', String((e0 && e0.message) || e0).slice(0, 120)); BLS = await loadBacklogSnapshot(_bh, false); } console.log(`[backlog-api] OK — ảnh chụp tồn ${BLS.at} (${BLS.ageMin} phút trước) · ${Object.keys(BLS.byHub).length}/${HUBS.length + 2} hub có dòng (gồm 2 KCT)`); }
     catch (e) { BLS = null; console.error('[backlog-api] LỖI → dùng đường cũ nhanh-api (có thể bị chặn):', String((e && e.message) || e).slice(0, 200)); }
   }
   let TRIP_BLOCKED = false;
@@ -866,15 +866,21 @@ async function pool(items, n, fn) {
       if (!all.length) throw new Error('KCT không có dòng nào trong bảng tồn kho');
       const rows = all.filter(r => r.action !== 'TRANSFER_TO_TRUCK');
       const side = { giao: { groups: [], total: 0, ge24: 0 }, tra: { groups: [], total: 0, ge24: 0 } }; const codes = { giao: [], tra: [] };
+      const hubNm = {}; HUBS.forEach(x => { hubNm[String(x.id)] = x.name; });   // id kho → tên BC (hub_map_bc.json)
       const gname = (r) => ({ TTS: 'TTS', SHOPEE: 'SPE', SME: 'SME' }[String(r.client_group).toUpperCase()] || String(r.client_group || 'KHÁC')) + ' ' + (r.service_type || '');
       for (const key of ['giao', 'tra']) {
-        const tp = key === 'giao' ? 'TRANSPORT_DELIVERY' : 'TRANSPORT_RETURN'; const gm = {};
+        const tp = key === 'giao' ? 'TRANSPORT_DELIVERY' : 'TRANSPORT_RETURN'; const gm = {}; const bm = {};
         rows.filter(r => r.backlog_type === tp).forEach(r => {
           const nm = gname(r).trim(); const g = gm[nm] || (gm[nm] = { key: nm, name: nm, total: 0, b: {}, ge24: 0 });
           const bk = KBK[blIdx(r.aging_h)]; g.b[bk] = (g.b[bk] || 0) + 1; g.total++; if (KGE24.has(bk)) g.ge24++;
           side[key].total++; if (KGE24.has(bk)) side[key].ge24++; codes[key].push(r.order_code);
+          // theo BƯU CỤC NHẬN: giao = kho giao (deliver_warehouse_id), trả = kho trả (return_warehouse_id); thiếu cột/giá trị → '(Không rõ)'
+          const wid = key === 'giao' ? r.dwh : r.rwh; const wk = (wid == null || wid === '') ? '' : String(wid);
+          const bn = wk ? (hubNm[wk] || ('Kho ' + wk)) : '(Không rõ)';
+          const bg = bm[bn] || (bm[bn] = { key: bn, name: bn, id: wk, total: 0, b: {}, ge24: 0 }); bg.b[bk] = (bg.b[bk] || 0) + 1; bg.total++; if (KGE24.has(bk)) bg.ge24++;
         });
         side[key].groups = Object.values(gm).sort((a, b2) => b2.total - a.total);
+        side[key].bc = Object.values(bm).sort((a, b2) => b2.total - a.total);
       }
       return { side, codes, excluded: all.length - rows.length };
     }

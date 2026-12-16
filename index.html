@@ -7092,13 +7092,14 @@ async function buildKCTPage(){
   const TDN='text-align:center;padding:6px 8px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;width:78px;min-width:78px;';
   const cell=(v,warn,bold)=>`<td style="${TDN}${bold?'font-weight:800;':''}${warn&&v>0?'background:#FEE2E2;color:#B91C1C;font-weight:800;':''}${v===0?'color:#9CA3AF;':''}">${v===0?'–':nf(v)}</td>`;
   const kpi=(lb,v,col)=>`<div style="background:var(--card);border-radius:12px;padding:12px 10px;text-align:center;box-shadow:var(--shadow-sm);border-top:3px solid ${col}"><div style="font-size:12px;color:var(--text-sub);margin-bottom:4px">${lb}</div><div style="font-size:22px;font-weight:800;color:${col}">${nf(v)}</div><div style="font-size:11px;color:var(--text-sub)">đơn</div></div>`;
-  const grpTbl=(side)=>{
-   const rows=(side.groups||[]).filter(g=>g.total>0);
+  const ccAM=window._CC_BCAM||{};
+  const grpTbl=(side,label,key)=>{
+   const rows=(side[key||'groups']||[]).filter(g=>g.total>0);
    if(!rows.length)return '<div class="analysis-box" style="margin:0">Không có đơn tồn 👍</div>';
    const tot={}; BK.forEach(k=>{tot[k]=0;}); let tt=0,t24=0;
    rows.forEach(g=>{BK.forEach(k=>{tot[k]+=(g.b&&g.b[k])||0;});tt+=g.total;t24+=g.ge24||0;});
-   const hd='<tr><th '+TH+'>Nhóm khách</th>'+BK.map(k=>'<th '+(isGe24(k)?THW:TH)+'>'+LBL[k]+'</th>').join('')+'<th '+THO+'>Tổng</th><th '+THW+'>Từ 24h</th></tr>';
-   const body=rows.map(g=>`<tr><td style="${TDL}">${esc(g.name)}</td>${BK.map(k=>cell((g.b&&g.b[k])||0,isGe24(k))).join('')}${cell(g.total,false,true)}${cell(g.ge24||0,true,true)}</tr>`).join('');
+   const hd='<tr><th '+TH+'>'+(label||'Nhóm khách')+'</th>'+BK.map(k=>'<th '+(isGe24(k)?THW:TH)+'>'+LBL[k]+'</th>').join('')+'<th '+THO+'>Tổng</th><th '+THW+'>Từ 24h</th></tr>';
+   const body=rows.map(g=>{const am=key==='bc'&&ccAM[g.name]&&ccAM[g.name].length?` <span style="font-weight:400;color:var(--text-sub);font-size:11px">· ${esc(ccAM[g.name].join(', '))}</span>`:'';return `<tr><td style="${TDL}">${esc(g.name)}${am}</td>${BK.map(k=>cell((g.b&&g.b[k])||0,isGe24(k))).join('')}${cell(g.total,false,true)}${cell(g.ge24||0,true,true)}</tr>`;}).join('');
    const foot=`<tr style="background:#F1F5F9"><td style="${TDL}font-weight:800">TỔNG</td>${BK.map(k=>cell(tot[k],isGe24(k),true)).join('')}${cell(tt,false,true)}${cell(t24,true,true)}</tr>`;
    return `<div class="table-wrap" style="margin-bottom:8px"><table style="border-collapse:collapse;display:inline-block"><thead>${hd}</thead><tbody>${body}${foot}</tbody></table></div>`;
   };
@@ -7189,10 +7190,13 @@ async function buildKCTPage(){
    if(t24)L.push(`🔴 Nhóm khách trả tồn từ 24h nhiều nhất: <b>${esc(t24.name)}</b> — ${nf(t24.ge24)} đơn.`);
    if(h.source)L.push(`<span style="color:var(--text-sub)">Nguồn tồn: bảng tồn kho Data API chụp lúc ${esc(String(h.snapshotAt||'').slice(0,16))}${h.excludedOnTruck?'; đã loại '+nf(h.excludedOnTruck)+' đơn đã chuyển lên xe':''}; nhóm khách theo loại khách × dịch vụ (Express/Freight).</span>`);
    if(dg)L.push(`📍 Quận/huyện nhận nhiều đơn giao nhất: <b>${esc(dg.d)}</b> — ${nf(dg.don)} đơn (${nf(dg.kien)} kiện).`);
+   {const bg=((g.bc||[]).filter(x=>x.name!=='(Không rõ)')[0]);if(bg)L.push(`🏪 Bưu Cục nhận nhiều đơn giao nhất: <b>${esc(bg.name)}</b> — ${nf(bg.total)} đơn${bg.ge24>0?` (trong đó <b style="color:#B91C1C">${nf(bg.ge24)} đơn tồn từ 24h</b>)`:''}.`);const b24=(g.bc||[]).filter(x=>x.ge24>0&&x.name!=='(Không rõ)').sort((a,b)=>b.ge24-a.ge24)[0];if(b24&&(!bg||b24.name!==bg.name))L.push(`🔴 Bưu Cục có đơn giao tồn từ 24h nhiều nhất: <b>${esc(b24.name)}</b> — ${nf(b24.ge24)} đơn.`);}
    return `<div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">🏭</div>${nm} <span style="font-size:11px;font-weight:600;color:var(--text-sub)">· mã kho ${esc(h.id)}</span></div></div>${stale}
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">${kpi('Luân chuyển giao',g.total,'#7C3AED')}${kpi('Giao tồn từ 24h',g.ge24,g.ge24>0?'#B91C1C':'#16A34A')}${kpi('Luân chuyển trả',t.total,'#7C3AED')}${kpi('Trả tồn từ 24h',t.ge24,t.ge24>0?'#B91C1C':'#16A34A')}</div>
     <div style="font-weight:700;font-size:13px;margin:6px 2px">Luân chuyển GIAO — theo nhóm khách × mốc giờ</div>${grpTbl(g)}
     <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Luân chuyển TRẢ — theo nhóm khách × mốc giờ</div>${grpTbl(t)}
+    <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Luân chuyển GIAO — theo Bưu Cục nhận (kho giao) × mốc giờ</div>${(g.bc&&g.bc.length)?grpTbl(g,'Bưu Cục','bc'):'<div class="analysis-box" style="margin:0">Chưa có dữ liệu theo Bưu Cục (chờ lần quét 30 phút kế tiếp ghi kho giao).</div>'}
+    <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Luân chuyển TRẢ — theo Bưu Cục nhận (kho trả) × mốc giờ</div>${(t.bc&&t.bc.length)?grpTbl(t,'Bưu Cục','bc'):'<div class="analysis-box" style="margin:0">Chưa có dữ liệu theo Bưu Cục (chờ lần quét 30 phút kế tiếp ghi kho trả).</div>'}
     <div style="font-weight:700;font-size:13px;margin:12px 2px 6px">Theo quận/huyện đích (đơn · kiện)</div>${distTbl(h)}
     <div class="analysis-box" style="margin-top:10px;line-height:1.8">${L.join('<br>')}${short}</div>${tmsBlock(h)}</div>`;
   }).join('');
