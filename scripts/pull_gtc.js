@@ -884,6 +884,18 @@ async function pool(items, n, fn) {
       }
       return { side, codes, excluded: all.length - rows.length };
     }
+    // Kho nhận chưa có trong hub_map_bc.json (BC ngoài 32 BC theo dõi, kho trung chuyển...) → tra TÊN kho ở sr_dim.dim_warehouse (CHỈ lấy id + tên kho, không lấy cột người)
+    async function kctNameBc(r) {
+      const lists = ['giao', 'tra'].map(k => (r[k] && r[k].bc) || []);
+      const need = [...new Set(lists.flat().filter(x => x.id && x.name.startsWith('Kho ')).map(x => String(+x.id)))].filter(x => /^\d+$/.test(x));
+      if (!need.length) return;
+      try {
+        const { rows } = await dataApiQuery(`SELECT warehouse_id AS wid, warehouse_name AS wn FROM sr_dim.dim_warehouse WHERE warehouse_id IN (${need.join(',')})`);
+        const nm = {}; rows.forEach(x => { if (x.wn) nm[String(x.wid)] = String(x.wn); });
+        lists.flat().forEach(x => { if (x.id && x.name.startsWith('Kho ') && nm[String(+x.id)]) { x.name = nm[String(+x.id)]; x.key = x.name; } });
+        console.log(`[kct] tra tên kho: ${Object.keys(nm).length}/${need.length}`);
+      } catch (e) { console.warn('[kct] tra tên kho lỗi (giữ nhãn "Kho <id>"):', String((e && e.message) || e).slice(0, 120)); }
+    }
     async function kctScan(h) {
       let blsPre = null;
       if (BLS) blsPre = kctFromBLS(h);
@@ -1045,7 +1057,7 @@ async function pool(items, n, fn) {
     for (const h of KCT_HUBS) {
       const prevHub = prevKct && (prevKct.hubs || []).find(x => x.id === h.id);
       let r;
-      try { r = await kctScan(h); }
+      try { r = await kctScan(h); try { await kctNameBc(r); } catch (_) {} }
       catch (e) { if (e && e.auth) throw e; console.error(`[kct] ${h.name} LỖI: ${String((e && e.message) || e).slice(0, 160)}`); const pv = prevKct && (prevKct.hubs || []).find(x => x.id === h.id && !x.err); r = pv ? { ...pv, stale: true, staleAt: pv.staleAt || prevKct.generatedAt } : { id: h.id, name: h.name, tinh: h.tinh, err: String((e && e.message) || e).slice(0, 160) }; }
       // XE CHẠY (TMS) chạy ĐỘC LẬP với phần tồn: tồn bị chặn/lỗi vẫn cập nhật được chuyến sắp đến/trễ/cảnh báo điểm dừng.
       try { r.tms = await kctTms(h, prevHub); r.tmsHist = r.tms.histAll; delete r.tms.histAll; delete r.tmsErr; console.log(`[kct-tms] ${h.name}: ${r.tms.n0} chuyến hôm nay (${r.tms.trips.filter(e => e.lm > 0 && e.x).length} trễ) · ${r.tms.alerts.length} cảnh báo điểm dừng · lỗi lộ trình ${r.tms.stopErr}`); }
