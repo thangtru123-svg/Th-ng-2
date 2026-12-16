@@ -163,6 +163,16 @@ tr.amchild td:first-child{padding-left:16px;font-size:12.5px}
   </div>
 
   <div class="card">
+    <div class="lbl">🏭 Kho Chuyển Tiếp · Tồn LC giao về Bưu Cục</div>
+    <div class="row" style="margin-top:8px" id="kctChips"><div class="mut">Chưa có dữ liệu</div></div>
+    <div class="mut" id="kctUpdAt" style="margin-top:6px"></div>
+    <div id="kctDetail" class="hidden" style="margin-top:8px">
+      <input class="search" id="kctSearch" placeholder="🔍 Tìm Bưu Cục / AM…" oninput="kctFilterChange(this.value)">
+      <div id="kctTableBox"></div>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="lbl">📦 Tồn đọng chờ xử lý</div>
     <div class="row" style="margin-top:8px">
       <div class="chip lctap" id="chipGiao5" onclick="toggleBcList('dGiao5')"><span class="c">🔴 Giao >5 ngày</span><b id="dGiao5">—</b></div>
@@ -476,6 +486,45 @@ function toggleLc(kind){
   var chipId = kind==='g'?'chipLcGiao':(kind==='t'?'chipLcTra':'chipTraShop');
   document.getElementById(chipId).classList.add('on');
 }
+// ===== Kho Chuyển Tiếp (KCT Quảng Ninh / Lạng Sơn): tồn LC GIAO về Bưu Cục × mốc giờ — d.kct.hubs[].giao.bc (snapshot Data API, pull_gtc.js) =====
+var _kct=null, _kctOpen=null, _kctQ='', _kctAm={};
+var _kctLbl={'0_6':'0-6h','6_12':'6-12h','12_24':'12-24h','24_36':'24-36h','36_48':'36-48h','48_72':'48-72h','72_96':'72-96h','96_120':'96-120h','120_192':'120-192h','192':'>192h'};
+function renderKct(d){
+  _kct=(d&&d.kct&&Array.isArray(d.kct.hubs))?d.kct:null;
+  _kctAm={}; (d.bc||[]).forEach(function(b){ if(b.bc) _kctAm[b.bc]=b.am||''; });
+  var box=document.getElementById('kctChips'), upd=document.getElementById('kctUpdAt');
+  if(!_kct||!_kct.hubs.length){ box.innerHTML='<div class="mut">Chưa có dữ liệu</div>'; upd.textContent=''; return; }
+  box.innerHTML=_kct.hubs.map(function(h,i){
+    var g=h.giao||{}; var t=g.total||0, o=g.ge24||0;
+    return '<div class="chip lctap" id="kctChip'+i+'" onclick="toggleKct('+i+')"><span class="c">🏭 '+h.name+'</span><b>'+vn(t)+' đơn</b>'+(o>0?'<span class="c" style="color:var(--red,#ff6b6b)">≥24h: '+vn(o)+'</span>':'<span class="c">≥24h: 0</span>')+'</div>';
+  }).join('');
+  var at=_kct.generatedAt?new Date(_kct.generatedAt):null;
+  upd.textContent = at&&!isNaN(at) ? ('Quét lúc '+at.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})) : '';
+  if(_kctOpen!=null){ _kctOpen=Math.min(_kctOpen,_kct.hubs.length-1); document.getElementById('kctChip'+_kctOpen).classList.add('on'); kctShow(); }
+}
+function kctTableHtml(i){
+  var h=_kct&&_kct.hubs[i]; if(!h||!h.giao||!Array.isArray(h.giao.bc)) return '<div class="mut" style="padding:6px">Chưa có dữ liệu theo Bưu Cục</div>';
+  var bks=_kct.bk||Object.keys(_kctLbl);
+  var rows=h.giao.bc.filter(function(r){return (r.total||0)>0;}).filter(function(r){return _matchQ(_kctQ,r.name,_kctAm[r.name]);}).sort(function(a,b){return b.total-a.total;});
+  if(!rows.length) return '<div class="mut" style="padding:6px">'+(_kctQ?'Không tìm thấy Bưu Cục phù hợp':'Không có đơn tồn 👍')+'</div>';
+  var head='<tr><th>Bưu Cục</th>'+bks.map(function(b){return '<th'+(['0_6','6_12','12_24'].indexOf(b)<0?' style="color:#ff8a8a"':'')+'>'+(_kctLbl[b]||b)+'</th>';}).join('')+'<th>Tổng</th><th>Từ 24h</th></tr>';
+  var tot={}, sT=0, sO=0;
+  var body=rows.map(function(r){
+    var am=_kctAm[r.name]; sT+=r.total; sO+=(r.ge24||0);
+    return '<tr><td>'+r.name+(am?'<div class="mut" style="font-size:9px">'+am+'</div>':'')+'</td>'+bks.map(function(b){var x=(r.b||{})[b]||0; tot[b]=(tot[b]||0)+x; return '<td>'+(x?vn(x):'–')+'</td>';}).join('')+'<td style="font-weight:800;color:var(--orange)">'+vn(r.total)+'</td><td style="font-weight:800;color:'+((r.ge24||0)>0?'#ff6b6b':'inherit')+'">'+((r.ge24||0)>0?vn(r.ge24):'–')+'</td></tr>';
+  }).join('');
+  var foot='<tr style="font-weight:800;border-top:1px solid #2a2f4a"><td>TỔNG</td>'+bks.map(function(b){return '<td>'+(tot[b]?vn(tot[b]):'–')+'</td>';}).join('')+'<td style="color:var(--orange)">'+vn(sT)+'</td><td>'+(sO?vn(sO):'–')+'</td></tr>';
+  return '<div class="lcdetail-wrap"><table>'+head+body+foot+'</table></div>';
+}
+function kctShow(){ document.getElementById('kctTableBox').innerHTML=kctTableHtml(_kctOpen); }
+function kctFilterChange(v){ _kctQ=v||''; if(_kctOpen!=null) kctShow(); }
+function toggleKct(i){
+  var box=document.getElementById('kctDetail');
+  (_kct?_kct.hubs:[]).forEach(function(h,k){ var c=document.getElementById('kctChip'+k); if(c) c.classList.remove('on'); });
+  if(_kctOpen===i){ box.classList.add('hidden'); _kctOpen=null; return; }
+  _kctQ=''; document.getElementById('kctSearch').value='';
+  _kctOpen=i; kctShow(); box.classList.remove('hidden'); document.getElementById('kctChip'+i).classList.add('on');
+}
 function bcListTableHtml(field){
   var bc=window._bc||[];
   var rows=bc.filter(function(b){return (b[field]||0)>0;}).filter(function(b){return _matchQ(_bcListQ[field],b.bc,b.am);}).sort(function(a,b){return (b[field]||0)-(a[field]||0);});
@@ -524,6 +573,7 @@ function render(d){
   document.getElementById('updAt').textContent = ('0'+hh).slice(-2)+':'+('0'+dt.getUTCMinutes()).slice(-2)+' · '+('0'+dt.getUTCDate()).slice(-2)+'/'+('0'+(dt.getUTCMonth()+1)).slice(-2);
   _tonLC = d.tonLC||null;
   renderLcChips();
+  try{ renderKct(d); }catch(e){}
   document.getElementById('dGiao5').textContent=vn(v.dGiao5||0)+' đơn';
   document.getElementById('dGiao8').textContent=vn(v.dGiao8||0)+' đơn';
   document.getElementById('dTra48').textContent=vn(v.dTra48||0)+' đơn';
