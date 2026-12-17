@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         XBG – Đồng bộ truy thu NV (Looker → Google Sheet)
 // @namespace    xbg-truythu
-// @version      1.3
+// @version      1.4
 // @description  Mở báo cáo truy thu trên baocao.ghn.vn → tự cào bảng "Thống kê truy thu theo nhân viên" (chỉ NV còn làm việc, Ngày nghỉ việc = null) → đẩy vào Google Sheet riêng tư cho dashboard p61.
 // @match        https://datastudio.google.com/embed/*
 // @match        https://lookerstudio.google.com/embed/*
@@ -187,6 +187,22 @@
       console.error('[truythu-sync]', e);
     } finally { running = false; GM_setValue('lock', 0); }
   }
+
+  /* ---------- tự nhảy sang tab "Thống kê truy thu theo nhân viên" khi MỞ báo cáo ----------
+     Mở báo cáo (baocao.ghn.vn) luôn rơi vào tab đầu "Danh sách truy thu" → script tự chuyển khung Looker sang trang NV, đỡ bấm tay.
+     Chỉ nhảy 1 lần lúc nạp khung (đổi tab sau đó trong báo cáo là điều hướng nội bộ, không nạp lại script → không bị kéo ngược).
+     Khung ẩn do script tự tạo (#xbgsync) thì bỏ qua vì đã nằm sẵn trang NV. */
+  (function jumpToNV() {
+    if (headless) return;
+    var u = location.href.split('#')[0];
+    if (u.indexOf('/page/' + PAGE_NV) >= 0) return;                 // đã ở đúng trang NV
+    if (Date.now() - GM_getValue('jumpAt', 0) < 20000) return;      // vừa nhảy <20s trước → tránh vòng lặp nếu Looker đẩy ngược về
+    GM_setValue('jumpAt', Date.now());
+    var to = /\/page\/p_[a-z0-9]+/.test(u)
+      ? u.replace(/\/page\/p_[a-z0-9]+/, '/page/' + PAGE_NV)
+      : u.replace(/(\/reporting\/[0-9a-f-]+)/, '$1/page/' + PAGE_NV);
+    if (to !== u) location.replace(to);
+  })();
 
   /* ---------- tự chạy ---------- */
   function tableReady() {
