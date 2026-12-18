@@ -1094,6 +1094,35 @@ async function pool(items, n, fn) {
     Object.keys(prevC).sort().slice(0, Math.max(0, Object.keys(prevC).length - 90)).forEach(k => { delete prevC[k]; });
     out.tonLCCut22 = prevC;
   } catch (e) { console.warn('[tonlc-cut22] lỗi: ' + ((e && e.message) || e)); }
+  // ===== TIỀN TÀI XẾ ĐANG GIỮ CHƯA NỘP (Data API, cấp 15/12/2026) — bảng sr_iceberg.raw.batch__lastmile_server__lastmile_rms_production__ordercollection =====
+  // Quy tắc IT: chưa nộp = SUM(paid_amount) của khoản có receipt_code rỗng, CHỈ khoản phát sinh trong THÁNG HIỆN TẠI (khoản cuối tháng nộp sau 0h ngày 1 đứng yên ở "chưa nộp").
+  // Đếm đơn = COUNT(DISTINCT order_code). Loại kho 21157000 (Kho Giao Hàng Nặng - TP Lạng Sơn). dt = ngày VN; now() máy chủ = UTC → luôn dùng hours_add(now(), 7).
+  // ⚠️ Bảng CHỈ nạp buổi tối (mỗi giờ 1 lượt, ~19h15–23h20), ban ngày không có số mới → chỉ chạy truy vấn từ 19h VN và chỉ ghi khối khi bảng ĐÃ có dòng của hôm nay;
+  //    ngoài khung đó giữ nguyên số chốt tối gần nhất (có ghi rõ ngày). KHÔNG dùng để theo dõi tiền đang giữ trong ngày.
+  // Repo PUBLIC → chỉ lưu số tổng hợp theo Bưu Cục (KHÔNG lưu tên/mã tài xế, KHÔNG lưu mã đơn).
+  try {
+    let prevT = null; try { prevT = JSON.parse(fs.readFileSync(path.join(ROOT, 'gtc_live.json'), 'utf8')).thuTien || null; } catch (e) { prevT = null; }
+    out.thuTien = prevT;
+    if (HOUR >= 19 && DATA_TOKEN && !COD_ONLY) {
+      const TB = 'sr_iceberg.raw.batch__lastmile_server__lastmile_rms_production__ordercollection';
+      const EXCL_WH = new Set(['21157000']);
+      const wh = HUBS.filter(h => !EXCL_WH.has(String(h.id)));
+      const ids = wh.map(h => String(+h.id)).filter(x => /^\d+$/.test(x)).join(',');
+      const UN = "(receipt_code IS NULL OR receipt_code = '')";
+      const fresh = (await dataApiQuery(`SELECT CAST(MAX(dt) AS VARCHAR) AS mdt, CAST(MAX(hours_add(created_time, 7)) AS VARCHAR) AS mct, COUNT(*) AS n FROM ${TB} WHERE dt >= date(days_sub(hours_add(now(), 7), 1))`)).rows[0] || {};
+      if (String(fresh.mdt) !== TODAY_ISO) {
+        console.log(`[thutien] bảng chưa có số ngày ${TODAY_ISO} (mới nhất dt=${fresh.mdt}) → giữ số chốt cũ`);
+      } else {
+        const { rows } = await dataApiQuery(`SELECT location_id, COUNT(DISTINCT CASE WHEN ${UN} THEN paid_user_id END) AS nv, COUNT(DISTINCT CASE WHEN ${UN} THEN order_code END) AS don, SUM(CASE WHEN ${UN} THEN paid_amount ELSE 0 END) AS tien, CAST(MIN(CASE WHEN ${UN} THEN hours_add(created_time, 7) END) AS VARCHAR) AS cu_nhat, SUM(CASE WHEN dt = date(hours_add(now(), 7)) THEN paid_amount ELSE 0 END) AS thu_hn FROM ${TB} WHERE dt >= date(date_trunc('month', hours_add(now(), 7))) AND location_id IN (${ids}) GROUP BY location_id`);
+        const by = {}; rows.forEach(r => { by[String(r.location_id)] = r; });
+        const num = (v) => { const x = +v; return isFinite(x) ? Math.round(x) : 0; };
+        const hubsT = wh.map(h => { const r = by[String(h.id)] || {}; return { name: h.name, id: String(h.id), am: h.am || '', tinh: h.tinh || '', nv: num(r.nv), don: num(r.don), tien: num(r.tien), cuNhat: r.cu_nhat ? String(r.cu_nhat).slice(0, 19) : null, thuHomNay: num(r.thu_hn) }; });
+        const sm3 = (k) => hubsT.reduce((a, x) => a + x[k], 0);
+        out.thuTien = { generatedAt: NOW_ISO, date: TODAY_ISO, hourVN: HOUR, source: 'data-api:raw.…ordercollection', loadedUntil: fresh.mct ? String(fresh.mct).slice(0, 19) : null, excludedWh: [...EXCL_WH], hubs: hubsT, tong: { nv: sm3('nv'), don: sm3('don'), tien: sm3('tien'), thuHomNay: sm3('thuHomNay') } };
+        console.log(`[thutien] OK ${TODAY_ISO} · ${hubsT.filter(x => x.tien > 0).length}/${hubsT.length} BC còn giữ · tổng ${out.thuTien.tong.tien} đ · dữ liệu tới ${out.thuTien.loadedUntil}`);
+      }
+    }
+  } catch (e) { console.warn('[thutien] lỗi (giữ số cũ): ' + String((e && e.message) || e).slice(0, 160)); }
   // Guard: khối tồn LC (tonLC/tonLCOrders) lỗi toàn bộ vì GHN chặn → giữ khối tốt gần nhất, đánh dấu stale (không để số 0 giả).
   try {
     const prevDisk = JSON.parse(fs.readFileSync(path.join(ROOT, 'gtc_live.json'), 'utf8'));
