@@ -235,7 +235,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p52',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">📦</span>Báo cáo hàng về Realtime</button>
  <button class="nav-item" onclick="show('p42',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">💰</span>Check COD giá trị cao</button>
  <button class="nav-item" onclick="show('p47',this)" style="background:linear-gradient(135deg,rgba(37,99,235,0.14),rgba(59,130,246,0.08));border:1px solid rgba(37,99,235,0.3);font-weight:700"><span class="icon">📦</span>Đơn TTS COD &lt; 50k</button>
- <button class="nav-item" onclick="show('p53',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.3);font-weight:700"><span class="icon">💵</span>Thu tiền - Bắn kiểm</button>
+ <button class="nav-item" onclick="show('p53',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.3);font-weight:700"><span class="icon">💵</span>Thu tiền</button>
  <button class="nav-item" onclick="show('p54',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.3);font-weight:700"><span class="icon">❌</span>Đơn fail ODR TTS</button>
  <button class="nav-item" onclick="show('p55',this)" style="background:linear-gradient(135deg,rgba(124,58,237,0.14),rgba(167,139,250,0.08));border:1px solid rgba(124,58,237,0.3);font-weight:700"><span class="icon">🔁</span>Tồn LC - Tồn trả Shop</button>
  <button class="nav-item" onclick="show('p59',this)" style="background:linear-gradient(135deg,rgba(22,163,74,0.18),rgba(34,197,94,0.08));border:1px solid rgba(22,163,74,0.4);font-weight:700"><span class="icon">📥</span>Xuất file Backlog (Excel)</button>
@@ -263,7 +263,6 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p46',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💰</span>Thu nhập NV</button>
  <button class="nav-item" onclick="show('p61',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💵</span>Lương hoa hồng NV</button>
  <button class="nav-item" onclick="show('p63',this)" style="background:linear-gradient(135deg,rgba(21,128,61,0.16),rgba(34,197,94,0.08));border:1px solid rgba(21,128,61,0.35);font-weight:700"><span class="icon">🩺</span>Sức khoẻ Bưu Cục</button>
- <button class="nav-item" onclick="show('p64',this)" style="background:linear-gradient(135deg,rgba(180,83,9,0.16),rgba(245,158,11,0.08));border:1px solid rgba(180,83,9,0.35);font-weight:700"><span class="icon">💵</span>Tiền tài xế giữ chưa nộp</button>
  <button class="nav-item" onclick="show('p62',this)" style="background:linear-gradient(135deg,rgba(185,28,28,0.16),rgba(239,68,68,0.08));border:1px solid rgba(185,28,28,0.35);font-weight:700"><span class="icon">🧾</span>Phạt phiếu HGLT (CX)</button>
  <button class="nav-item" onclick="show('p31',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">🚨</span>Bưu Cục Bất Ổn XBG</button>
  <div class="nav-section">Kinh Doanh</div>
@@ -286,7 +285,6 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p59"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p60"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p61"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
-<div class="page" id="p64"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p63"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p62"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p44"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -739,6 +737,26 @@ function _getVolCSV(){
    .catch(e=>{_volCSVCache=null;throw e;});
  return _volCSVCache;
 }
+/* ===== CACHE DÙNG CHUNG (tránh tải trùng) =====
+   gtc_live.json (296KB) trước đây tải 11 lần, sheet "Năng suất NV" ~8 lần/đợt load.
+   Giờ tải 1 lần, dùng chung trong 120s. Cùng 1 file/sheet tại cùng 1 lần load → số liệu Y HỆT.
+   init() reset về null mỗi lần "Cập nhật dữ liệu" → luôn lấy mới. Lỗi → xoá cache để lần sau thử lại. */
+window._liveCache=null; window._liveCacheT=0;
+function _getLive(){ const now=Date.now();
+ if(window._liveCache && now-window._liveCacheT<120000) return window._liveCache;
+ window._liveCacheT=now;
+ const p=fetch('gtc_live.json?t='+now).then(r=>{if(!r.ok)throw new Error('gtc_live.json HTTP '+r.status);return r.json();});
+ p.catch(()=>{ if(window._liveCache===p)window._liveCache=null; });
+ window._liveCache=p; return p;
+}
+window._nsTextCache=null; window._nsTextT=0;
+function _getNSText(){ const now=Date.now();
+ if(window._nsTextCache && now-window._nsTextT<120000) return window._nsTextCache;
+ window._nsTextT=now;
+ const p=fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284&_=${now}`).then(r=>{if(!r.ok)throw new Error('Năng suất NV HTTP '+r.status);return r.text();});
+ p.catch(()=>{ if(window._nsTextCache===p)window._nsTextCache=null; });
+ window._nsTextCache=p; return p;
+}
 
 /* ===== FETCH ===== */
 const SID='1Ec4qUpehq5ruroCTmw20cRDzkQiGmj9GLpS5f18UFE8';
@@ -803,8 +821,7 @@ function _gtcNSCalc(rowsAM,rowsBC,dates){
 async function _gtcNSLoad(pid){
  if(window._gtcNSRaw||window._gtcNSLoading)return;window._gtcNSLoading=true;
  try{
-  const r=await fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284&_=${Date.now()}`);
-  const rows=parseCSV(await r.text()).slice(1).filter(x=>x[0]&&x[2]);
+  const rows=parseCSV(await _getNSText()).slice(1).filter(x=>x[0]&&x[2]);
   window._gtcNSRaw=rows.length?rows:null;
  }catch(e){window._gtcNSRaw=null;}
  window._gtcNSLoading=false;
@@ -4683,8 +4700,7 @@ async function buildTargetPage(){
    // ===== Năng suất NV (gid 1723871284): per-AM NS = GTC ÷ số NV =====
    let ns=null;
    try{
-    const r=await fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284&_=${Date.now()}`);
-    const nsRows=parseCSV(await r.text());
+    const nsRows=parseCSV(await _getNSText());
     const day=_TGT_latest(nsRows,2);const cc=window._CC_BCAM||{};const amG={};let tg=0;const tnv=new Set();
     nsRows.slice(1).forEach(rr=>{const bc=(rr[0]||'').trim();if(_TGT_ISO(rr[2])!==day)return;const nv=(rr[1]||'').trim();const gtc=+rr[4]||0;const am=(cc[bc]&&cc[bc][0])||'(chưa map AM)';const g=amG[am]||(amG[am]={gtc:0,nv:new Set()});g.gtc+=gtc;if(nv&&gtc>0)g.nv.add(nv);tg+=gtc;if(nv&&gtc>0)tnv.add(bc+'|'+nv);}); // NV đếm khi GTC>0 (giống dashboard Năng suất NV p20)
     const amVals=Object.entries(amG).map(([am,o])=>({am,val:o.nv.size>0?o.gtc/o.nv.size:0}));
@@ -4964,13 +4980,13 @@ async function buildDieuHanhPage(){
   const agD=[...new Set(ag.map(r=>dt(r[11])).filter(Boolean))].sort(),agL=agD[agD.length-1];
   const ag5={},ag8={};ag.forEach(r=>{if(dt(r[11])!==agL)return;const bc=(r[2]||'').trim();if(!bc)return;ag5[bc]=(ag5[bc]||0)+1;if(typeof _lowAgGe8==='function'&&_lowAgGe8(r))ag8[bc]=(ag8[bc]||0)+1;});
   let nsRaw=window._nsRaw;
-  if(!nsRaw){try{const res=await fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284`);nsRaw=parseCSV(await res.text()).slice(1).filter(r=>r[0]&&r[2]&&r[3]);window._nsRaw=nsRaw;}catch(_){nsRaw=[];}}
+  if(!nsRaw){try{nsRaw=parseCSV(await _getNSText()).slice(1).filter(r=>r[0]&&r[2]&&r[3]);window._nsRaw=nsRaw;}catch(_){nsRaw=[];}}
   const nsAgg={};nsRaw.forEach(r=>{const bc=(r[0]||'').trim(),d=dt(r[2]);if(!bc||!d)return;const g=P(r[4])||0,nv=(r[1]||'').trim();const o=(nsAgg[bc]=nsAgg[bc]||{});const e=o[d]||(o[d]={g:0,nvs:new Set()});e.g+=g;if(g>0&&nv)e.nvs.add(nv);});
   const nsD=datesOf(nsAgg),nsL=nsD[nsD.length-1],nsP=nsD[nsD.length-2];
   const nsOf=(bc,d)=>{const e=nsAgg[bc]&&nsAgg[bc][d];return e&&e.nvs.size>0?e.g/e.nvs.size:null;};
   // ---- realtime (gtc_live.json) ----
   let live=null,liveErr='';
-  try{const r=await fetch('gtc_live.json?t='+Date.now());if(!r.ok)throw new Error('HTTP '+r.status);live=await r.json();}catch(e){liveErr=(e&&e.message)||String(e);}
+  try{live=await _getLive();}catch(e){liveErr=(e&&e.message)||String(e);}
   let HAN=null,hanErr='';try{HAN=await _hanLoad();}catch(e){hanErr=(e&&e.message)||String(e);}
   if(seq!==window._dhSeq)return;
   const sum=a=>(a||[]).reduce((x,y)=>x+y,0);
@@ -5139,7 +5155,7 @@ async function buildWatchPage(selDay){
   const dPrev=allDays[allDays.indexOf(day)-1]||null;
   // ---- backlog lịch sử: seed (git) + gtc_live.tonLCHist; ngày dữ liệu D ↔ ảnh chụp sáng D+1 ----
   let live=null,seed={};
-  try{const r=await fetch('gtc_live.json?t='+Date.now());if(r.ok)live=await r.json();}catch(_){}
+  try{live=await _getLive();}catch(_){}
   try{const r=await fetch('tonlc_hist_seed.json?t='+Date.now());if(r.ok)seed=await r.json();}catch(_){}
   if(seq!==window._wlSeq)return;
   const hist=Object.assign({},seed,(live&&live.tonLCHist)||{});
@@ -5267,7 +5283,7 @@ async function buildBatThuongPage(){
   const agMap={};ag.forEach(r=>{if(dt(r[11])!==agLatest)return;const bc=(r[2]||'').trim();if(bc)agMap[bc]=(agMap[bc]||0)+1;});
   // ---- NS TB/NV per BC per day (BC0 NV1 Ngày2 gán3 GTC4) ----
   let nsRaw=window._nsRaw;
-  if(!nsRaw){try{const res=await fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284`);nsRaw=parseCSV(await res.text()).slice(1).filter(r=>r[0]&&r[2]&&r[3]);window._nsRaw=nsRaw;}catch(_){nsRaw=[];}}
+  if(!nsRaw){try{nsRaw=parseCSV(await _getNSText()).slice(1).filter(r=>r[0]&&r[2]&&r[3]);window._nsRaw=nsRaw;}catch(_){nsRaw=[];}}
   const nsAgg={};nsRaw.forEach(r=>{const bc=(r[0]||'').trim();const d=dt(r[2]);if(!bc||!d)return;const gtc=P(r[4])||0;const nv=(r[1]||'').trim();const o=(nsAgg[bc]=nsAgg[bc]||{});const e=o[d]||(o[d]={gtc:0,nvs:new Set()});e.gtc+=gtc;if(gtc>0&&nv)e.nvs.add(nv);});
   const nsOf=(bc,d)=>{const o=nsAgg[bc]&&nsAgg[bc][d];return (o&&o.nvs.size>0)?o.gtc/o.nvs.size:null;};
   const nsD=datesOf(nsAgg),nsLatest=nsD[nsD.length-1],nsPrev=nsD[nsD.length-2];
@@ -5556,7 +5572,7 @@ async function buildSucKhoePage(){
   const fdTM=mkMap(F.totalBC,0,1,3,100), fdSM=mkMap(F.ttsBC,0,1,3,100);
   // NS theo BC theo ngày (NV đếm khi GTC>0, như p20/p44)
   let nsRaw=window._nsRaw;
-  if(!nsRaw){try{const res=await fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284`);nsRaw=parseCSV(await res.text()).slice(1).filter(r=>r[0]&&r[2]&&r[3]);window._nsRaw=nsRaw;}catch(_){nsRaw=[];}}
+  if(!nsRaw){try{nsRaw=parseCSV(await _getNSText()).slice(1).filter(r=>r[0]&&r[2]&&r[3]);window._nsRaw=nsRaw;}catch(_){nsRaw=[];}}
   if(seq!==window._skSeq)return;
   const nsA={};nsRaw.forEach(r=>{const bc=(r[0]||'').trim(),d=dt(r[2]);if(!bc||!d)return;const g=P(r[4])||0,nv=(r[1]||'').trim();const o=(nsA[bc]=nsA[bc]||{});const e=o[d]||(o[d]={gtc:0,nvs:new Set()});e.gtc+=g;if(g>0&&nv)e.nvs.add(nv);});
   const nsM={},nvM={};Object.keys(nsA).forEach(bc=>{Object.keys(nsA[bc]).forEach(d=>{const e=nsA[bc][d];if(e.nvs.size>0){(nsM[bc]=nsM[bc]||{})[d]=e.gtc/e.nvs.size;(nvM[bc]=nvM[bc]||{})[d]=e.nvs.size;}});});
@@ -5572,7 +5588,7 @@ async function buildSucKhoePage(){
   const at=(k,bc,d)=>{const o=maps[k][bc];return (o&&d&&o[d]!=null)?o[d]:null;};
   // Tồn LC (chỉ hiển thị)
   let tonLC={},tonAt='';
-  try{const live=await fetch('gtc_live.json?t='+Date.now()).then(r=>r.ok?r.json():null);const TL=live&&live.tonLC;if(TL&&Array.isArray(TL.hubs)){TL.hubs.forEach(h=>{if(!h.err&&h.lcGiao&&h.lcTra&&h.traShop){const s=a=>a.reduce((x,y)=>x+y,0);tonLC[h.name]=s(h.lcGiao)+s(h.lcTra)+s(h.traShop);}});tonAt=TL.generatedAt||'';}}catch(_){}
+  try{const live=await _getLive().catch(()=>null);const TL=live&&live.tonLC;if(TL&&Array.isArray(TL.hubs)){TL.hubs.forEach(h=>{if(!h.err&&h.lcGiao&&h.lcTra&&h.traShop){const s=a=>a.reduce((x,y)=>x+y,0);tonLC[h.name]=s(h.lcGiao)+s(h.lcTra)+s(h.traShop);}});tonAt=TL.generatedAt||'';}}catch(_){}
   if(seq!==window._skSeq)return;
   const cc=window._CC_BCAM||{};
   const bcs=Object.keys(gtcM).filter(bc=>gtcM[bc][L('gtc')]!=null);
@@ -5667,69 +5683,6 @@ function skToggle(tr){
  const det=document.createElement('tr');det.className='sk-det';det.dataset.open='1';
  det.innerHTML=`<td colspan="14" style="padding:10px 18px;background:#F8FAFC;border-bottom:2px solid var(--border)"><div style="font-weight:800;margin-bottom:6px">${r.bc} — 7 ngày gần nhất (AM: ${r.am}${r.nv!=null?` · NV đi làm N-1: ${r.nv}`:''})</div><table style="border-collapse:collapse;font-size:12.5px"><thead><tr><th></th>${head}</tr></thead><tbody>${line('%GTC Total',g,pc)}${line('Vol (đơn)',vol,nf)}${line('FD Total',fdT,pc)}${line('FD TTS',fdS,pc)}${line('ODR',odr,pc)}${line('OPR',opr,pc)}</tbody></table></td>`;
  tr.after(det);
-}
-
-/* ===== p64 — TIỀN TÀI XẾ GIỮ CHƯA NỘP (đại nhân đặt 18/12/2026) =====
-   Nguồn: gtc_live.json.thuTien do scripts/pull_gtc.js tạo từ Data API, bảng ordercollection. Chưa nộp = Σ paid_amount của khoản có receipt_code rỗng, CHỈ khoản trong THÁNG HIỆN TẠI.
-   Loại kho 21157000 (Kho Giao Hàng Nặng - TP Lạng Sơn). ⚠️ Bảng CHỈ nạp buổi tối (mỗi giờ 1 lượt ~19h15–23h20) → đây là SỐ CHỐT CUỐI NGÀY, KHÔNG phải tiền đang giữ trong ngày.
-   Chỉ có số tổng hợp theo Bưu Cục (repo public nên không lưu tên tài xế / mã đơn). Chưa có lịch sử các ngày trước nên chưa so được kỳ trước. */
-async function buildTienGiuPage(){
- const el=document.getElementById('p64'); if(!el)return;
- const seq=(window._tgSeq=(window._tgSeq||0)+1);
- const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
- const nf=v=>Math.round(+v||0).toLocaleString('vi-VN');
- const HEAD='<div class="page-header"><div class="page-title">💵 Tiền tài xế giữ chưa nộp</div></div>';
- try{
-  const live=await fetch('gtc_live.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
-  if(seq!==window._tgSeq)return;
-  const T=live&&live.thuTien;
-  if(!T||!Array.isArray(T.hubs)||!T.hubs.length){el.innerHTML=HEAD+'<div class="analysis-box">Chưa có dữ liệu. Bảng nguồn chỉ nạp buổi tối (khoảng 19h15–23h20) nên số đầu tiên sẽ có sau lượt quét tối nay. Không có dữ liệu thì không hiển thị số.</div>';return;}
-  const cc=window._CC_BCAM||{};
-  const dd=iso=>{const p=String(iso||'').slice(0,10).split('-');return p.length===3?`${p[2]}/${p[1]}`:'—';};
-  const hm=s=>{const m=String(s||'').match(/(\d{2}:\d{2})/);return m?m[1]:'—';};
-  const nowVN=new Date(Date.now()+7*3600e3), todISO=nowVN.toISOString().slice(0,10);
-  const rows=T.hubs.map(h=>({bc:h.name,am:(Array.isArray(cc[h.name])&&cc[h.name].length?cc[h.name].join(', '):(h.am||'—')),tinh:h.tinh||'',nv:+h.nv||0,don:+h.don||0,tien:+h.tien||0,cu:h.cuNhat,thu:+h.thuHomNay||0}));
-  rows.sort((a,b)=>b.tien-a.tien||a.bc.localeCompare(b.bc,'vi'));
-  const tong=T.tong||{nv:0,don:0,tien:0,thuHomNay:0};
-  const nGiu=rows.filter(r=>r.tien>0).length, nSach=rows.length-nGiu;
-  const pct=(a,b)=>b>0?(a/b*100):null;
-  const pc=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
-  const kpi=(lbl,val,col)=>`<div style="flex:1;min-width:150px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:24px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;
-  const stale=T.date!==todISO;
-  let h=`<div class="page-header"><div class="page-title">💵 Tiền tài xế giữ chưa nộp</div><div class="page-meta"><span class="tag tag-orange">🕒 Số chốt tối ${dd(T.date)} · khoản thu mới nhất lúc ${hm(T.loadedUntil)}</span><button class="tg-inpage-btn" style="background:#B45309;border-color:#B45309" onclick="buildTienGiuPage()">🔄 Tải lại</button></div></div>`;
-  h+=`<div class="analysis-box" style="margin-bottom:14px;line-height:1.8">⚠️ Bảng nguồn chỉ nạp buổi tối (mỗi giờ một lượt, khoảng 19h15–23h20) nên đây là <b>số chốt cuối ngày ${dd(T.date)}</b>${stale?` — <b style="color:#B91C1C">chưa phải số hôm nay (${dd(todISO)})</b>, sẽ cập nhật sau lượt nạp tối nay`:''}. Không dùng để theo dõi tiền đang giữ trong ngày.<br>Chưa nộp = tổng tiền phải nộp của các khoản chưa có phiếu nộp, chỉ tính khoản trong tháng hiện tại; đã loại Kho Giao Hàng Nặng – TP Lạng Sơn.</div>`;
-  h+=`<div style="display:flex;gap:11px;flex-wrap:wrap;margin-bottom:16px">${kpi('Tiền chưa nộp',nf(tong.tien)+' đ','#B45309')}${kpi('Tài xế còn giữ tiền',nf(tong.nv),'#1F3864')}${kpi('Số đơn chưa nộp',nf(tong.don)+' đơn','#B91C1C')}${kpi('Tổng tiền thu trong ngày',nf(tong.thuHomNay)+' đ','#15803D')}${kpi('Chưa nộp / tiền thu',pc(pct(tong.tien,tong.thuHomNay)),'#7C3AED')}</div>`;
-  const amSet=[...new Set(rows.flatMap(r=>r.am.split(', ')).filter(x=>x&&x!=='—'))].sort((a,b)=>a.localeCompare(b,'vi'));
-  window._TG={rows};
-  h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><input id="tg-q" placeholder="🔍 Tìm Bưu Cục…" oninput="tgApply()" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;min-width:200px"><select id="tg-am" onchange="tgApply()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px"><option value="">Tất cả AM</option>${amSet.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('')}</select><label style="font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="tg-only" onchange="tgApply()"> Chỉ BC còn giữ tiền</label></div>`;
-  const th='padding:9px 10px;text-align:center;font-size:12px;font-weight:700;color:#fff;background:#1F3864;white-space:nowrap';
-  const body=rows.map((r,i)=>`<tr class="tg-row" data-bc="${esc(r.bc)}" data-am="${esc(r.am)}" data-giu="${r.tien>0?1:0}" style="background:${i%2?'#FAFAFA':'#FFF'};border-bottom:1px solid var(--border)">`
-   +`<td class="tg-i" style="padding:7px 8px;text-align:center;font-weight:700;color:${i<3&&r.tien>0?'var(--red)':'var(--text-sub)'}">${i+1}</td>`
-   +`<td style="padding:7px 12px;font-size:12px;white-space:nowrap">${esc(r.am)}</td><td style="padding:7px 12px;font-weight:700;white-space:nowrap">${esc(r.bc)}</td>`
-   +`<td style="padding:7px 10px;text-align:center">${r.nv?nf(r.nv):'—'}</td><td style="padding:7px 10px;text-align:center">${r.don?nf(r.don)+' đơn':'—'}</td>`
-   +`<td style="padding:7px 10px;text-align:center;font-weight:800;color:${r.tien>0?'#B45309':'var(--text-sub)'}">${r.tien>0?nf(r.tien)+' đ':'0'}</td>`
-   +`<td style="padding:7px 10px;text-align:center">${r.thu>0?nf(r.thu)+' đ':'—'}</td>`
-   +`<td style="padding:7px 10px;text-align:center">${r.thu>0?pc(pct(r.tien,r.thu)):'—'}</td>`
-   +`<td style="padding:7px 10px;text-align:center;white-space:nowrap">${r.cu?dd(r.cu)+' '+hm(r.cu):'—'}</td></tr>`).join('');
-  const foot=`<tr style="background:#EEF2F7;font-weight:800;border-top:2px solid var(--border)"><td></td><td></td><td style="padding:8px 12px;text-align:left">TỔNG ${rows.length} BC</td><td style="padding:8px 10px;text-align:center">${nf(tong.nv)}</td><td style="padding:8px 10px;text-align:center">${nf(tong.don)} đơn</td><td style="padding:8px 10px;text-align:center;color:#B45309">${nf(tong.tien)} đ</td><td style="padding:8px 10px;text-align:center">${nf(tong.thuHomNay)} đ</td><td style="padding:8px 10px;text-align:center">${pc(pct(tong.tien,tong.thuHomNay))}</td><td></td></tr>`;
-  h+=`<div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">💵</div>Chưa nộp theo Bưu Cục — xếp từ nhiều tiền nhất</div></div><div class="table-wrap" style="overflow-x:auto"><table id="tg-tbl" style="width:auto;border-collapse:collapse;font-size:13px"><thead><tr><th style="${th}">STT</th><th style="${th}">AM</th><th style="${th};text-align:left">Bưu Cục</th><th style="${th}">Tài xế còn giữ</th><th style="${th}">Số đơn</th><th style="${th}">Tiền chưa nộp</th><th style="${th}">Tiền thu trong ngày</th><th style="${th}">Chưa nộp / thu</th><th style="${th}">Khoản cũ nhất</th></tr></thead><tbody>${body}${foot}</tbody></table></div></div>`;
-  // nhận định: mỗi ý 1 dòng
-  const top=rows.filter(r=>r.tien>0).slice(0,3);
-  const tinhSum={};rows.forEach(r=>{const k=r.tinh||'Khác';const o=tinhSum[k]||(tinhSum[k]={tien:0,nv:0});o.tien+=r.tien;o.nv+=r.nv;});
-  let an=`💵 Số chốt tối <b>${dd(T.date)}</b>: <b>${nf(tong.nv)}</b> tài xế ở <b>${nGiu}/${rows.length}</b> Bưu Cục còn giữ <b>${nf(tong.tien)} đ</b> (${nf(tong.don)} đơn), bằng <b>${pc(pct(tong.tien,tong.thuHomNay))}</b> tổng tiền thu trong ngày (${nf(tong.thuHomNay)} đ).`;
-  an+=`<br>Theo tỉnh: `+Object.keys(tinhSum).sort((a,b)=>tinhSum[b].tien-tinhSum[a].tien).map(k=>`${esc(k)} <b>${nf(tinhSum[k].tien)} đ</b> (${nf(tinhSum[k].nv)} tài xế)`).join(' · ')+'.';
-  if(top.length)an+=`<br>🔴 Giữ nhiều nhất: `+top.map(r=>`<b>${esc(r.bc)}</b> ${nf(r.tien)} đ (${r.nv} tài xế, ${r.thu>0?pc(pct(r.tien,r.thu))+' tiền thu':'không có tiền thu'})`).join('; ')+'.';
-  an+=`<br>🟢 ${nSach} Bưu Cục không còn khoản chưa nộp${nSach?': '+rows.filter(r=>r.tien<=0).map(r=>esc(r.bc)).join(', '):''}.`;
-  an+=`<br>Ghi chú: chưa có lịch sử các ngày trước nên chưa so được với kỳ liền trước. Đây là ảnh chụp tới ${hm(T.loadedUntil)} — tài xế có thể nộp phiếu sau thời điểm này.`;
-  h+=`<div class="analysis-box" style="margin-top:14px;line-height:1.9">${an}</div>`;
-  el.innerHTML=h;
- }catch(e){el.innerHTML=HEAD+'<div class="analysis-box">Lỗi: '+esc(e&&e.message||e)+'</div>';console.error('Tiền tài xế giữ:',e);}
-}
-function tgApply(){
- const q=(document.getElementById('tg-q').value||'').trim().toLowerCase(),am=document.getElementById('tg-am').value,only=document.getElementById('tg-only').checked;
- let n=0;document.querySelectorAll('#tg-tbl tbody tr.tg-row').forEach(tr=>{
-  const ok=(!q||tr.dataset.bc.toLowerCase().includes(q))&&(!am||tr.dataset.am.split(', ').includes(am))&&(!only||tr.dataset.giu==='1');
-  tr.style.display=ok?'':'none';if(ok){n++;tr.querySelector('.tg-i').textContent=n;}});
 }
 
 /* ===== p51 — TÌNH HÌNH BƯU CỤC N-1 (10 BC theo dõi; CHỈ BẮN BC có %GTC Total N-1 < 60%) ===== */
@@ -5832,9 +5785,7 @@ async function buildTinhHinhBCPage(){
   const G=(window._D&&window._D.gtcTotalBC||[]).slice(1);
   if(!G.length)throw new Error('chưa có dữ liệu GTC Total theo Bưu Cục');
   // Năng suất NV (gid 1723871284): BC0 NV1 Ngày2 Gán3 GTC4
-  const nsRes=await fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284&_=${Date.now()}`);
-  if(!nsRes.ok)throw new Error('Năng suất NV HTTP '+nsRes.status);
-  const NS=parseCSV(await nsRes.text()).slice(1).filter(r=>r[0]&&r[2]);
+  const NS=parseCSV(await _getNSText()).slice(1).filter(r=>r[0]&&r[2]);
   // Định biên nhân sự (HRBP): lỗi/không đọc được → null ("không có dữ liệu"), KHÔNG làm hỏng cả trang — dùng chung với Tin 1 Thư Vũ
   const dbMap=await _thLoadDinhBien();
   // Data_Voltotal: Hàng Tồn theo BC/ngày (BC=col1, Loại hàng=col2, Ngày=col4, Volume=col5; gộp mọi Nhóm hàng)
@@ -5953,7 +5904,7 @@ async function _tvLoadTop10(){
  const keep=top.filter(r=>r.mine);
  // Số NV thực tế đi làm N-1 = số NV có GTC > 1 đơn (sheet Năng suất NV gid 1723871284: BC0 NV1 Ngày2 Gán3 GTC4) — cùng định nghĩa p51/p20. Không đọc được → null ("?")
  let NS=null;
- try{ const nsRes=await fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284&_=${Date.now()}`); if(!nsRes.ok)throw new Error('HTTP '+nsRes.status); NS=parseCSV(await nsRes.text()).slice(1).filter(r=>r[0]&&r[2]); }
+ try{ NS=parseCSV(await _getNSText()).slice(1).filter(r=>r[0]&&r[2]); }
  catch(e){console.warn('[Tin 1] Năng suất NV:',e&&e.message);}
  keep.forEach(r=>{ r.nv=null; if(!NS)return; const k=norm(r.bc), g={}; let any=false;
   NS.forEach(x=>{ if(norm(x[0])!==k||dt(x[2])!==latest)return; any=true; const nv=(x[1]||'').trim(); if(nv)g[nv]=(g[nv]||0)+P(x[4]); });
@@ -6106,7 +6057,7 @@ async function buildHangVePage(){
  const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  try{
   const [live,csv]=await Promise.all([
-   fetch('gtc_live.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error('gtc_live.json HTTP '+r.status);return r.json();}),
+   _getLive(),
    _getVolCSV()
   ]);
   if(seq!==window._hvSeq)return;
@@ -6337,9 +6288,7 @@ async function buildCodCheckPage(){
  const dv=v=>(+v||0).toLocaleString('vi-VN')+' đ';
  const render=async()=>{
   try{
-   let r=await fetch('gtc_live.json?t='+Date.now());
-   if(!r.ok) throw new Error('HTTP '+r.status);
-   const d=await r.json(); const C=d.cod;
+   const d=await _getLive(); const C=d.cod;
    if(!C||!C.orders){ el.innerHTML='<div class="page-header"><div class="page-title">💰 Check COD giá trị cao</div></div><div class="analysis-box">Chưa có dữ liệu COD trong gtc_live.json — chờ lần quét tới (mỗi 30 phút). Bấm nút "Cập nhật dữ liệu" hoặc đợi Action chạy.</div>'; return; }
    window._CODDATA=C;
    const V=C.vung; const upd=new Date(d.updatedAt);
@@ -6403,8 +6352,7 @@ async function buildTtsCodPage(){
  const stColor=s=>s==='Giao thành công'?'#15803D':(s==='Giao thất bại'?'#DC2626':'#D97706');
  const render=async()=>{
   try{
-   const r=await fetch('gtc_live.json?t='+Date.now()); if(!r.ok)throw new Error('HTTP '+r.status);
-   const d=await r.json(); const T=d.ttsCod;
+   const d=await _getLive(); const T=d.ttsCod;
    if(!T||!T.orders){ el.innerHTML='<div class="page-header"><div class="page-title">📦 Đơn TTS COD &lt; 50k</div></div><div class="analysis-box">Chưa có dữ liệu TTS COD trong gtc_live.json — chờ lần quét tới (mỗi 30 phút) hoặc bấm "Cập nhật dữ liệu".</div>'; return; }
    const cc=window._CC_BCAM||{};
    const amOf=bc=>{const a=cc[bc];return (a&&a.length)?a.join(', '):'—';};
@@ -6441,55 +6389,59 @@ async function buildTtsCodPage(){
  window._ttsTimer=setInterval(render,30*60*1000);
 }
 
-/* ===== p53 — Thu tiền - Bắn kiểm (chốt 23h, nguồn thutien_bankiem.json do scripts/thutien_bankiem.py ghi) ===== */
+/* ===== p53 — Thu tiền (CHỈ tạo phiếu thu; bỏ Bắn kiểm theo đại nhân 18/12/2026). Nguồn: gtc_live.json.thuTien do scripts/pull_gtc.js lấy từ Data API (bảng ordercollection) =====
+   Chưa nộp (= chưa tạo phiếu thu) = Σ paid_amount khoản có receipt_code rỗng, chỉ khoản trong THÁNG HIỆN TẠI; loại kho 21157000 (Kho Giao Hàng Nặng - TP Lạng Sơn).
+   ⚠️ Bảng nguồn CHỈ nạp buổi tối (~19h15–23h20) → đây là SỐ CHỐT CUỐI NGÀY, không theo dõi tiền đang giữ trong ngày. Repo public → chỉ số tổng hợp theo Bưu Cục (không tên/mã tài xế).
+   Bản bắn 23h35+ do scripts/thutien_bankiem.py chụp đúng mã vẽ này (ttCardPT) — GIỮ chú thích y hệt sendThuTienToTelegram(). */
 async function buildThuTienPage(){
  const el=document.getElementById('p53'); if(!el)return;
+ const seq=(window._ttSeq=(window._ttSeq||0)+1);
  const N=v=>(+v||0).toLocaleString('vi-VN');
  const tr=v=>((+v||0)/1e6).toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1})+' tr';
  const dv=v=>(+v||0).toLocaleString('vi-VN')+' đ';
  const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const HEAD='<div class="page-header"><div class="page-title">💵 Thu tiền - Bắn kiểm</div></div>';
+ const HEAD='<div class="page-header"><div class="page-title">💵 Thu tiền</div></div>';
  const render=async()=>{
   try{
-   const r=await fetch('thutien_bankiem.json?t='+Date.now());
-   if(!r.ok){ el.innerHTML=HEAD+'<div class="analysis-box">Chưa có dữ liệu — hệ thống quét lúc 23h hàng ngày (32 Bưu Cục Lạng Sơn + Quảng Ninh), chờ lần quét đầu tiên.</div>'; return; }
+   const r=await fetch('gtc_live.json?t='+Date.now());
+   if(!r.ok) throw new Error('HTTP '+r.status);
    const d=await r.json();
-   const hubs=d.hubs||[]; const total=d.hubsTotal||0;
-   const upd=new Date(d.updatedAt); const updStr=isNaN(upd)?'—':upd.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'});
-   const errHubs=hubs.filter(h=>h.err);
-   const pt=[],bk=[];
-   hubs.forEach(h=>{
-    const a=(h.rows||[]).filter(x=>x.conPhieuThu), b=(h.rows||[]).filter(x=>x.conBanKiem);
-    if(a.length) pt.push({am:h.am,bc:h.name,rows:a.sort((x,y)=>y.phieuThu.tien-x.phieuThu.tien),don:a.reduce((s,x)=>s+x.phieuThu.don,0),tien:a.reduce((s,x)=>s+x.phieuThu.tien,0)});
-    if(b.length) bk.push({am:h.am,bc:h.name,rows:b.sort((x,y)=>(y.banKiem.luuKho+y.banKiem.canBan)-(x.banKiem.luuKho+x.banKiem.canBan)),luu:b.reduce((s,x)=>s+x.banKiem.luuKho,0),scan:b.reduce((s,x)=>s+x.banKiem.canBan,0)});
-   });
-   pt.sort((x,y)=>x.am.localeCompare(y.am,'vi')||y.tien-x.tien); bk.sort((x,y)=>x.am.localeCompare(y.am,'vi')||(y.luu+y.scan)-(x.luu+x.scan));
-   const ptNV=pt.reduce((s,x)=>s+x.rows.length,0), ptDon=pt.reduce((s,x)=>s+x.don,0), ptTien=pt.reduce((s,x)=>s+x.tien,0);
-   const bkNV=bk.reduce((s,x)=>s+x.rows.length,0), bkLuu=bk.reduce((s,x)=>s+x.luu,0), bkScan=bk.reduce((s,x)=>s+x.scan,0);
-   const bothDone=(d.allHubs||[]).filter(h=>!pt.some(x=>x.bc===h.name)&&!bk.some(x=>x.bc===h.name)&&!errHubs.some(e=>e.name===h.name)).map(h=>h.name);
+   if(seq!==window._ttSeq)return;
+   const T=d&&d.thuTien;
+   if(!T||!Array.isArray(T.hubs)||!T.hubs.length){ el.innerHTML=HEAD+'<div class="analysis-box">Chưa có dữ liệu — bảng nguồn chỉ nạp buổi tối (khoảng 19h15–23h20), số đầu tiên sẽ có sau lượt quét tối nay. Không có dữ liệu thì không hiển thị số.</div>'; return; }
+   const cc=window._CC_BCAM||{};
+   const dd=iso=>{const p=String(iso||'').slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]:'—';};
+   const hm=x=>{const m=String(x||'').match(/(\d{2}:\d{2})/);return m?m[1]:'—';};
+   const todISO=new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
+   const stale=T.date!==todISO;
+   const pt=T.hubs.map(h=>({am:(Array.isArray(cc[h.name])&&cc[h.name].length?cc[h.name].join(', '):(h.am||'—')),bc:h.name,nv:+h.nv||0,don:+h.don||0,tien:+h.tien||0,thu:+h.thuHomNay||0,cu:h.cuNhat})).filter(x=>x.tien>0);
+   pt.sort((x,y)=>x.am.localeCompare(y.am,'vi')||y.tien-x.tien);
+   const total=T.hubs.length;
+   const ptNV=pt.reduce((s,x)=>s+x.nv,0), ptDon=pt.reduce((s,x)=>s+x.don,0), ptTien=pt.reduce((s,x)=>s+x.tien,0);
+   const thuAll=(T.tong&&+T.tong.thuHomNay)||T.hubs.reduce((s,h)=>s+(+h.thuHomNay||0),0);
+   const pc=(a,b)=>b>0?(a/b*100).toFixed(1).replace('.',',')+'%':'—';
+   const done=T.hubs.filter(h=>!(+h.tien>0)).map(h=>h.name);
    const kpi=(t,v,s,c)=>`<div style="flex:1;min-width:170px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:13px 16px;box-shadow:var(--shadow-sm)"><div style="font-size:12px;color:var(--text-sub);font-weight:600">${t}</div><div style="font-size:24px;font-weight:800;color:${c}">${v}</div><div style="font-size:12px;color:var(--text-sub)">${s}</div></div>`;
    const THS='background:#1F3864;color:#fff;padding:7px 11px;font-size:12px;font-weight:700;white-space:nowrap;text-align:center';
    const tcS='text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap';
    const tlS='text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap';
-   const tlTopS='text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);white-space:nowrap;vertical-align:top;line-height:1.6';
-   const tcTopS=tcS+';vertical-align:top';
-   const emptyOK=t=>`<div class="analysis-box" style="margin:0;background:#ECFDF5;border-left-color:#15803D">🟢 ${t}</div>`;
-   const tblPT=!pt.length?emptyOK('Tất cả Bưu Cục đã tạo xong phiếu thu.'):`<div class="table-wrap" style="overflow-x:auto"><table style="border-collapse:collapse"><thead><tr><th style="${THS}">STT</th><th style="${THS};background:#1F3864;color:#fff;padding:7px 11px;font-size:12px;text-align:left">AM</th><th style="${THS};background:#1F3864;color:#fff;padding:7px 11px;font-size:12px;text-align:left">Bưu Cục</th><th style="${THS}">Số NV chưa tạo</th><th style="${THS}">ĐH cần thu</th><th style="${THS}">Tiền cần thu</th></tr></thead><tbody>${pt.map((x,i)=>`<tr><td style="${tcS};color:var(--text-sub);text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top">${i+1}</td><td style="${tlTopS}">${esc(x.am)}</td><td style="${tlTopS};font-weight:600;text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top;white-space:nowrap">${esc(x.bc)}</td><td style="${tcS};text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top;font-weight:700">${x.rows.length}</td><td style="${tcS};text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top">${N(x.don)}</td><td style="${tcS};text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top;color:#C00000;font-weight:700">${tr(x.tien)}</td></tr>`).join('')}<tr style="background:#FFF7ED;font-weight:800"><td style="${tcS}"></td><td style="${tlS}">Tổng</td><td style="${tlS}">${pt.length} BC</td><td style="${tcS}">${ptNV}</td><td style="${tcS}">${N(ptDon)}</td><td style="${tcS};text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);color:#C00000">${tr(ptTien)}</td></tr></tbody></table></div>`;
-   const tblBK=!bk.length?emptyOK('Tất cả Bưu Cục đã bắn kiểm xong.'):`<div class="table-wrap" style="overflow-x:auto"><table style="border-collapse:collapse"><thead><tr><th style="${THS}">STT</th><th style="${THS};background:#1F3864;color:#fff;padding:7px 11px;font-size:12px;text-align:left">AM</th><th style="${THS};background:#1F3864;color:#fff;padding:7px 11px;font-size:12px;text-align:left">Bưu Cục</th><th style="${THS}">Số NV chưa bắn kiểm</th><th style="${THS}">ĐH cần lưu kho</th><th style="${THS}">ĐH cần bắn kiểm</th></tr></thead><tbody>${bk.map((x,i)=>`<tr><td style="${tcS};color:var(--text-sub);text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top">${i+1}</td><td style="${tlTopS}">${esc(x.am)}</td><td style="${tlTopS};font-weight:600;text-align:left;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top;white-space:nowrap">${esc(x.bc)}</td><td style="${tcS};text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top;font-weight:700">${x.rows.length}</td><td style="${tcS};text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top;color:#B45309;font-weight:700">${N(x.luu)}</td><td style="${tcS};text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);vertical-align:top">${N(x.scan)}</td></tr>`).join('')}<tr style="background:#FFF7ED;font-weight:800"><td style="${tcS}"></td><td style="${tlS}">Tổng</td><td style="${tlS}">${bk.length} BC</td><td style="${tcS}">${bkNV}</td><td style="${tcS};text-align:center;padding:6px 10px;font-size:12.5px;border-bottom:1px solid var(--border);color:#B45309">${N(bkLuu)}</td><td style="${tcS}">${N(bkScan)}</td></tr></tbody></table></div>`;
+   const tblPT=!pt.length?`<div class="analysis-box" style="margin:0;background:#ECFDF5;border-left-color:#15803D">🟢 Tất cả Bưu Cục đã tạo xong phiếu thu.</div>`
+    :`<div class="table-wrap" style="overflow-x:auto"><table style="border-collapse:collapse"><thead><tr><th style="${THS}">STT</th><th style="${THS};text-align:left">AM</th><th style="${THS};text-align:left">Bưu Cục</th><th style="${THS}">Số NV chưa tạo</th><th style="${THS}">Số đơn</th><th style="${THS}">Tiền chưa nộp</th><th style="${THS}">Tiền thu trong ngày</th><th style="${THS}">Chưa nộp / thu</th><th style="${THS}">Khoản cũ nhất</th></tr></thead><tbody>${pt.map((x,i)=>`<tr><td style="${tcS};color:var(--text-sub)">${i+1}</td><td style="${tlS}">${esc(x.am)}</td><td style="${tlS};font-weight:600">${esc(x.bc)}</td><td style="${tcS}">${N(x.nv)}</td><td style="${tcS}">${N(x.don)}</td><td style="${tcS};font-weight:700;color:var(--orange-dark)">${dv(x.tien)}</td><td style="${tcS}">${x.thu>0?dv(x.thu):'—'}</td><td style="${tcS}">${pc(x.tien,x.thu)}</td><td style="${tcS}">${x.cu?dd(x.cu)+' '+hm(x.cu):'—'}</td></tr>`).join('')}<tr style="background:#EEF2F7;font-weight:800"><td style="${tcS}"></td><td style="${tlS}"></td><td style="${tlS}">TỔNG ${pt.length} BC</td><td style="${tcS}">${N(ptNV)}</td><td style="${tcS}">${N(ptDon)}</td><td style="${tcS};color:var(--orange-dark)">${dv(ptTien)}</td><td style="${tcS}">${dv(pt.reduce((s,x)=>s+x.thu,0))}</td><td style="${tcS}">${pc(ptTien,pt.reduce((s,x)=>s+x.thu,0))}</td><td style="${tcS}"></td></tr></tbody></table></div>`;
    // nhận định — mỗi ý một dòng
    const L=[];
-   L.push(`<b>Tổng thể:</b> chốt lúc ${updStr} — ${pt.length}/${total} BC còn tồn phiếu thu (${ptNV} NV · ${N(ptDon)} đơn · ${tr(ptTien)}), ${bk.length}/${total} BC còn tồn bắn kiểm (${bkNV} NV · ${N(bkLuu)} đơn cần lưu kho · ${N(bkScan)} đơn cần bắn kiểm).`);
-   if(pt.length){const w=[...pt].sort((a,b)=>b.tien-a.tien)[0]; L.push(`🔴 Tồn phiếu thu nhiều tiền nhất: <b>${esc(w.bc)}</b> (AM ${esc(w.am)}) — ${w.rows.length} NV · ${N(w.don)} đơn · ${tr(w.tien)}.`);}
-   if(bk.length){const w=[...bk].sort((a,b)=>(b.luu+b.scan)-(a.luu+a.scan))[0]; L.push(`🔴 Tồn bắn kiểm nhiều đơn nhất: <b>${esc(w.bc)}</b> (AM ${esc(w.am)}) — ${w.rows.length} NV · ${N(w.luu)} đơn cần lưu kho · ${N(w.scan)} đơn cần bắn kiểm.`);}
-   L.push(bothDone.length?`🟢 ${bothDone.length} BC đã hoàn tất cả phiếu thu lẫn bắn kiểm: ${bothDone.map(esc).join(', ')}.`:'Chưa có BC nào hoàn tất cả hai mục.');
-   if(errHubs.length) L.push(`⚠️ Không quét được ${errHubs.length} BC (lỗi GHN, chưa rõ trạng thái): ${errHubs.map(h=>esc(h.name)).join(', ')}.`);
-   el.innerHTML=`<div class="page-header"><div class="page-title">💵 Thu tiền - Bắn kiểm</div><div class="page-meta"><span style="color:var(--text-sub);font-size:13px">Lạng Sơn + Quảng Ninh · chỉ hiện Bưu Cục còn tồn dòng (trống = đã hoàn tất) · hạn hoàn thành 22:00 · quét 23h hàng ngày · dữ liệu chốt <b>${updStr}</b></span></div></div>
-    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">${kpi('💵 BC chưa tạo phiếu thu',pt.length+'/'+total,ptNV+' NV · '+N(ptDon)+' đơn','#C00000')}${kpi('💰 Tiền cần thu chưa tạo phiếu',tr(ptTien),dv(ptTien),'var(--orange-dark)')}${kpi('📷 BC chưa bắn kiểm',bk.length+'/'+total,bkNV+' NV','#C00000')}${kpi('📦 Đơn cần lưu kho / bắn kiểm',N(bkLuu)+' / '+N(bkScan),'đơn','#B45309')}${kpi('✅ BC hoàn tất cả hai',bothDone.length+'/'+total,'đã xong hết','#15803D')}</div>
+   L.push(`<b>Tổng thể:</b> số chốt tối ${dd(T.date)} (khoản thu mới nhất lúc ${hm(T.loadedUntil)}) — ${pt.length}/${total} BC còn tồn phiếu thu (${N(ptNV)} NV · ${N(ptDon)} đơn · ${tr(ptTien)}), bằng ${pc(ptTien,thuAll)} tổng tiền thu trong ngày (${tr(thuAll)}).`);
+   const tinh={};pt.forEach(x=>{const h=T.hubs.find(y=>y.name===x.bc);const k=(h&&h.tinh)||'Khác';tinh[k]=(tinh[k]||0)+x.tien;});
+   if(Object.keys(tinh).length)L.push('Theo tỉnh: '+Object.keys(tinh).sort((a,b)=>tinh[b]-tinh[a]).map(k=>`${esc(k)} <b>${tr(tinh[k])}</b>`).join(' · ')+'.');
+   if(pt.length){const w=[...pt].sort((a,b)=>b.tien-a.tien)[0]; L.push(`🔴 Tồn phiếu thu nhiều tiền nhất: <b>${esc(w.bc)}</b> (AM ${esc(w.am)}) — ${N(w.nv)} NV · ${N(w.don)} đơn · ${tr(w.tien)}.`);}
+   L.push(done.length?`🟢 ${done.length} BC không còn khoản chưa tạo phiếu: ${done.map(esc).join(', ')}.`:'Chưa có BC nào hoàn tất phiếu thu.');
+   L.push('Ghi chú: bảng nguồn chỉ nạp buổi tối nên đây là số cuối ngày; chưa có lịch sử các ngày trước nên chưa so được kỳ liền trước; đã loại Kho Giao Hàng Nặng – TP Lạng Sơn.');
+   el.innerHTML=`<div class="page-header"><div class="page-title">💵 Thu tiền</div><div class="page-meta"><span style="color:var(--text-sub);font-size:13px">Lạng Sơn + Quảng Ninh · số chốt tối <b>${dd(T.date)}</b> (tới ${hm(T.loadedUntil)}) · bắn Telegram sau 23h20</span></div></div>
+    ${stale?`<div class="analysis-box" style="margin-bottom:14px;border-left-color:#B91C1C">⚠️ Đây chưa phải số hôm nay (${dd(todISO)}) — bảng nguồn chỉ nạp buổi tối, sẽ cập nhật sau lượt nạp tối nay.</div>`:''}
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">${kpi('💵 BC chưa tạo phiếu thu',pt.length+'/'+total,N(ptNV)+' NV · '+N(ptDon)+' đơn','#C00000')}${kpi('💰 Tiền chưa nộp',tr(ptTien),dv(ptTien),'var(--orange-dark)')}${kpi('📥 Tổng tiền thu trong ngày',tr(thuAll),dv(thuAll),'#15803D')}${kpi('📊 Chưa nộp / tiền thu',pc(ptTien,thuAll),'tỉ lệ chưa tạo phiếu','#7C3AED')}${kpi('✅ BC hoàn tất',done.length+'/'+total,'không còn khoản chưa nộp','#15803D')}</div>
     <div class="card" id="ttCardPT" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">💵</div>Tình trạng TẠO PHIẾU THU — AM · Bưu Cục (${pt.length} BC còn tồn)</div></div>${tblPT}</div>
-    <div class="card" id="ttCardBK" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">📷</div>Tình trạng BẮN KIỂM — AM · Bưu Cục (${bk.length} BC còn tồn)</div></div>${tblBK}</div>
     <div class="analysis-box">${L.join('<br>')}</div>`;
-   window._THUTIEN={ptAM:pt.map(x=>x.am),bkAM:bk.map(x=>x.am),updStr,total,pt:pt.length,ptNV,ptDon,ptTien,bk:bk.length,bkNV,bkLuu,bkScan,errN:errHubs.length,errNames:errHubs.map(h=>h.name)};
-   injectTgBtn('p53',()=>sendThuTienToTelegram(),'Bắn Thu tiền - Bắn kiểm TG');
+   window._THUTIEN={ptAM:pt.map(x=>x.am),dateStr:dd(T.date),upTo:hm(T.loadedUntil),stale,total,pt:pt.length,ptNV,ptDon,ptTien};
+   injectTgBtn('p53',()=>sendThuTienToTelegram(),'Bắn Thu tiền TG');
   }catch(e){ el.innerHTML=HEAD+'<div class="analysis-box">Lỗi tải dữ liệu: '+esc(e&&e.message||e)+'</div>'; }
  };
  window._thutienRender=render; await render();
@@ -6498,26 +6450,20 @@ async function buildThuTienPage(){
 }
 
 
-async function sendThuTienToTelegram(){ // bắn 2 bảng (phiếu thu + bắn kiểm) → nhóm XBG, topic "Vấn đề chung" (General, không thread)
+async function sendThuTienToTelegram(){ // bắn bảng phiếu thu → nhóm XBG, topic "Vấn đề chung" (General, không thread)
  const T=window._THUTIEN; const btn=document.getElementById('tgInpage_p53');
- if(!T){alert('Chưa có dữ liệu Thu tiền - Bắn kiểm — chờ lần quét 23h đầu tiên.');return;}
+ if(!T){alert('Chưa có dữ liệu Thu tiền — bảng nguồn chỉ nạp buổi tối, chờ lượt quét tối đầu tiên.');return;}
  const _ld=btn?btn.innerHTML:''; if(btn){btn.disabled=true;btn.innerHTML='⏳ Đang bắn...';}
  const N=v=>(+v||0).toLocaleString('vi-VN'), tr=v=>((+v||0)/1e6).toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1})+' tr';
  try{
-  // CHỐT 12/11 (đại nhân duyệt): mỗi ảnh mang chú thích CỦA RIÊNG MỤC ĐÓ — ảnh 1 = tiêu đề + giờ chốt + dòng chưa tạo phiếu thu; ảnh 2 = tiêu đề + dòng chưa bắn kiểm. Bản Python scripts/thutien_bankiem.py phải giữ y hệt.
+  // Chú thích GIỮ Y HỆT scripts/thutien_bankiem.py (bản bắn tự động 23h35+).
   const lnPT=T.pt?'❌ Chưa tạo phiếu thu: <b>'+T.pt+'/'+T.total+' BC</b> · '+T.ptNV+' NV · '+N(T.ptDon)+' đơn · <b>'+tr(T.ptTien)+'</b>':'✅ Tạo phiếu thu: tất cả BC đã hoàn tất';
-  const lnBK=T.bk?'❌ Chưa bắn kiểm: <b>'+T.bk+'/'+T.total+' BC</b> · '+T.bkNV+' NV · '+N(T.bkLuu)+' đơn cần lưu kho · '+N(T.bkScan)+' đơn cần bắn kiểm':'✅ Bắn kiểm: tất cả BC đã hoàn tất';
-  const errLn=T.errN?'\n⚠️ Không quét được '+T.errN+' BC (lỗi GHN): '+T.errNames.join(', '):'';
-  const hdr1='💵 <b>THU TIỀN - BẮN KIỂM — LẠNG SƠN + QUẢNG NINH</b>\n🕒 Chốt '+T.updStr+'\n\n';
-  const hdr2='📷 <b>Tình trạng BẮN KIỂM</b> — chốt '+T.updStr+'\n\n';
-  const parts=[];
-  if(T.pt)parts.push(['ttCardPT','thutien_phieuthu.png',hdr1+lnPT+(T.bk?'':'\n'+lnBK),_amTags(T.ptAM)]);
-  if(T.bk)parts.push(['ttCardBK','thutien_bankiem.png',(T.pt?hdr2:hdr1+lnPT+'\n\n')+lnBK,_amTags(T.bkAM)]);
-  if(!parts.length){await _tgSend(TG_AGING_CHAT,null,(hdr1+lnPT+'\n'+lnBK+errLn).slice(0,1020));}
-  for(let i=0;i<parts.length;i++){
-   const [id,fn,c0,tg0]=parts[i]; const c=_capWithTags(c0+(i===0?errLn:''),tg0);
-   const img=await _captureEl(id,2);
-   const r=await _tgSendPhoto(TG_AGING_CHAT,null,img,c); if(!r||!r.ok)await _tgSendDoc(TG_AGING_CHAT,null,img,c,fn);
+  const hdr1='💵 <b>THU TIỀN — LẠNG SƠN + QUẢNG NINH</b>\n🕒 Số chốt tối '+T.dateStr+' (tới '+T.upTo+')\n\n'+(T.stale?'⚠️ Chưa phải số hôm nay\n':'');
+  if(!T.pt){await _tgSend(TG_AGING_CHAT,null,(hdr1+lnPT).slice(0,1020));}
+  else{
+   const c=_capWithTags(hdr1+lnPT,_amTags(T.ptAM));
+   const img=await _captureEl('ttCardPT',2);
+   const r=await _tgSendPhoto(TG_AGING_CHAT,null,img,c); if(!r||!r.ok)await _tgSendDoc(TG_AGING_CHAT,null,img,c,'thutien_phieuthu.png');
   }
   if(btn){btn.innerHTML='✅ Đã bắn';setTimeout(()=>{btn.disabled=false;btn.innerHTML=_ld;},2500);}
  }catch(e){ if(btn){btn.disabled=false;btn.innerHTML=_ld;} alert('Lỗi bắn Telegram: '+(e&&e.message||e)); }
@@ -6985,7 +6931,7 @@ async function buildBacklogExportPage(){
  const HEAD='<div class="page-header"><div class="page-title">📥 Xuất file Backlog (Excel)</div></div>';
  try{
   el.innerHTML=HEAD+'<div class="loading"><div class="spinner"></div><div class="loading-text">Đang đọc số liệu backlog...</div></div>';
-  const live=await fetch('gtc_live.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error('gtc_live.json HTTP '+r.status);return r.json();});
+  const live=await _getLive();
   let agRaw=null,agErr='';
   try{agRaw=await _bkxFetchAging();}catch(e){agErr=(e&&e.message)||String(e);}
   if(seq!==window._bkxSeq)return;
@@ -7133,7 +7079,7 @@ async function buildKCTPage(){
  const nf=n=>Math.round(n).toLocaleString('vi-VN');
  const HEAD='<div class="page-header"><div class="page-title">🏭 Kho Chuyển Tiếp — Quảng Ninh · Lạng Sơn</div></div>';
  try{
-  const live=await fetch('gtc_live.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error('gtc_live.json HTTP '+r.status);return r.json();});
+  const live=await _getLive();
   if(seq!==window._kctSeq)return;
   const K=live&&live.kct;
   if(!K||K.err||!Array.isArray(K.hubs)||!K.hubs.length){
@@ -7284,7 +7230,7 @@ async function buildTonLCPage(){
  const sum=a=>a?a.reduce((x,y)=>x+y,0):0;
  const nf=n=>Math.round(n).toLocaleString('vi-VN');
  try{
-  const live=await fetch('gtc_live.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error('gtc_live.json HTTP '+r.status);return r.json();});
+  const live=await _getLive();
   if(seq!==window._tlSeq)return;
   const TL=live&&live.tonLC;
   if(!TL||TL.err||!Array.isArray(TL.hubs)||!TL.hubs.length){
@@ -7505,10 +7451,10 @@ async function buildGTCRealtimePage(){
  const el=document.getElementById('p41');
  el.innerHTML='<div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải GTC realtime…</div></div>';
  try{
-  let r=await fetch('gtc_live.json?t='+Date.now());  // file Action 30' (có cả cod); fallback snapshot thủ công
-  if(!r.ok) r=await fetch('gtc_realtime.json?t='+Date.now());
-  if(!r.ok) throw new Error('HTTP '+r.status);
-  const d=await r.json(); window._GTCRT=d;
+  let d;  // gtc_live.json (Action 30', có cả cod) dùng chung; lỗi → fallback snapshot thủ công
+  try{ d=await _getLive(); }
+  catch(_){ let r=await fetch('gtc_realtime.json?t='+Date.now()); if(!r.ok)throw new Error('HTTP '+r.status); d=await r.json(); }
+  window._GTCRT=d;
   // ===== Lọc 2 tỉnh + join Hàng tồn N-1 / Hàng mới ca1-3 (d.hangMoi) + dựng lại AM & Vùng =====
   const _hm=(d.hangMoi&&Array.isArray(d.hangMoi.hubs))?d.hangMoi.hubs:[];
   const _hmBy={}; _hm.forEach(h=>{_hmBy[(h.name||'').trim()]=h;});
@@ -8192,6 +8138,7 @@ async function exportLuongHHXlsx(btn){
 async function init(){
  window._apiCache={}; // xoá cache Sheets API mỗi đợt cập nhật → lấy số liệu mới
  _volCSVCache=null; // mỗi đợt cập nhật tải Data_Voltotal mới
+ window._liveCache=null;window._nsTextCache=null; // mỗi đợt "Cập nhật dữ liệu" tải mới gtc_live.json + Năng suất NV
  const btn=document.getElementById('refreshBtn');btn.classList.add('spinning');btn.disabled=true;
  const sheetNames=[
   'GTC Total theo AM','GTC Total theo Bưu Cục',
@@ -8286,8 +8233,8 @@ async function init(){
  buildCodCheckPage().catch(e=>console.warn("COD:",e&&e.message||e));
  // p47 — Đơn TTS COD < 50k (realtime từ gtc_live.json.ttsCod, AM theo _CC_BCAM)
  buildTtsCodPage().catch(e=>console.warn("TTS COD:",e&&e.message||e));
- // p53 — Thu tiền - Bắn kiểm (thutien_bankiem.json, chốt 23h)
- buildThuTienPage().catch(e=>console.warn('Thu tiền - Bắn kiểm:',e&&e.message||e));
+ // p53 — Thu tiền (gtc_live.json.thuTien, số chốt tối; cần _CC_BCAM để hiện AM)
+ buildThuTienPage().catch(e=>console.warn('Thu tiền:',e&&e.message||e));
  // p54 — Đơn fail ODR TTS N-1 (sheet Data đơn N-1, cập nhật 7h10–7h30)
  buildOdrFailPage().catch(e=>console.warn('Đơn fail ODR TTS:',e&&e.message||e));
  // p55 — Tồn LC - Tồn trả Shop (gtc_live.json.tonLC, quét 30' cùng hàng mới)
@@ -8318,8 +8265,6 @@ async function init(){
  buildBatOnVungPage().catch(e=>console.warn('BC bất ổn Vùng:',e&&e.message||e));
  // p63 — Sức khoẻ Bưu Cục (cần _D/_FD + _agingRows + _CC_BCAM + gtc_live.json; KHÔNG gồm p53 Thu tiền)
  buildSucKhoePage().catch(e=>console.warn('Sức khoẻ BC:',e&&e.message||e));
- // p64 — Tiền tài xế giữ chưa nộp (gtc_live.json.thuTien, Data API ordercollection; cần _CC_BCAM để hiện AM)
- buildTienGiuPage().catch(e=>console.warn('Tiền tài xế giữ:',e&&e.message||e));
  // p51 — Tình hình BC N-1 (10 BC; bắn DM @anhthuvu123 chỉ BC %GTC Total<60%)
  buildTinhHinhBCPage().catch(e=>console.warn('Tình hình BC:',e&&e.message||e));
  // p16 — Báo Cáo Vận Hành Ngày
@@ -8332,26 +8277,13 @@ async function init(){
  }else p16el.innerHTML=errPage('Không thể tải dữ liệu GTC ca 1,2 theo AM');
  // p17 — Báo Cáo Vận Hành Tuần
  buildWeeklyReport();
- // p18 — Tổng quan Volume
- await buildVolumeReport();
- // p25 — Cảnh báo Volume hàng về
- await buildVolWarnPage();
- // p19 — GTC TTS Ca 1,2 theo Bưu Cục
- await buildGTCBCReport();
- // p20 — Năng suất nhân viên
- await buildNangSuatPage();
- // p27 — Rớt LC theo ngày
- await buildRotLCPage();
- // p28 — Tồn đọng chờ chuyển trả
- await buildTonDongPage();
- // p30 — Khoá ID vi phạm
- await buildKhoaIDPage();
- // p31 — Bưu Cục Bất Ổn XBG
- await buildBatOnPage();
- // p35 — Quá hạn / Truy thu (TTS + Shopee)
- await buildQuaHanPage();
- // p22 — Kinh Doanh XBG
- await buildKinhDoanhPage();
+ // p18/p25/p19/p20/p27/p28/p30/p31/p35/p22 — các trang ĐỘC LẬP nhau: chạy song song TỐI ĐA 4 CÙNG LÚC
+ // (nhanh hơn hẳn chạy nối tiếp, vẫn giới hạn để không bị Google chặn 429). Số liệu y hệt — cùng build, cùng nguồn.
+ await (async()=>{
+  const jobs=[buildVolumeReport,buildVolWarnPage,buildGTCBCReport,buildNangSuatPage,buildRotLCPage,buildTonDongPage,buildKhoaIDPage,buildBatOnPage,buildQuaHanPage,buildKinhDoanhPage];
+  let _ji=0; const _worker=async()=>{ while(_ji<jobs.length){ const fn=jobs[_ji++]; try{ await fn(); }catch(e){ console.warn('[init] lỗi build',fn.name,e&&e.message); } } };
+  await Promise.all([_worker(),_worker(),_worker(),_worker()]);
+ })();
  // p0 — Tổng quan (sau khi có đủ data)
  buildOverviewPage();
  // Inject nút TG vào tất cả trang
@@ -8491,7 +8423,7 @@ async function buildNSBGPage(){
  const el=document.getElementById('p26');if(!el)return;
  try{
   const [nsTxt,volTxt]=await Promise.all([
-   fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284&_=${Date.now()}`).then(r=>r.text()),
+   _getNSText(),
    _getVolCSV()
   ]);
   const rows=_vwParseCSV(nsTxt);
@@ -9293,9 +9225,7 @@ async function buildNangSuatPage(){
  const el=document.getElementById('p20');if(!el)return;
  el.innerHTML='<div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải năng suất NV...</div></div>';
  try{
-  const res=await fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284`);
-  if(!res.ok)throw new Error('HTTP '+res.status);
-  const rows=parseCSV(await res.text()).slice(1).filter(r=>r[0]&&r[2]&&r[3]);
+  const rows=parseCSV(await _getNSText()).slice(1).filter(r=>r[0]&&r[2]&&r[3]);
   // cols: A(0)=BC, B(1)=NV, C(2)=Ngày(YYYY-MM-DD), D(3)=Gán, E(4)=GTC, F(5)=%GTC, G(6)=Tỉnh
   window._nsRaw=rows; // lưu để trang Lowlight (p24) tính NS theo AM
 
@@ -10463,7 +10393,7 @@ async function buildBatOnPage(){
  try{
   const [agTxt,nsTxt,volTxt]=await Promise.all([
    fetch(`https://docs.google.com/spreadsheets/d/${AGING_SHEET_ID}/gviz/tq?tqx=out:csv&sheet=`+encodeURIComponent('Lịch sử Aging')+`&_=${Date.now()}`).then(r=>r.text()),
-   fetch(`https://docs.google.com/spreadsheets/d/${SID}/gviz/tq?tqx=out:csv&gid=1723871284&_=${Date.now()}`).then(r=>r.text()),
+   _getNSText(),
    _getVolCSV()
   ]);
   // ── Aging từ "Lịch sử Aging" (tổng hợp): ngay0·bc1·am2·tinh3·total4·g1_5_7(5)·g2(6)·g3(7)·g4(8)·Trạng thái(9) ──
