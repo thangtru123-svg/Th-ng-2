@@ -28,9 +28,35 @@ const KNOWN_CHATS = new Set([
   5420832446,     // TG_ANHTHU_ID — DM @anhthuvu123
   -5462665350,    // Room "AM Hưởng - vận hành BC Vân đồn-cô tô" (id cũ, trước khi nâng cấp supergroup)
   -1005905800241, // cùng room sau khi nâng cấp supergroup 09/12
-  -5140054881     // Room "KCT vùng XBG" (LXBG_KCT, kho chuyển tiếp) — bị báo "chat mới" lặp 15/12
+  -5140054881,    // Room "KCT vùng XBG" (LXBG_KCT, kho chuyển tiếp) — bị báo "chat mới" lặp 15/12
+  -1001653214092  // Room "Động Bắc Giang" — bị báo lặp 18/12
 ]);
 let _reportedThisWarm = new Set(); // chỉ để đỡ báo trùng nhiều lần trong lúc function còn "ấm" — reset khi cold start, không cần bền
+
+// 18/12: đại nhân dặn "room nào đã báo ID rồi thì thôi đừng báo lại". Function Vercel không nhớ gì giữa các lần
+// chạy (cold start) nên danh sách "ĐÃ BÁO" lưu bền trong file known_chats.json của repo (đọc/ghi qua GitHub API,
+// dùng GH_DISPATCH_TOKEN đã có sẵn trên Vercel). Lỗi/thiếu token → rơi về hành vi cũ (chỉ nhớ lúc còn ấm).
+const GH_OWNER = "thangtru123-svg", GH_REPO = "Th-ng-2", GH_FILE = "known_chats.json";
+async function ghRememberChat(chatId) {
+  // trả { had: true } nếu đã từng báo; { had: false } nếu lần đầu (đã ghi nhớ, hoặc ghi lỗi); { err: true } nếu không dùng được GitHub
+  const gh = process.env.GH_DISPATCH_TOKEN;
+  if (!gh) return { err: true };
+  const H = { "Authorization": "Bearer " + gh, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "xbg-tg-webhook" };
+  const url = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_FILE}`;
+  const r = await fetch(url + "?ref=main", { headers: H });
+  let list = [], sha;
+  if (r.status === 200) {
+    const j = await r.json(); sha = j.sha;
+    try { list = JSON.parse(Buffer.from(j.content, "base64").toString("utf8")); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+  } else if (r.status !== 404) { return { err: true }; }
+  if (list.indexOf(chatId) >= 0) return { had: true };
+  list.push(chatId);
+  const body = { message: "chore(tg): ghi nhớ chat đã báo " + chatId, branch: "main", content: Buffer.from(JSON.stringify(list, null, 1) + "\n", "utf8").toString("base64") };
+  if (sha) body.sha = sha;
+  try { await fetch(url, { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, H), body: JSON.stringify(body) }); } catch (e) { /* báo vẫn đi, chỉ là có thể lặp lại */ }
+  return { had: false };
+}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") { res.status(200).send("ok"); return; }
@@ -52,6 +78,8 @@ export default async function handler(req, res) {
     // Nhóm/chat MỚI (chat_id chưa có trong KNOWN_CHATS) có người gõ gì đó → tự báo chat_id, khỏi dò tay
     if (m.chat && m.chat.id != null && !KNOWN_CHATS.has(m.chat.id) && !_reportedThisWarm.has(m.chat.id)) {
       _reportedThisWarm.add(m.chat.id);
+      let mem = { err: true }; try { mem = await ghRememberChat(m.chat.id); } catch (e) { /* bỏ qua */ }
+      if (mem.had) { res.status(200).send("ok"); return; } // đã báo từ trước → thôi
       const c = m.chat;
       const label = c.title || c.username || [c.first_name, c.last_name].filter(Boolean).join(" ") || "(không tên)";
       await send(ADMIN_CHAT, "🆕 Bot thấy chat MỚI (chưa có trong danh sách biết):\nTên: " + label + "\nLoại: " + c.type + "\nchat_id = " + m.chat.id);
