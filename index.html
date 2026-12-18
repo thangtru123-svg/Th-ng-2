@@ -11494,6 +11494,88 @@ initSplash();
 // init() KHÔNG auto-chạy — cần token @ghn.vn trước. Chạy trong _startSession() sau khi đăng nhập.
 // Fallback: nếu chưa cấu hình OAuth thì chạy luôn (chế độ dev).
 if(!AUTH_CLIENT_ID||AUTH_CLIENT_ID.includes('YOUR_')){const _ov=document.getElementById('authOverlay');if(_ov)_ov.style.display='none';init();}
+
+/* ===================== LỊCH CHỌN NGÀY (popover gọn, thay dropdown dài) =====================
+   Progressive enhancement: mọi <select> có option value dạng YYYY-MM-DD → ẩn đi, hiện nút gọn,
+   bấm ra lịch tháng (kiểu iOS). Chọn ngày → set select.value + bắn 'change' để handler cũ chạy.
+   Ô tuần (value không phải ISO) và ô AM/BC tự bỏ qua. Áp cho mọi trang qua MutationObserver. */
+(function(){
+ const ISO=/^\d{4}-\d{2}-\d{2}$/;
+ const MN=['CN','T2','T3','T4','T5','T6','T7']; // getDay(): 0=CN
+ function keyOf(y,m,d){return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
+ function isDateSel(sel){ if(sel._calBtn)return false; const o=sel.options; for(let i=0;i<o.length;i++){ if(ISO.test(o[i].value))return true; } return false; }
+ function curOpt(sel){ return sel.options[sel.selectedIndex]||null; }
+ function lbOf(sel){ const o=curOpt(sel); if(!o)return '—'; return (o.textContent||'').replace(/\s*\(mới nhất\)/i,'').trim()||'—'; }
+ function syncBtn(sel){ if(!sel._calBtn)return; const lb=sel._calBtn.querySelector('.lb'); const t=lbOf(sel); if(lb.textContent!==t)lb.textContent=t; }
+ let pop=null, onDoc=null;
+ function closePop(){ if(pop){pop.remove();pop=null;} if(onDoc){document.removeEventListener('click',onDoc);onDoc=null;} }
+ function openPop(sel,btn){
+  closePop();
+  const avail=new Map();
+  [...sel.options].forEach(o=>{ if(ISO.test(o.value))avail.set(o.value,o); });
+  if(!avail.size)return;
+  const keys=[...avail.keys()].sort(); const minK=keys[0], maxK=keys[keys.length-1];
+  const sv=(curOpt(sel)&&ISO.test(curOpt(sel).value))?curOpt(sel).value:maxK;
+  let vy=+sv.slice(0,4), vm=+sv.slice(5,7);
+  pop=document.createElement('div'); pop.className='cal-pop';
+  const td=new Date(); const todK=keyOf(td.getFullYear(),td.getMonth()+1,td.getDate());
+  function render(){
+   const selK=(curOpt(sel)&&ISO.test(curOpt(sel).value))?curOpt(sel).value:'';
+   const first=new Date(vy,vm-1,1); const startDow=(first.getDay()+6)%7; const dim=new Date(vy,vm,0).getDate();
+   const ym=vy+'-'+String(vm).padStart(2,'0');
+   const prevDis=ym<=minK.slice(0,7), nextDis=ym>=maxK.slice(0,7);
+   let h='<div class="cal-hd"><button class="cal-nav" data-nav="-1"'+(prevDis?' disabled':'')+'>‹</button>'
+     +'<b>Tháng '+vm+' · '+vy+'</b>'
+     +'<button class="cal-nav" data-nav="1"'+(nextDis?' disabled':'')+'>›</button></div>'
+     +'<div class="cal-wk"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>'
+     +'<div class="cal-grid">';
+   for(let i=0;i<startDow;i++)h+='<span class="cal-bl"></span>';
+   for(let d=1;d<=dim;d++){ const k=keyOf(vy,vm,d); const ok=avail.has(k);
+     let cls=ok?'cal-ok':'cal-off'; if(k===selK)cls+=' cal-sel'; else if(ok&&k===todK)cls+=' cal-tod';
+     h+='<button class="'+cls+'" data-k="'+k+'"'+(ok?'':' disabled')+'>'+d+'</button>'; }
+   h+='</div>';
+   pop.innerHTML=h;
+   pop.querySelectorAll('[data-nav]').forEach(b=>b.onclick=ev=>{ev.stopPropagation(); if(b.disabled)return; vm+=+b.dataset.nav; if(vm<1){vm=12;vy--;}else if(vm>12){vm=1;vy++;} render();});
+   pop.querySelectorAll('.cal-ok,.cal-sel').forEach(b=>{ if(b.disabled)return; b.onclick=ev=>{ev.stopPropagation(); const o=avail.get(b.dataset.k); if(!o)return; sel.value=o.value; sel.dispatchEvent(new Event('change',{bubbles:true})); syncBtn(sel); closePop();};});
+  }
+  render();
+  document.body.appendChild(pop);
+  const r=btn.getBoundingClientRect(), pw=pop.offsetWidth||262, ph=pop.offsetHeight||300;
+  let left=r.left; if(left+pw>window.innerWidth-8)left=window.innerWidth-pw-8; if(left<8)left=8;
+  let top=r.bottom+6; if(top+ph>window.innerHeight-8){ const up=r.top-ph-6; top=up>8?up:Math.max(8,window.innerHeight-ph-8); }
+  pop.style.left=left+'px'; pop.style.top=top+'px';
+  onDoc=e=>{ if(pop&&!pop.contains(e.target)&&e.target!==btn&&!btn.contains(e.target))closePop(); };
+  setTimeout(()=>document.addEventListener('click',onDoc),0);
+ }
+ function enhance(sel){
+  sel.style.display='none';
+  const btn=document.createElement('button'); btn.type='button'; btn.className='cal-pick';
+  btn.innerHTML='<span class="cal-ico">📅</span><span class="lb"></span>';
+  sel.parentNode.insertBefore(btn,sel); sel._calBtn=btn;
+  btn.addEventListener('click',e=>{e.stopPropagation(); if(pop){closePop();return;} openPop(sel,btn);});
+  sel.addEventListener('change',()=>syncBtn(sel));
+  syncBtn(sel);
+ }
+ function scan(){ document.querySelectorAll('select').forEach(sel=>{ if(sel._calBtn){syncBtn(sel);return;} if(isDateSel(sel))enhance(sel); }); }
+ let raf=0; const sched=()=>{ if(raf)return; raf=requestAnimationFrame(()=>{raf=0;scan();}); };
+ function injectCss(){ if(document.getElementById('_calCss'))return; const s=document.createElement('style'); s.id='_calCss'; s.textContent=
+  '.cal-pick{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--border);border-radius:8px;background:var(--card,#fff);color:var(--text-main,#1a1a1a);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;line-height:1.2}'
+  +'.cal-pick:hover{border-color:var(--orange,#F15D29)}.cal-pick .cal-ico{font-size:12px;opacity:.75}'
+  +'.cal-pop{position:fixed;z-index:99999;background:var(--card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:14px;box-shadow:0 14px 38px rgba(0,0,0,.22);padding:10px 10px 12px;width:262px;font-family:inherit;color:var(--text-main,#1a1a1a)}'
+  +'.cal-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.cal-hd b{font-size:13px;font-weight:800}'
+  +'.cal-nav{border:none;background:var(--bg,#f1f1f4);width:28px;height:28px;border-radius:9px;cursor:pointer;font-size:15px;color:var(--text-main,#333);line-height:1}.cal-nav:disabled{opacity:.3;cursor:default}'
+  +'.cal-wk{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:2px}.cal-wk span{text-align:center;font-size:10.5px;color:var(--text-sub,#9a9a9f);font-weight:700;padding:2px 0}'
+  +'.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.cal-grid .cal-bl{height:32px}'
+  +'.cal-grid button{height:32px;border:none;background:none;border-radius:50%;font-size:12.5px;color:var(--text-main,#1a1a1a);cursor:pointer;font-family:inherit;padding:0}'
+  +'.cal-grid button.cal-off{color:var(--text-sub,#c9c9cf);opacity:.45;cursor:default}'
+  +'.cal-grid button.cal-ok:hover{background:rgba(241,93,41,.14)}'
+  +'.cal-grid button.cal-tod{color:var(--orange,#F15D29);font-weight:800}'
+  +'.cal-grid button.cal-sel{background:var(--orange,#F15D29);color:#fff;font-weight:800}';
+  document.head.appendChild(s); }
+ function init(){ injectCss(); try{ new MutationObserver(sched).observe(document.body,{childList:true,subtree:true}); }catch(e){} scan();
+   window.addEventListener('resize',closePop); window.addEventListener('scroll',closePop,true); }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init); else init();
+})();
 </script>
 </body>
 </html>
