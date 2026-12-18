@@ -263,6 +263,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p46',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💰</span>Thu nhập NV</button>
  <button class="nav-item" onclick="show('p61',this)" style="background:linear-gradient(135deg,rgba(22,101,52,0.16),rgba(34,197,94,0.1));border:1px solid rgba(22,101,52,0.35);font-weight:700"><span class="icon">💵</span>Lương hoa hồng NV</button>
  <button class="nav-item" onclick="show('p63',this)" style="background:linear-gradient(135deg,rgba(21,128,61,0.16),rgba(34,197,94,0.08));border:1px solid rgba(21,128,61,0.35);font-weight:700"><span class="icon">🩺</span>Sức khoẻ Bưu Cục</button>
+ <button class="nav-item" onclick="show('p64',this)" style="background:linear-gradient(135deg,rgba(180,83,9,0.16),rgba(245,158,11,0.08));border:1px solid rgba(180,83,9,0.35);font-weight:700"><span class="icon">💵</span>Tiền tài xế giữ chưa nộp</button>
  <button class="nav-item" onclick="show('p62',this)" style="background:linear-gradient(135deg,rgba(185,28,28,0.16),rgba(239,68,68,0.08));border:1px solid rgba(185,28,28,0.35);font-weight:700"><span class="icon">🧾</span>Phạt phiếu HGLT (CX)</button>
  <button class="nav-item" onclick="show('p31',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">🚨</span>Bưu Cục Bất Ổn XBG</button>
  <div class="nav-section">Kinh Doanh</div>
@@ -285,6 +286,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p59"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p60"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p61"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
+<div class="page" id="p64"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p63"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p62"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p44"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -5667,6 +5669,69 @@ function skToggle(tr){
  tr.after(det);
 }
 
+/* ===== p64 — TIỀN TÀI XẾ GIỮ CHƯA NỘP (đại nhân đặt 18/12/2026) =====
+   Nguồn: gtc_live.json.thuTien do scripts/pull_gtc.js tạo từ Data API, bảng ordercollection. Chưa nộp = Σ paid_amount của khoản có receipt_code rỗng, CHỈ khoản trong THÁNG HIỆN TẠI.
+   Loại kho 21157000 (Kho Giao Hàng Nặng - TP Lạng Sơn). ⚠️ Bảng CHỈ nạp buổi tối (mỗi giờ 1 lượt ~19h15–23h20) → đây là SỐ CHỐT CUỐI NGÀY, KHÔNG phải tiền đang giữ trong ngày.
+   Chỉ có số tổng hợp theo Bưu Cục (repo public nên không lưu tên tài xế / mã đơn). Chưa có lịch sử các ngày trước nên chưa so được kỳ trước. */
+async function buildTienGiuPage(){
+ const el=document.getElementById('p64'); if(!el)return;
+ const seq=(window._tgSeq=(window._tgSeq||0)+1);
+ const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const nf=v=>Math.round(+v||0).toLocaleString('vi-VN');
+ const HEAD='<div class="page-header"><div class="page-title">💵 Tiền tài xế giữ chưa nộp</div></div>';
+ try{
+  const live=await fetch('gtc_live.json?t='+Date.now()).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
+  if(seq!==window._tgSeq)return;
+  const T=live&&live.thuTien;
+  if(!T||!Array.isArray(T.hubs)||!T.hubs.length){el.innerHTML=HEAD+'<div class="analysis-box">Chưa có dữ liệu. Bảng nguồn chỉ nạp buổi tối (khoảng 19h15–23h20) nên số đầu tiên sẽ có sau lượt quét tối nay. Không có dữ liệu thì không hiển thị số.</div>';return;}
+  const cc=window._CC_BCAM||{};
+  const dd=iso=>{const p=String(iso||'').slice(0,10).split('-');return p.length===3?`${p[2]}/${p[1]}`:'—';};
+  const hm=s=>{const m=String(s||'').match(/(\d{2}:\d{2})/);return m?m[1]:'—';};
+  const nowVN=new Date(Date.now()+7*3600e3), todISO=nowVN.toISOString().slice(0,10);
+  const rows=T.hubs.map(h=>({bc:h.name,am:(Array.isArray(cc[h.name])&&cc[h.name].length?cc[h.name].join(', '):(h.am||'—')),tinh:h.tinh||'',nv:+h.nv||0,don:+h.don||0,tien:+h.tien||0,cu:h.cuNhat,thu:+h.thuHomNay||0}));
+  rows.sort((a,b)=>b.tien-a.tien||a.bc.localeCompare(b.bc,'vi'));
+  const tong=T.tong||{nv:0,don:0,tien:0,thuHomNay:0};
+  const nGiu=rows.filter(r=>r.tien>0).length, nSach=rows.length-nGiu;
+  const pct=(a,b)=>b>0?(a/b*100):null;
+  const pc=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
+  const kpi=(lbl,val,col)=>`<div style="flex:1;min-width:150px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:24px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;
+  const stale=T.date!==todISO;
+  let h=`<div class="page-header"><div class="page-title">💵 Tiền tài xế giữ chưa nộp</div><div class="page-meta"><span class="tag tag-orange">🕒 Số chốt tối ${dd(T.date)} · khoản thu mới nhất lúc ${hm(T.loadedUntil)}</span><button class="tg-inpage-btn" style="background:#B45309;border-color:#B45309" onclick="buildTienGiuPage()">🔄 Tải lại</button></div></div>`;
+  h+=`<div class="analysis-box" style="margin-bottom:14px;line-height:1.8">⚠️ Bảng nguồn chỉ nạp buổi tối (mỗi giờ một lượt, khoảng 19h15–23h20) nên đây là <b>số chốt cuối ngày ${dd(T.date)}</b>${stale?` — <b style="color:#B91C1C">chưa phải số hôm nay (${dd(todISO)})</b>, sẽ cập nhật sau lượt nạp tối nay`:''}. Không dùng để theo dõi tiền đang giữ trong ngày.<br>Chưa nộp = tổng tiền phải nộp của các khoản chưa có phiếu nộp, chỉ tính khoản trong tháng hiện tại; đã loại Kho Giao Hàng Nặng – TP Lạng Sơn.</div>`;
+  h+=`<div style="display:flex;gap:11px;flex-wrap:wrap;margin-bottom:16px">${kpi('Tiền chưa nộp',nf(tong.tien)+' đ','#B45309')}${kpi('Tài xế còn giữ tiền',nf(tong.nv),'#1F3864')}${kpi('Số đơn chưa nộp',nf(tong.don)+' đơn','#B91C1C')}${kpi('Tổng tiền thu trong ngày',nf(tong.thuHomNay)+' đ','#15803D')}${kpi('Chưa nộp / tiền thu',pc(pct(tong.tien,tong.thuHomNay)),'#7C3AED')}</div>`;
+  const amSet=[...new Set(rows.flatMap(r=>r.am.split(', ')).filter(x=>x&&x!=='—'))].sort((a,b)=>a.localeCompare(b,'vi'));
+  window._TG={rows};
+  h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><input id="tg-q" placeholder="🔍 Tìm Bưu Cục…" oninput="tgApply()" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;min-width:200px"><select id="tg-am" onchange="tgApply()" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px"><option value="">Tất cả AM</option>${amSet.map(a=>`<option value="${esc(a)}">${esc(a)}</option>`).join('')}</select><label style="font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="tg-only" onchange="tgApply()"> Chỉ BC còn giữ tiền</label></div>`;
+  const th='padding:9px 10px;text-align:center;font-size:12px;font-weight:700;color:#fff;background:#1F3864;white-space:nowrap';
+  const body=rows.map((r,i)=>`<tr class="tg-row" data-bc="${esc(r.bc)}" data-am="${esc(r.am)}" data-giu="${r.tien>0?1:0}" style="background:${i%2?'#FAFAFA':'#FFF'};border-bottom:1px solid var(--border)">`
+   +`<td class="tg-i" style="padding:7px 8px;text-align:center;font-weight:700;color:${i<3&&r.tien>0?'var(--red)':'var(--text-sub)'}">${i+1}</td>`
+   +`<td style="padding:7px 12px;font-size:12px;white-space:nowrap">${esc(r.am)}</td><td style="padding:7px 12px;font-weight:700;white-space:nowrap">${esc(r.bc)}</td>`
+   +`<td style="padding:7px 10px;text-align:center">${r.nv?nf(r.nv):'—'}</td><td style="padding:7px 10px;text-align:center">${r.don?nf(r.don)+' đơn':'—'}</td>`
+   +`<td style="padding:7px 10px;text-align:center;font-weight:800;color:${r.tien>0?'#B45309':'var(--text-sub)'}">${r.tien>0?nf(r.tien)+' đ':'0'}</td>`
+   +`<td style="padding:7px 10px;text-align:center">${r.thu>0?nf(r.thu)+' đ':'—'}</td>`
+   +`<td style="padding:7px 10px;text-align:center">${r.thu>0?pc(pct(r.tien,r.thu)):'—'}</td>`
+   +`<td style="padding:7px 10px;text-align:center;white-space:nowrap">${r.cu?dd(r.cu)+' '+hm(r.cu):'—'}</td></tr>`).join('');
+  const foot=`<tr style="background:#EEF2F7;font-weight:800;border-top:2px solid var(--border)"><td></td><td></td><td style="padding:8px 12px;text-align:left">TỔNG ${rows.length} BC</td><td style="padding:8px 10px;text-align:center">${nf(tong.nv)}</td><td style="padding:8px 10px;text-align:center">${nf(tong.don)} đơn</td><td style="padding:8px 10px;text-align:center;color:#B45309">${nf(tong.tien)} đ</td><td style="padding:8px 10px;text-align:center">${nf(tong.thuHomNay)} đ</td><td style="padding:8px 10px;text-align:center">${pc(pct(tong.tien,tong.thuHomNay))}</td><td></td></tr>`;
+  h+=`<div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">💵</div>Chưa nộp theo Bưu Cục — xếp từ nhiều tiền nhất</div></div><div class="table-wrap" style="overflow-x:auto"><table id="tg-tbl" style="width:auto;border-collapse:collapse;font-size:13px"><thead><tr><th style="${th}">STT</th><th style="${th}">AM</th><th style="${th};text-align:left">Bưu Cục</th><th style="${th}">Tài xế còn giữ</th><th style="${th}">Số đơn</th><th style="${th}">Tiền chưa nộp</th><th style="${th}">Tiền thu trong ngày</th><th style="${th}">Chưa nộp / thu</th><th style="${th}">Khoản cũ nhất</th></tr></thead><tbody>${body}${foot}</tbody></table></div></div>`;
+  // nhận định: mỗi ý 1 dòng
+  const top=rows.filter(r=>r.tien>0).slice(0,3);
+  const tinhSum={};rows.forEach(r=>{const k=r.tinh||'Khác';const o=tinhSum[k]||(tinhSum[k]={tien:0,nv:0});o.tien+=r.tien;o.nv+=r.nv;});
+  let an=`💵 Số chốt tối <b>${dd(T.date)}</b>: <b>${nf(tong.nv)}</b> tài xế ở <b>${nGiu}/${rows.length}</b> Bưu Cục còn giữ <b>${nf(tong.tien)} đ</b> (${nf(tong.don)} đơn), bằng <b>${pc(pct(tong.tien,tong.thuHomNay))}</b> tổng tiền thu trong ngày (${nf(tong.thuHomNay)} đ).`;
+  an+=`<br>Theo tỉnh: `+Object.keys(tinhSum).sort((a,b)=>tinhSum[b].tien-tinhSum[a].tien).map(k=>`${esc(k)} <b>${nf(tinhSum[k].tien)} đ</b> (${nf(tinhSum[k].nv)} tài xế)`).join(' · ')+'.';
+  if(top.length)an+=`<br>🔴 Giữ nhiều nhất: `+top.map(r=>`<b>${esc(r.bc)}</b> ${nf(r.tien)} đ (${r.nv} tài xế, ${r.thu>0?pc(pct(r.tien,r.thu))+' tiền thu':'không có tiền thu'})`).join('; ')+'.';
+  an+=`<br>🟢 ${nSach} Bưu Cục không còn khoản chưa nộp${nSach?': '+rows.filter(r=>r.tien<=0).map(r=>esc(r.bc)).join(', '):''}.`;
+  an+=`<br>Ghi chú: chưa có lịch sử các ngày trước nên chưa so được với kỳ liền trước. Đây là ảnh chụp tới ${hm(T.loadedUntil)} — tài xế có thể nộp phiếu sau thời điểm này.`;
+  h+=`<div class="analysis-box" style="margin-top:14px;line-height:1.9">${an}</div>`;
+  el.innerHTML=h;
+ }catch(e){el.innerHTML=HEAD+'<div class="analysis-box">Lỗi: '+esc(e&&e.message||e)+'</div>';console.error('Tiền tài xế giữ:',e);}
+}
+function tgApply(){
+ const q=(document.getElementById('tg-q').value||'').trim().toLowerCase(),am=document.getElementById('tg-am').value,only=document.getElementById('tg-only').checked;
+ let n=0;document.querySelectorAll('#tg-tbl tbody tr.tg-row').forEach(tr=>{
+  const ok=(!q||tr.dataset.bc.toLowerCase().includes(q))&&(!am||tr.dataset.am.split(', ').includes(am))&&(!only||tr.dataset.giu==='1');
+  tr.style.display=ok?'':'none';if(ok){n++;tr.querySelector('.tg-i').textContent=n;}});
+}
+
 /* ===== p51 — TÌNH HÌNH BƯU CỤC N-1 (10 BC theo dõi; CHỈ BẮN BC có %GTC Total N-1 < 60%) ===== */
 const TINHHINH_BCS=['(LSO) Hữu Lũng','(LSO) Tam Thanh','(LSO) Chi Lăng','(QNI) Hạ Long','(QNI) Móng Cái 1','(QNI) Quảng Yên','(QNI) Uông Bí','(QNI) Hoành Bồ','(QNI) Bãi Cháy','(QNI) Việt Hưng'];
 const TINHHINH_NGUONG=60;            // chỉ bắn BC có %GTC Total N-1 < 60%
@@ -8253,6 +8318,8 @@ async function init(){
  buildBatOnVungPage().catch(e=>console.warn('BC bất ổn Vùng:',e&&e.message||e));
  // p63 — Sức khoẻ Bưu Cục (cần _D/_FD + _agingRows + _CC_BCAM + gtc_live.json; KHÔNG gồm p53 Thu tiền)
  buildSucKhoePage().catch(e=>console.warn('Sức khoẻ BC:',e&&e.message||e));
+ // p64 — Tiền tài xế giữ chưa nộp (gtc_live.json.thuTien, Data API ordercollection; cần _CC_BCAM để hiện AM)
+ buildTienGiuPage().catch(e=>console.warn('Tiền tài xế giữ:',e&&e.message||e));
  // p51 — Tình hình BC N-1 (10 BC; bắn DM @anhthuvu123 chỉ BC %GTC Total<60%)
  buildTinhHinhBCPage().catch(e=>console.warn('Tình hình BC:',e&&e.message||e));
  // p16 — Báo Cáo Vận Hành Ngày
