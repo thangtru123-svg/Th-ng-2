@@ -240,8 +240,6 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p55',this)" style="background:linear-gradient(135deg,rgba(124,58,237,0.14),rgba(167,139,250,0.08));border:1px solid rgba(124,58,237,0.3);font-weight:700"><span class="icon">🔁</span>Tồn LC - Tồn trả Shop</button>
  <button class="nav-item" onclick="show('p59',this)" style="background:linear-gradient(135deg,rgba(22,163,74,0.18),rgba(34,197,94,0.08));border:1px solid rgba(22,163,74,0.4);font-weight:700"><span class="icon">📥</span>Xuất file Backlog (Excel)</button>
  <button class="nav-item" onclick="show('p60',this)" style="background:linear-gradient(135deg,rgba(14,116,144,0.18),rgba(6,182,212,0.08));border:1px solid rgba(14,116,144,0.4);font-weight:700"><span class="icon">🏭</span>Kho Chuyển Tiếp (QN·LS)</button>
- <button class="nav-item" onclick="show('p48',this)" style="background:linear-gradient(135deg,rgba(234,88,12,0.16),rgba(249,115,22,0.09));border:1px solid rgba(234,88,12,0.33);font-weight:700"><span class="icon">📋</span>Báo Cáo 1 — Cần giao (ĐK·BG)</button>
- <button class="nav-item" onclick="show('p49',this)" style="background:linear-gradient(135deg,rgba(234,88,12,0.16),rgba(249,115,22,0.09));border:1px solid rgba(234,88,12,0.33);font-weight:700"><span class="icon">📊</span>Báo Cáo 2 — Tồn đọng (ĐK·BG)</button>
  <div class="nav-section">GTC</div>
  <button class="nav-item" onclick="show('p1',this)"><span class="icon">📦</span>Tổng quan GTC Total</button>
  <button class="nav-item" onclick="show('p2',this)"><span class="icon">🎯</span>Tổng quan GTC TTS</button>
@@ -296,8 +294,6 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p53"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p54"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p55"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
-<div class="page" id="p48"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
-<div class="page" id="p49"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p51"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p52"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p50"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -7390,119 +7386,6 @@ async function sendTonLCToTelegram(silent){
  return {ok,err};
 }
 
-/* ===== p48/p49 — Báo Cáo Vận Hành 2 Bưu Cục (Đông Kinh · Bình Gia) — tách 2 trang (bắn khác giờ) ===== */
-const BCREP_NAMES=['(LSO) Đông Kinh','(LSO) Bình Gia'];
-function _bcPct(v){return v==null?'—':(Math.round(v*10)/10).toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';}
-function _bcN(v){return v==null?'—':(+v||0).toLocaleString('vi-VN');}
-let _bcCache=null;
-async function _bcLoad(force){
- if(_bcCache&&!force&&(Date.now()-_bcCache.t)<60000)return _bcCache;
- const r=await fetch('gtc_live.json?t='+Date.now()); const d=await r.json();
- let sheet=null,serr=null,gt=null;
- try{ const r2=await fetch('/api/bc-report-sheet?t='+Date.now()); const j=await r2.json(); if(j&&j.ok){sheet=j.bc; gt=j.gt||null;} else serr=(j&&j.error)||'lỗi API'; }catch(e){ serr=String(e&&e.message||e); }
- const rep=d.bcReport; const H=(rep&&rep.hourVN!=null)?rep.hourVN:new Date().getHours();
- _bcCache={t:Date.now(),d,rep,sheet,serr,gt,H}; return _bcCache;
-}
-function _bcHubs(rep){ const by={}; (rep.hubs||[]).forEach(h=>by[h.name]=h); return BCREP_NAMES.map(n=>by[n]).filter(Boolean); }
-function _bcMetaChip(rep,H){ const moc=H<14?'sáng (mốc ~10h)':'chiều (mốc ~15h)'; return `<span style="background:#ECFDF5;color:#166534;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700">🕒 Mốc ${moc} · đơn mới ${rep.moiMode==='0-12h'?'0-6h+6-12h':'0-6h'}</span>`; }
-// bảng cần giao (Total có NVPTTT | TTS không NVPTTT)
-function _bcTbl(hubs,S,isTts,gt){
- const TH='style="background:#1F3864;color:#fff;padding:7px 8px;font-size:12px;font-weight:700;white-space:normal;line-height:1.25;text-align:center;width:72px;border:1px solid #cfd6e4"';
- const THL='style="background:#1F3864;color:#fff;padding:7px 9px;font-size:12px;font-weight:700;white-space:normal;line-height:1.25;text-align:left;width:120px;border:1px solid #cfd6e4"';
- const tc='style="text-align:center;padding:7px 9px;font-size:13px;border:1px solid var(--border);white-space:nowrap"';
- const tl='style="text-align:left;padding:7px 9px;font-size:13px;border:1px solid var(--border);white-space:nowrap;font-weight:700"';
- let sum={canGiao:0,donMoi:0,donTon:0,daGan:0,chuaGan:0,ganChuaGiao:0}; let sumNA=false; let sumGCG=0, gcgNA=false; // true nếu có BC thiếu canGiao/daGan/donTon (API chuyến đi đang bị khoá reqsig) → không cộng dồn thành số giả
- let head=`<tr><th ${THL}>Tên Bưu Cục</th><th ${TH}>%GTC Ngày N-1</th><th ${TH}>Tổng đơn ngày N</th><th ${TH}>Tổng đơn mới ngày N</th><th ${TH}>Đơn tồn ngày N-1</th><th ${TH}>Tổng gán</th><th ${TH}>%Gán</th><th ${TH}>Tổng chưa gán</th><th ${TH}>Đã gán chưa giao xong</th>${isTts?'':'<th '+TH+'>SL NVPTTT / Định biên</th>'}</tr>`;
- let body='';
- hubs.forEach(h=>{ const o=isTts?h.tts:h; const s=S(h.name); const gtcN1=isTts?s.gtcN1Tts:s.gtcN1;
-  if(o.canGiao==null||o.daGan==null||o.donTon==null) sumNA=true; else { sum.canGiao+=o.canGiao; sum.daGan+=o.daGan; sum.donTon+=o.donTon; }
-  sum.donMoi+=o.donMoi||0;sum.chuaGan+=o.chuaGan||0; if(o.ganChuaGiao==null) gcgNA=true; else sumGCG+=o.ganChuaGiao;
-  const pctColor=o.pctGan==null?'var(--text-sub)':(o.pctGan>=95?'#15803D':'#DC2626');
-  body+=`<tr><td ${tl}>${h.name}</td><td ${tc} style="background:#FFF7ED;font-weight:700">${_bcPct(gtcN1)}</td><td ${tc} style="font-weight:700">${_bcN(o.canGiao)}</td><td ${tc}>${_bcN(o.donMoi)}</td><td ${tc}>${_bcN(o.donTon)}</td><td ${tc}>${_bcN(o.daGan)}</td><td ${tc} style="font-weight:700;color:${pctColor}">${_bcPct(o.pctGan)}</td><td ${tc} style="color:#DC2626;font-weight:700">${_bcN(o.chuaGan)}</td><td ${tc} style="font-weight:700">${_bcN(o.ganChuaGiao)}</td>${isTts?'':`<td ${tc} style="font-weight:700;white-space:normal;line-height:1.25;width:74px">${h.nvPhat==null?'—':h.nvPhat}NVPTTT/${h.dinhBien}NVPTTT</td>`}</tr>`;
- });
- const pg=sumNA?null:(sum.canGiao?Math.round(sum.daGan/sum.canGiao*1000)/10:null);
- const gtPctN1=gt?(isTts?gt.gtcN1Tts:gt.gtcN1):null;
- body+=`<tr style="background:#FFF7ED;font-weight:800"><td ${tl}>Grand Total</td><td ${tc} style="background:#FDEBD0">${_bcPct(gtPctN1)}</td><td ${tc}>${sumNA?'—':_bcN(sum.canGiao)}</td><td ${tc}>${_bcN(sum.donMoi)}</td><td ${tc}>${sumNA?'—':_bcN(sum.donTon)}</td><td ${tc}>${sumNA?'—':_bcN(sum.daGan)}</td><td ${tc}>${_bcPct(pg)}</td><td ${tc}>${_bcN(sum.chuaGan)}</td><td ${tc}>${gcgNA?'—':_bcN(sumGCG)}</td>${isTts?'':`<td ${tc}></td>`}</tr>`;
- return `<div class="table-wrap" style="overflow-x:auto"><table style="border-collapse:collapse;min-width:${isTts?640:760}px"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
-}
-// ===== BÁO CÁO 1 — p48 (2 bảng cần giao, bắn thành ẢNH) =====
-async function buildBcRep1Page(){
- const el=document.getElementById('p48'); if(!el)return;
- const render=async()=>{
-  el.innerHTML='<div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải Báo cáo 1…</div></div>';
-  let C; try{ C=await _bcLoad(true); }catch(e){ el.innerHTML='<div class="page-header"><div class="page-title">📋 Báo Cáo 1 — Cần giao</div></div><div class="analysis-box">Lỗi tải gtc_live.json: '+(e&&e.message||e)+'</div>'; return; }
-  const {rep,sheet,serr,gt,H}=C;
-  if(!rep||!rep.hubs||!rep.hubs.length||rep.err){ el.innerHTML='<div class="page-header"><div class="page-title">📋 Báo Cáo 1 — Cần giao</div></div><div class="analysis-box">Chưa có dữ liệu bcReport'+(rep&&rep.err?' ('+rep.err+')':'')+' — chờ quét (30 phút) hoặc bấm <b>Cập nhật dữ liệu</b>.</div>'; return; }
-  const S=n=>(sheet&&sheet[n])||{}; const hubs=_bcHubs(rep);
-  const tripNA=hubs.some(h=>h.tripBlocked);
-  el.innerHTML=`<div class="page-header"><div class="page-title">📋 Báo Cáo 1 — Các đơn cần phải giao</div>
-   <div class="page-meta"><span style="color:var(--text-sub);font-size:13px"><b>(LSO) Đông Kinh</b> · <b>(LSO) Bình Gia</b> — Total + TTS. Đơn mới: ${rep.moiMode==='0-12h'?'0-6h+6-12h (chiều)':'0-6h (sáng)'}.</span>${_bcMetaChip(rep,H)}
-   <button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="window._bcRep1Render&&window._bcRep1Render()">🔄 Tải lại</button>
-   <button class="tg-inpage-btn" onclick="sendBcRep1TG(this)">📤 Bắn Báo cáo 1 (bảng → @thangvohinh)</button>${serr?`<span style="color:#DC2626;font-size:12px">⚠️ Sheet lỗi: ${serr}</span>`:''}</div></div>
-   ${tripNA?'<div class="analysis-box" style="margin-bottom:12px">⚠️ GHN đang khoá chữ ký API chuyến đi (reqsig) — cột <b>Tổng gán / %Gán / Đơn tồn ngày N-1 / SL NVPTTT</b> tạm thời "không có dữ liệu" (—). Chưa gán, Đơn mới và <b>Đã gán chưa giao xong</b> (đơn đã vào chuyến nhưng chưa giao xong — số tồn hiện tại, <u>không phải</u> tổng gán trong ngày) vẫn cập nhật bình thường.</div>':''}
-   <div id="bcrep1Capture" style="background:#fff;padding:6px 4px">
-    <div style="font-weight:800;font-size:15px;color:var(--orange-dark);margin:6px 2px 7px">① Total các đơn cần phải giao</div>${_bcTbl(hubs,S,false,gt)}
-    <div style="font-weight:800;font-size:15px;color:var(--orange-dark);margin:16px 2px 7px">② Total các đơn TTS cần phải giao</div>${_bcTbl(hubs,S,true,gt)}
-   </div>`;
- };
- window._bcRep1Render=render; await render();
- if(window._bcR1Timer)clearInterval(window._bcR1Timer); window._bcR1Timer=setInterval(render,30*60*1000);
-}
-// ===== BÁO CÁO 2 — p49 (tồn đọng, bắn GỘP 2 BC thành 1 tin "AM Thắng báo cáo") =====
-function _bcRep2Summed(hubs,S,H){
- let a5=0,a5t=0,c48=0,c48t=0,lcg=0,lct=0,rs=0;
- hubs.forEach(h=>{const s=S(h.name),b=h.bc2;a5+=(+s.aging5||0);a5t+=(+s.aging5Tts||0);c48+=(+b.cg48||0);c48t+=(+b.cg48tts||0);lcg+=(+b.lcGiao36||0);lct+=(+b.lcTra36||0);rs+=(+b.returnShop48||0);});
- return `AM Thắng báo cáo mốc ${H}h\n`+
-  `• Aging toàn bộ các đơn hàng &gt; 5 ngày: <b>${_bcN(a5)} đơn</b>\n`+
-  `• Aging TTS &gt; 5 ngày: <b>${_bcN(a5t)} đơn</b>\n`+
-  `• 48h chưa gán toàn bộ đơn hàng: <b>${_bcN(c48)} đơn</b>\n`+
-  `• 48h TTS chưa gán: <b>${_bcN(c48t)} đơn</b>\n`+
-  `• LC giao &gt; 36h: <b>${_bcN(lcg)} đơn</b>\n`+
-  `• LC trả &gt; 36h: <b>${_bcN(lct)} đơn</b>\n`+
-  `• Hàng trả Shop &gt; 48h: <b>${_bcN(rs)} đơn</b>`;
-}
-async function buildBcRep2Page(){
- const el=document.getElementById('p49'); if(!el)return;
- const render=async()=>{
-  el.innerHTML='<div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải Báo cáo 2…</div></div>';
-  let C; try{ C=await _bcLoad(false); }catch(e){ el.innerHTML='<div class="page-header"><div class="page-title">📊 Báo Cáo 2 — Tồn đọng</div></div><div class="analysis-box">Lỗi tải: '+(e&&e.message||e)+'</div>'; return; }
-  const {rep,sheet,serr,H}=C;
-  if(!rep||!rep.hubs||!rep.hubs.length||rep.err){ el.innerHTML='<div class="page-header"><div class="page-title">📊 Báo Cáo 2 — Tồn đọng</div></div><div class="analysis-box">Chưa có dữ liệu bcReport — chờ quét hoặc bấm <b>Cập nhật dữ liệu</b>.</div>'; return; }
-  const S=n=>(sheet&&sheet[n])||{}; const hubs=_bcHubs(rep);
-  const row=(lbl,v)=>`<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border)"><span style="color:var(--text-sub);font-size:13px">${lbl}</span><b style="font-size:13.5px;color:${v>0?'#DC2626':'var(--text-main)'}">${_bcN(v)} đơn</b></div>`;
-  const bc2Block=(h)=>{ const s=S(h.name),b=h.bc2; return `<div class="card" style="flex:1;min-width:300px"><div style="font-weight:800;font-size:15px;color:#1F3864;margin-bottom:6px">📍 ${h.name} — mốc ${H}h</div>${row('Aging toàn bộ các đơn hàng > 5 ngày',s.aging5||0)}${row('Aging TTS > 5 ngày',s.aging5Tts||0)}${row('48h chưa gán toàn bộ đơn hàng',b.cg48)}${row('48h TTS chưa gán',b.cg48tts)}${row('LC giao > 36h',b.lcGiao36)}${row('LC trả > 36h',b.lcTra36)}${row('Hàng trả Shop > 48h',b.returnShop48)}</div>`; };
-  const summed=_bcRep2Summed(hubs,S,H);
-  el.innerHTML=`<div class="page-header"><div class="page-title">📊 Báo Cáo 2 — Tồn đọng (Aging / 48h / LC / Hàng trả Shop)</div>
-   <div class="page-meta"><span style="color:var(--text-sub);font-size:13px">Bắn Telegram sẽ <b>gộp tổng 2 Bưu Cục</b> thành 1 tin "AM Thắng báo cáo".</span>${_bcMetaChip(rep,H)}
-   <button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="window._bcRep2Render&&window._bcRep2Render()">🔄 Tải lại</button>
-   <button class="tg-inpage-btn" onclick="sendBcRep2TG(this)">📤 Bắn Báo cáo 2 (gộp → @thangvohinh)</button>${serr?`<span style="color:#DC2626;font-size:12px">⚠️ Sheet lỗi: ${serr}</span>`:''}</div></div>
-   <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:16px">${hubs.map(bc2Block).join('')}</div>
-   <div class="card" style="background:#F8FAFC;border:1px dashed var(--orange)"><div style="font-weight:800;color:var(--orange-dark);margin-bottom:6px">📤 Nội dung sẽ bắn Telegram (gộp 2 BC):</div><div style="font-size:13.5px;line-height:1.75">${summed.replace(/\n/g,'<br>')}</div></div>
-   ${serr?'<div class="analysis-box" style="margin-top:12px">⚠️ Aging lấy từ Sheet đang lỗi ('+serr+') — số realtime vẫn đúng.</div>':''}`;
- };
- window._bcRep2Render=render; await render();
- if(window._bcR2Timer)clearInterval(window._bcR2Timer); window._bcR2Timer=setInterval(render,30*60*1000);
-}
-async function sendBcRep1TG(btn){
- const C=_bcCache; if(!C||!C.rep){alert('Chưa có dữ liệu — mở trang và chờ tải.');return;}
- if(!confirm('Bắn Báo cáo 1 (bảng cần giao) lên Telegram @thangvohinh?'))return;
- if(btn){btn.dataset.t=btn.innerHTML;btn.disabled=true;btn.innerHTML='⏳ Đang bắn…';}
- try{ const blob=await _captureEl('bcrep1Capture',2,false); if(!blob)throw new Error('không chụp được bảng');
-  await _tgSendPhoto(GK_TG,null,blob,'📋 <b>BÁO CÁO 1 — CÁC ĐƠN CẦN PHẢI GIAO</b> — mốc '+C.H+'h\n(LSO) Đông Kinh · (LSO) Bình Gia');
-  alert('Đã bắn Báo cáo 1 (bảng) lên @thangvohinh ✓');
- }catch(e){ alert('Lỗi bắn TG: '+(e&&e.message||e)); }
- finally{ if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t||'📤 Bắn Báo cáo 1 (bảng → @thangvohinh)';} }
-}
-async function sendBcRep2TG(btn){
- const C=_bcCache; if(!C||!C.rep){alert('Chưa có dữ liệu — mở trang và chờ tải.');return;}
- if(!confirm('Bắn Báo cáo 2 (gộp 2 BC) lên Telegram @thangvohinh?'))return;
- if(btn){btn.dataset.t=btn.innerHTML;btn.disabled=true;btn.innerHTML='⏳ Đang bắn…';}
- try{ const S=n=>(C.sheet&&C.sheet[n])||{}; const hubs=_bcHubs(C.rep);
-  await _tgSend(GK_TG,null,_bcRep2Summed(hubs,S,C.H));
-  alert('Đã bắn Báo cáo 2 (gộp "AM Thắng báo cáo") lên @thangvohinh ✓');
- }catch(e){ alert('Lỗi bắn TG: '+(e&&e.message||e)); }
- finally{ if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t||'📤 Bắn Báo cáo 2 (gộp → @thangvohinh)';} }
-}
 /* ===== ĐƠN TTS CÒN HẠN GIAO (đại nhân bổ sung 26/11) — sheet "Đơn TTS còn hạn giao" (file ODRFAIL_SHEET_ID, gid 1471152378; Data team cập nhật ~1 giờ/lần) =====
    Mỗi dòng = 1 đơn TTS còn hạn giao tại thời điểm snapshot (cột run_datetime). "Nhóm hạn": 2_hom_nay (hết hạn trong ngày) · 3_con_2 · 4_con_3 · 5_con_gt3 · 0_hoan_hoac_khac (hoàn/khác — KHÔNG tính còn hạn).
    Đơn ĐÃ TRỄ HẠN: sheet KHÔNG chứa (giờ còn lại nhỏ nhất 14h) → chưa có nguồn, không ước tính. */
@@ -8350,9 +8233,6 @@ async function init(){
  buildPhatPhieuPage().catch(e=>console.warn('Phạt phiếu HGLT:',e&&e.message||e));
  // p60 — Kho Chuyển Tiếp Quảng Ninh + Lạng Sơn (gtc_live.json.kct, quét 30' cùng hàng mới)
  buildKCTPage().catch(e=>console.warn('Kho Chuyển Tiếp:',e&&e.message||e));
- // p48/p49 — Báo Cáo 1 (cần giao) + Báo Cáo 2 (tồn đọng) ĐK·BG (realtime bcReport + sheet /api/bc-report-sheet)
- buildBcRep1Page().catch(e=>console.warn("BC Report 1:",e&&e.message||e));
- buildBcRep2Page().catch(e=>console.warn("BC Report 2:",e&&e.message||e));
  // p46 — Thu nhập NV (sheet Luong_NVBC, cần _CC_BCAM để map AM)
  buildThuNhapPage().catch(e=>console.warn('Thu nhập NV:',e&&e.message||e));
  // p61 — Lương hoa hồng NV (sheet HH_NV, cần _CC_BCAM để map AM)
