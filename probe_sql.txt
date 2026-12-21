@@ -1,2 +1,8 @@
-DESCRIBE sr_iceberg.ops.dtm_ops_backlog_order
-SHOW TABLES IN sr_iceberg.ops
+SHOW TABLES FROM sr_clean LIKE '%order%'
+SHOW TABLES FROM sr_clean LIKE '%log%'
+SHOW TABLES FROM sr_clean LIKE '%track%'
+SHOW TABLES FROM sr_clean LIKE '%scan%'
+SHOW TABLES FROM sr_clean LIKE '%event%'
+SHOW TABLES FROM sr_clean LIKE '%status%'
+SHOW TABLES FROM sr_clean LIKE '%action%'
+SHOW TABLES FROM sr_clean LIKE '%lastmile%'
