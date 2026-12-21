@@ -13,7 +13,7 @@ const BASE = 'https://nhanh-api.ghn.vn';
 const ROOT = path.join(__dirname, '..');
 const DATA_TOKEN = (process.env.DATA_API_TOKEN || '').trim();
 const DATA_BASE = (process.env.DATA_API_BASE || 'https://data-api-provider.ghn.vn').replace(/\/+$/, '');
-const HUBS = [{ id: '23157000', name: '(QNI) Vân Đồn 1' }, { id: '23157001', name: '(QNI) Cô Tô 1' }];
+const HUBS = [{ id: '23157000', name: '(QNI) Vân Đồn 1' }, { id: '23157001', name: '(QNI) Cô Tô 1' }, { id: '20857000', name: '(LSO) Hữu Lũng' }];   // Hữu Lũng thêm 21/12 → nhóm riêng "Bưu Cục Hữu Lũng - Lạng Sơn" (-5327270728)
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // ----- giờ VN (UTC+7) -----
@@ -123,7 +123,7 @@ async function loadBacklogSnapshot() {
   if (!DATA_TOKEN) throw new Error('chưa có DATA_API_TOKEN');
   const ids = HUBS.map(h => String(+h.id)).join(',');
   const rows = await dataApiQuery(`SELECT location_id, backlog_type, action, aging_h, CAST(anchor_time AS VARCHAR) AS anchor_time, CAST(snapshot_time AS VARCHAR) AS snapshot_time FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (${ids})`);
-  if (!rows.length) throw new Error('bảng dtm_ops_backlog_order trả 0 dòng cho 2 BC (chưa có ảnh chụp?)');
+  if (!rows.length) throw new Error('bảng dtm_ops_backlog_order trả 0 dòng cho các BC (chưa có ảnh chụp?)');
   const byHub = {}; let at = '';
   rows.forEach(r => { const k = String(r.location_id); (byHub[k] = byHub[k] || []).push(r); if (String(r.snapshot_time) > at) at = String(r.snapshot_time); });
   return { at, byHub };
@@ -168,7 +168,7 @@ async function loadTenure() {
   }
   const tenure = await loadTenure();
 
-  // 2) tồn kho từ Data API (1 truy vấn cho cả 2 BC) rồi từng BC: chưa gán + backlog
+  // 2) tồn kho từ Data API (1 truy vấn cho cả 3 BC) rồi từng BC: chưa gán + backlog
   let BL_ERR = '';
   try { BL = await loadBacklogSnapshot(); doc.backlogAt = BL.at; console.log('[bc2] backlog Data API OK — ảnh chụp ' + BL.at); } catch (e) { BL = null; BL_ERR = String(e && e.message || e).slice(0, 160); doc.errs.push('Tồn kho Data API: ' + BL_ERR); console.error('[bc2] Tồn kho Data API LOI: ' + BL_ERR); }
   for (const h of HUBS) {

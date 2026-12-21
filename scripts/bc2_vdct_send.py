@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # bc2_vdct_send.py — dựng 3 ảnh bảng (năng suất nhân sự Vân Đồn 1 · năng suất nhân sự Cô Tô 1 · backlog LC giao/LC trả/trả Shop theo mốc giờ)
 # từ bc2_vdct_data.json (do scripts/bc2_vdct.js quét realtime) rồi bắn vào nhóm "AM Hưởng - Thảo luận - vận hành - BC Vân đồn-Cô Tô".
-# Đại nhân đặt 08/12/2026: bắn 9h · 12h · 15h · 18h · 21h · 23h30 hàng ngày.
+# (21/12: thêm nhóm Hữu Lũng — GROUPS) Đại nhân đặt 08/12/2026: bắn 9h · 12h · 15h · 18h · 21h · 23h30 hàng ngày.
 # Dùng:  python3 scripts/bc2_vdct_send.py            → theo luật khung giờ (xem dưới)
 #        python3 scripts/bc2_vdct_send.py --dry DIR  → chỉ dựng ảnh vào DIR, KHÔNG gửi
 # Luật gửi: chạy (schedule/workflow_dispatch) TRONG 50' kể từ 1 mốc → bắn NHÓM + đánh dấu đã bắn mốc đó (data_bc2/NGÀY.json, chống bắn trùng);
@@ -12,7 +12,13 @@ import json, os, sys, io, re, time, datetime, uuid, html as H, urllib.request, u
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TG_TOKEN = os.environ.get('TG_TOKEN') or '7471088067:AAGje2KrjUTzlkIiU05h1bm21IUkB0J2J0s'
 TG_GROUP = -1005905800241        # nhóm "AM Hưởng - Thảo luận - vận hành - BC Vân đồn-cô tô" — đã nâng cấp thành SUPERGROUP 09/12 (id cũ -5462665350 báo migrate_to_chat_id)
+TG_HL = -5327270728               # nhóm "Bưu Cục Hữu Lũng - Lạng Sơn" (đại nhân thêm bot 21/12) — nhóm thường; nếu lên SUPERGROUP Telegram trả migrate_to_chat_id → tg_send_group tự đổi id + báo @thangvohinh
 TG_ADMIN = 1747498029             # @thangvohinh
+# Mỗi nhóm = 1 bộ ảnh riêng (nhân sự từng BC + backlog các BC của nhóm). key: mã nhóm (dùng đánh dấu mốc đã bắn, chống bắn trùng riêng từng nhóm)
+GROUPS = [
+    {'key': '',   'chat': TG_GROUP, 'hubs': ['23157000', '23157001'], 'title': 'VÂN ĐỒN 1 · CÔ TÔ 1', 'long': 'VÂN ĐỒN 1 + CÔ TÔ 1'},
+    {'key': 'HL', 'chat': TG_HL,    'hubs': ['20857000'],             'title': 'HỮU LŨNG',            'long': 'HỮU LŨNG'},
+]
 EVENT = os.environ.get('GITHUB_EVENT_NAME', '')
 DRY = '--dry' in sys.argv
 OUT = sys.argv[sys.argv.index('--dry') + 1] if DRY and len(sys.argv) > sys.argv.index('--dry') + 1 else os.path.join(ROOT, 'out_bc2')
@@ -28,16 +34,22 @@ FORCE = os.environ.get('TG_CHAT')
 if EVENT == 'schedule' and SLOT is None and not DRY and not FORCE:
     print(f'[bc2] lịch GitHub chạy TRỄ quá khung các mốc (bây giờ {_n:%H:%M}) → bỏ qua, không bắn.'); sys.exit(0)
 GROUP_MODE = (not DRY) and (bool(FORCE) or (EVENT in ('schedule', 'workflow_dispatch') and SLOT is not None))
-CHAT = int(FORCE) if FORCE else (TG_GROUP if GROUP_MODE else TG_ADMIN)
 STATE = os.path.join(ROOT, 'data_bc2', SLOT_DAY.strftime('%Y-%m-%d') + '.json')
-if GROUP_MODE and not FORCE:
-    try: _st = json.load(open(STATE, encoding='utf-8'))
-    except Exception: _st = {}
-    if SLOT_KEY in (_st.get('slots') or {}):
-        print(f'[bc2] mốc {SLOT_KEY} ngày {SLOT_DAY:%Y-%m-%d} ĐÃ bắn rồi → không bắn lần 2.'); sys.exit(0)
+def chat_of(G): return int(FORCE) if FORCE else (G['chat'] if GROUP_MODE else TG_ADMIN)
+def slot_k(G): return (G['key'] + '-' if G['key'] else '') + (SLOT_KEY or '')   # nhóm Vân Đồn–Cô Tô giữ khoá cũ '09:00'; nhóm Hữu Lũng 'HL-09:00'
+try: _st0 = json.load(open(STATE, encoding='utf-8'))
+except Exception: _st0 = {}
+TODO = []
+for _G in GROUPS:
+    if GROUP_MODE and not FORCE and slot_k(_G) in (_st0.get('slots') or {}):
+        print(f'[bc2] nhóm {_G["title"]}: mốc {SLOT_KEY} ngày {SLOT_DAY:%Y-%m-%d} ĐÃ bắn rồi → bỏ qua.')
+    else: TODO.append(_G)
+if not TODO: sys.exit(0)
 
-doc = json.load(open(os.path.join(ROOT, 'bc2_vdct_data.json'), encoding='utf-8'))
-HUBS = doc['hubs']
+doc = json.load(open(os.environ.get('BC2_DATA') or os.path.join(ROOT, 'bc2_vdct_data.json'), encoding='utf-8'))
+ALL_HUBS = doc['hubs']
+HUBS = ALL_HUBS      # đặt lại theo từng nhóm trong vòng lặp cuối file
+G = GROUPS[0]
 
 def tg(method, fields, files=None):
     if 'caption' in fields or 'text' in fields: fields = {**fields, 'parse_mode': 'HTML', 'disable_web_page_preview': 'true'}
@@ -57,14 +69,6 @@ def tg(method, fields, files=None):
             raise RuntimeError(f'Telegram {method} HTTP {e.code}: {t[:200]}')
         except (TimeoutError, OSError, urllib.error.URLError) as e: last = repr(e)[:120]; time.sleep(3 * (k + 1))
     raise RuntimeError(f'Telegram {method} thất bại: {last}')
-
-# ---------- kiểm tra dữ liệu trước khi bắn NHÓM: không có số liệu thật thì chỉ báo @thangvohinh, KHÔNG bắn bảng rỗng/giả ----------
-no_drv = [h['name'] for h in HUBS if not h.get('drivers')]
-if len(no_drv) == len(HUBS):
-    msg = 'BÁO CÁO VÂN ĐỒN 1 + CÔ TÔ 1 mốc ' + (SLOT_KEY or 'chạy thử') + ' KHÔNG BẮN ĐƯỢC: không lấy được số liệu nhân sự của cả 2 Bưu Cục.\nLỗi: ' + '; '.join(doc.get('errs') or ['không rõ'])
-    print(msg)
-    if not DRY: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(msg)})
-    sys.exit(3)
 
 # ---------- định dạng ----------
 def vn(n): return f'{int(round(n)):,}'.replace(',', '.')
@@ -183,63 +187,93 @@ def tbl_backlog():
             agg[k] = [a + v for a, v in zip(agg[k], arr)]
             rows.append(f'<tr><td></td><td class="l">{nm}</td>' + ''.join(bcell(i, v) for i, v in enumerate(arr)) + f'<td><b>{vn(s)}</b></td></tr>')
         rows.append(f'<tr class="sub"><td></td><td class="l">Tổng tồn {H.escape(short_name(h["name"]))}</td>' + ''.join('<td></td>' for _ in BK_COLS) + f'<td>{vn(tot_b)}</td></tr>')
-    if all(h.get('backlog') for h in HUBS):
-        rows.append(f'<tr class="grp"><td colspan="{NB + 3}">TỔNG 2 BƯU CỤC</td></tr>'); grand = 0
+    if len(HUBS) > 1 and all(h.get('backlog') for h in HUBS):
+        rows.append(f'<tr class="grp"><td colspan="{NB + 3}">TỔNG {len(HUBS)} BƯU CỤC</td></tr>'); grand = 0
         for k, key, nm in BK_KINDS:
             a = agg[k]; s = sum(a); grand += s
             rows.append(f'<tr class="tot"><td></td><td class="l">{nm}</td>' + ''.join(bcell(i, v) for i, v in enumerate(a)) + f'<td>{vn(s)}</td></tr>')
-        rows.append('<tr class="tot"><td></td><td class="l">TỔNG BACKLOG 2 BC</td>' + ''.join('<td></td>' for _ in BK_COLS) + f'<td>{vn(grand)}</td></tr>')
-    inner = (f'<div class="ttl">BACKLOG LUÂN CHUYỂN · LẤY · TRẢ SHOP — VÂN ĐỒN 1 · CÔ TÔ 1</div>'
+        rows.append(f'<tr class="tot"><td></td><td class="l">TỔNG BACKLOG {len(HUBS)} BC</td>' + ''.join('<td></td>' for _ in BK_COLS) + f'<td>{vn(grand)}</td></tr>')
+    inner = (f'<div class="ttl">BACKLOG LUÂN CHUYỂN · LẤY · TRẢ SHOP — {G["title"]}</div>'
              f'<div class="sub">Tồn theo mốc giờ (từ 0-6h trở lên) · {slot_txt} · cập nhật {stamp}</div>'
              '<table><thead><tr><th style="width:26px"></th><th style="width:210px">Loại tồn</th>' + ''.join(f'<th>{c}</th>' for c in BK_COLS) + '<th>Tổng</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'
              '<div class="note">Luân chuyển giao / trả: đơn đang tồn tại BC (cộng cả 3 kiểu đóng kiện). Hàng lấy tồn và hàng trả Shop: cộng cả 3 trạng thái chuyến (chưa có / đã có / đang có chuyến). Đơn vị: đơn.<br>'
              'Màu ô: cam = mốc 96-120h · đỏ = từ 120h trở lên. Nguồn: Data API (bảng tồn kho ops.dtm_ops_backlog_order), ảnh chụp lúc ' + str(doc.get('backlogAt') or 'chưa rõ') + '.</div>')
     return page(inner.replace('width:1060px', 'width:1060px'))
 
-# ---------- dựng ảnh bằng Playwright ----------
-PAGES = [(f'bc2_nhansu_{h["id"]}.png', tbl_nhansu(h)) for h in HUBS if h.get('drivers')] + [('bc2_backlog.png', tbl_backlog())]
-IMGS = []
+
+# ---------- chạy từng nhóm ----------
 from playwright.sync_api import sync_playwright
-with sync_playwright() as pw:
-    try: br = pw.chromium.launch(channel='chrome')
-    except Exception: br = pw.chromium.launch()
-    for fn, html in PAGES:
-        pg = br.new_page(viewport={'width': 1240, 'height': 900}, device_scale_factor=2)
-        pg.set_content(html, wait_until='networkidle'); pg.evaluate('document.fonts && document.fonts.ready'); pg.wait_for_timeout(600)
-        pth = os.path.join(OUT, fn); pg.query_selector('#card').screenshot(path=pth); IMGS.append(pth); pg.close()
-    br.close()
-print('[bc2] đã dựng', len(IMGS), 'ảnh →', OUT)
+def run_group(G_):
+    global G, HUBS
+    G = G_; HUBS = [h for h in ALL_HUBS if h['id'] in G['hubs']]
+    # kiểm tra dữ liệu trước khi bắn NHÓM: không có số liệu thật thì chỉ báo @thangvohinh, KHÔNG bắn bảng rỗng/giả
+    if not HUBS or all(not h.get('drivers') for h in HUBS):
+        msg = f'BÁO CÁO {G["long"]} mốc ' + (SLOT_KEY or 'chạy thử') + ' KHÔNG BẮN ĐƯỢC: không lấy được số liệu nhân sự của Bưu Cục.\nLỗi: ' + '; '.join(doc.get('errs') or ['không rõ'])
+        print(msg)
+        if not DRY: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(msg)})
+        return 3
+    IMGS = []
+    # ---------- dựng ảnh bằng Playwright ----------
+    PAGES = [(f'bc2_nhansu_{h["id"]}.png', tbl_nhansu(h)) for h in HUBS if h.get('drivers')] + [(f'bc2_backlog{G["key"]}.png', tbl_backlog())]
+    with sync_playwright() as pw:
+        try: br = pw.chromium.launch(channel='chrome')
+        except Exception: br = pw.chromium.launch()
+        for fn, html in PAGES:
+            pg = br.new_page(viewport={'width': 1240, 'height': 900}, device_scale_factor=2)
+            pg.set_content(html, wait_until='networkidle'); pg.evaluate('document.fonts && document.fonts.ready'); pg.wait_for_timeout(600)
+            pth = os.path.join(OUT, fn); pg.query_selector('#card').screenshot(path=pth); IMGS.append(pth); pg.close()
+        br.close()
+    print('[bc2] đã dựng', len(IMGS), 'ảnh →', OUT)
 
-# ---------- chú thích ----------
-def hub_line(h):
-    d = h.get('drivers')
-    if not d: return f'{H.escape(short_name(h["name"]))}: không có dữ liệu nhân sự'
-    c = calc(h); gt = sum(x['gtc'] for x in d); nm = H.escape(short_name(h['name']))
-    if c['chua'] is None: return f'{nm}: GTC {vn(gt)} đơn · đã gán {vn(c["sg"])} đơn · chưa có số đơn chưa gán'
-    tag = ' (cố định từ 15h)' if c['mode'] == 'freeze' else ''
-    return f'{nm}: cần giao {vn(c["can"])} đơn{tag} (gán {vn(c["sg"])} + chưa gán {vn(c["chua"])}) · GTC {vn(gt)} đơn · %GTC Total {pcs(pc(gt, c["can"]))}'
-HEAD = f'<b>VẬN HÀNH BC VÂN ĐỒN 1 + CÔ TÔ 1 — {slot_txt.upper()}</b>\nCập nhật {stamp}' + ('' if GROUP_MODE else '\n[CHẠY THỬ — chỉ gửi riêng đại nhân]')
-# mỗi ảnh nhân sự kèm 1 dòng tên BC; ảnh backlog kèm tiêu đề
-CAPS = []
-for i, (fn, _) in enumerate(PAGES):
-    if fn.endswith('backlog.png'): CAPS.append('<b>Backlog luân chuyển giao · luân chuyển trả · hàng lấy · hàng trả Shop</b> — theo từng mốc giờ (từ 0-6h)')
-    elif i == 0: CAPS.append(HEAD + '\n\n' + '\n'.join('- ' + hub_line(h) for h in HUBS))
-    else: CAPS.append('')
-if DRY: print('DRY — không gửi'); [print(re.sub(r'<[^>]+>', '', c) + '\n-----') for c in CAPS]; sys.exit(0)
+    # ---------- chú thích ----------
+    def hub_line(h):
+        d = h.get('drivers')
+        if not d: return f'{H.escape(short_name(h["name"]))}: không có dữ liệu nhân sự'
+        c = calc(h); gt = sum(x['gtc'] for x in d); nm = H.escape(short_name(h['name']))
+        if c['chua'] is None: return f'{nm}: GTC {vn(gt)} đơn · đã gán {vn(c["sg"])} đơn · chưa có số đơn chưa gán'
+        tag = ' (cố định từ 15h)' if c['mode'] == 'freeze' else ''
+        return f'{nm}: cần giao {vn(c["can"])} đơn{tag} (gán {vn(c["sg"])} + chưa gán {vn(c["chua"])}) · GTC {vn(gt)} đơn · %GTC Total {pcs(pc(gt, c["can"]))}'
+    HEAD = f'<b>VẬN HÀNH BC {G["long"]} — {slot_txt.upper()}</b>\nCập nhật {stamp}' + ('' if GROUP_MODE else '\n[CHẠY THỬ — chỉ gửi riêng đại nhân]')
+    # mỗi ảnh nhân sự kèm 1 dòng tên BC; ảnh backlog kèm tiêu đề
+    CAPS = []
+    for i, (fn, _) in enumerate(PAGES):
+        if fn.startswith('bc2_backlog'): CAPS.append('<b>Backlog luân chuyển giao · luân chuyển trả · hàng lấy · hàng trả Shop</b> — theo từng mốc giờ (từ 0-6h)')
+        elif i == 0: CAPS.append(HEAD + '\n\n' + '\n'.join('- ' + hub_line(h) for h in HUBS))
+        else: CAPS.append('')
+    if DRY: print('DRY — không gửi'); [print(re.sub(r'<[^>]+>', '', c) + '\n-----') for c in CAPS]; return 0
 
-sent = []
-for (fn, _), cap in zip(PAGES, CAPS):
-    pth = os.path.join(OUT, fn)
-    f = {'chat_id': CHAT}
-    if cap: f['caption'] = cap[:1020]
-    sent.append(bool(tg('sendPhoto', f, {'photo': (fn, open(pth, 'rb').read(), 'image/png')}).get('ok')))
-    time.sleep(1.2)
-print('[bc2] đã gửi', sent, '→ chat', CHAT)
-if GROUP_MODE and not FORCE and sent and all(sent):
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    try: st = json.load(open(STATE, encoding='utf-8'))
-    except Exception: st = {}
-    st.setdefault('slots', {})[SLOT_KEY] = datetime.datetime.utcnow().isoformat() + 'Z'
-    for _k, _v in NEW_FROZEN.items(): st.setdefault('frozen', {}).setdefault(_k, _v)   # chốt tổng cần giao mốc 15h (chỉ ghi lần đầu trong ngày)
-    json.dump(st, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
-if not all(sent): sys.exit(4)
+    sent = []
+    chat = chat_of(G)
+    for (fn, _), cap in zip(PAGES, CAPS):
+        pth = os.path.join(OUT, fn)
+        f = {'chat_id': chat}
+        if cap: f['caption'] = cap[:1020]
+        try: r = tg('sendPhoto', f, {'photo': (fn, open(pth, 'rb').read(), 'image/png')})
+        except RuntimeError as e:
+            m = re.search(r'migrate_to_chat_id"?\s*:\s*(-?\d+)', str(e))
+            if not m: raise
+            chat = int(m.group(1)); f['chat_id'] = chat      # nhóm vừa nâng cấp supergroup → gửi lại bằng id mới + báo @thangvohinh sửa hằng số
+            tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(f'Nhóm {G["title"]} đã nâng cấp supergroup: id mới {chat} — cần sửa hằng số trong scripts/bc2_vdct_send.py')})
+            r = tg('sendPhoto', f, {'photo': (fn, open(pth, 'rb').read(), 'image/png')})
+        sent.append(bool(r.get('ok')))
+        time.sleep(1.2)
+    print('[bc2] nhóm', G['title'], 'đã gửi', sent, '→ chat', chat)
+
+    if GROUP_MODE and not FORCE and sent and all(sent):
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        try: st = json.load(open(STATE, encoding='utf-8'))
+        except Exception: st = {}
+        st.setdefault('slots', {})[slot_k(G)] = datetime.datetime.utcnow().isoformat() + 'Z'
+        for _k, _v in NEW_FROZEN.items():   # chốt tổng cần giao mốc 15h (chỉ ghi lần đầu trong ngày) — chỉ BC của nhóm này
+            if _k in G['hubs']: st.setdefault('frozen', {}).setdefault(_k, _v)
+        json.dump(st, open(STATE, 'w', encoding='utf-8'), ensure_ascii=False)
+    return 0 if all(sent) else 4
+
+EXIT = 0
+for _G in TODO:
+    try: EXIT = EXIT or run_group(_G)
+    except Exception as e:      # 1 nhóm lỗi không được chặn nhóm còn lại
+        print('[bc2] nhóm', _G['title'], 'LỖI:', repr(e)[:300]); EXIT = EXIT or 4
+        try: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(f'Báo cáo nhóm {_G["title"]} mốc {SLOT_KEY or "chạy thử"} LỖI: {repr(e)[:200]}')})
+        except Exception: pass
+sys.exit(EXIT)
