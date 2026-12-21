@@ -209,19 +209,7 @@ def tbl_backlog():
     return page(inner.replace('width:1060px', 'width:1060px'))
 
 
-# ---------- chạy từng nhóm ----------
-from playwright.sync_api import sync_playwright
-def run_group(G_):
-    global G, HUBS
-    G = G_; HUBS = [h for h in ALL_HUBS if h['id'] in G['hubs']]
-    # kiểm tra dữ liệu trước khi bắn NHÓM: không có số liệu thật thì chỉ báo @thangvohinh, KHÔNG bắn bảng rỗng/giả
-    if not HUBS or all(not h.get('drivers') for h in HUBS):
-        msg = f'BÁO CÁO {G["long"]} mốc ' + (SLOT_KEY or 'chạy thử') + ' KHÔNG BẮN ĐƯỢC: không lấy được số liệu nhân sự của Bưu Cục.\nLỗi: ' + '; '.join(doc.get('errs') or ['không rõ'])
-        print(msg)
-        if not DRY: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(msg)})
-        return 3
-    IMGS = []
-    # ---------- file Excel MÃ ĐƠN tồn từ mốc 12-24h trở lên (LC giao · LC trả · Trả Shop) — đính kèm mỗi lần bắn (đại nhân đặt 21/12) ----------
+# ---------- file Excel MÃ ĐƠN tồn từ mốc 12-24h trở lên (LC giao · LC trả · Trả Shop) — đính kèm mỗi lần bắn (đại nhân đặt 21/12) ----------
 ORD_KINDS = [('lcGiao', 'LC giao', 'Luân chuyển giao'), ('lcTra', 'LC trả', 'Luân chuyển trả'), ('traShop', 'Trả Shop', 'Hàng trả Shop')]
 def bk_lbl(h):
     for lo, hi, lb in [(12, 24, '12-24h'), (24, 36, '24-36h'), (36, 48, '36-48h'), (48, 72, '48-72h'), (72, 96, '72-96h'), (96, 120, '96-120h'), (120, 192, '120-192h')]:
@@ -264,7 +252,19 @@ def make_xlsx(hubs, path):
         ws.freeze_panes = 'A2'; ws.auto_filter.ref = f'A1:H{max(2, len(rows) + 1)}'
     wb.save(path); return total, mism
 
-# ---------- dựng ảnh bằng Playwright ----------
+# ---------- chạy từng nhóm ----------
+from playwright.sync_api import sync_playwright
+def run_group(G_):
+    global G, HUBS
+    G = G_; HUBS = [h for h in ALL_HUBS if h['id'] in G['hubs']]
+    # kiểm tra dữ liệu trước khi bắn NHÓM: không có số liệu thật thì chỉ báo @thangvohinh, KHÔNG bắn bảng rỗng/giả
+    if not HUBS or all(not h.get('drivers') for h in HUBS):
+        msg = f'BÁO CÁO {G["long"]} mốc ' + (SLOT_KEY or 'chạy thử') + ' KHÔNG BẮN ĐƯỢC: không lấy được số liệu nhân sự của Bưu Cục.\nLỗi: ' + '; '.join(doc.get('errs') or ['không rõ'])
+        print(msg)
+        if not DRY: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(msg)})
+        return 3
+    IMGS = []
+    # ---------- dựng ảnh bằng Playwright ----------
     PAGES = [(f'bc2_nhansu_{h["id"]}.png', tbl_nhansu(h)) for h in HUBS if h.get('drivers')] + [(f'bc2_backlog{G["key"]}.png', tbl_backlog())]
     with sync_playwright() as pw:
         try: br = pw.chromium.launch(channel='chrome')
