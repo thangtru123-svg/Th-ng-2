@@ -1,0 +1,2 @@
+DESCRIBE sr_iceberg.ops.dtm_ops_backlog_order
+SHOW TABLES IN sr_iceberg.ops
