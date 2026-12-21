@@ -1,8 +1,0 @@
-SHOW TABLES FROM sr_clean LIKE '%order%'
-SHOW TABLES FROM sr_clean LIKE '%log%'
-SHOW TABLES FROM sr_clean LIKE '%track%'
-SHOW TABLES FROM sr_clean LIKE '%scan%'
-SHOW TABLES FROM sr_clean LIKE '%event%'
-SHOW TABLES FROM sr_clean LIKE '%status%'
-SHOW TABLES FROM sr_clean LIKE '%action%'
-SHOW TABLES FROM sr_clean LIKE '%lastmile%'
