@@ -1,13 +1,13 @@
-// GET /api/nv-thamnien — trả Thâm niên (cột E "G03:Trên 3 năm" của sheet Luong_NVBC) của nhân viên 2 Bưu Cục
-// Vân Đồn 1 (23157000) + Cô Tô 1 (23157001), để job GitHub Actions bắn báo cáo vào nhóm ghép theo ID nhân viên.
+// GET /api/nv-thamnien — trả Thâm niên (cột E "G03:Trên 3 năm" của sheet Luong_NVBC) của nhân viên 3 Bưu Cục
+// Vân Đồn 1 (23157000) + Cô Tô 1 (23157001) + Hữu Lũng (20857000), để job GitHub Actions bắn báo cáo vào nhóm ghép theo ID nhân viên.
 // Job Actions không đăng nhập Google được → đọc hộ bằng refresh token tài khoản @ghn của chủ (giống /api/bc-report-sheet).
 // CHỈ trả {id: nhãn thâm niên} (nhãn khoảng thô như "G02:Trên 6 tháng - 3 năm"), KHÔNG trả tên/lương/số đơn;
-// KHÔNG nhận tham số → không dùng làm proxy đọc sheet tuỳ ý. Chỉ 2 hub cố định bên dưới.
+// KHÔNG nhận tham số → không dùng làm proxy đọc sheet tuỳ ý. Chỉ 3 hub cố định bên dưới.
 const CLIENT_ID = process.env.GOOGLE_OAUTH_CLIENT_ID;
 const CLIENT_SECRET = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
 const REFRESH_TOKEN = process.env.GOOGLE_REFRESH_TOKEN;
 const SHEET_VOL_ID = '1BsqjKaWRHSq8RaiQ0AD-cGBU3jsF-fu0fEwqHmt6gu4';   // file chứa tab Luong_NVBC (gid 1037136548)
-const HUB_CODES = ['23157000', '23157001'];                          // Vân Đồn 1 · Cô Tô 1
+const HUB_CODES = ['23157000', '23157001', '20857000'];              // Vân Đồn 1 · Cô Tô 1 · Hữu Lũng (thêm 21/12)
 
 let _owner = { token: null, exp: 0 };
 async function ownerToken() {
