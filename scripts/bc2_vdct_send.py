@@ -33,7 +33,12 @@ SLOT_KEY = f'{SLOT[0]:02d}:{SLOT[1]:02d}' if SLOT else None
 FORCE = os.environ.get('TG_CHAT')
 if EVENT == 'schedule' and SLOT is None and not DRY and not FORCE:
     print(f'[bc2] lịch GitHub chạy TRỄ quá khung các mốc (bây giờ {_n:%H:%M}) → bỏ qua, không bắn.'); sys.exit(0)
-GROUP_MODE = (not DRY) and (bool(FORCE) or (EVENT in ('schedule', 'workflow_dispatch') and SLOT is not None))
+# Bắn BỔ SUNG ngoài mốc (đại nhân ra lệnh): file data_bc2/manual.json {"groups": ["HL"]} (đẩy lên repo rồi dispatch workflow) → bắn thẳng vào nhóm liệt kê,
+# KHÔNG đánh dấu mốc / KHÔNG chốt 15h (mốc chính thức sau đó vẫn bắn bình thường); chạy xong file bị xoá (workflow commit data_bc2) để không bắn lặp.
+MANUAL_FILE = os.path.join(ROOT, 'data_bc2', 'manual.json')
+try: MANUAL = json.load(open(MANUAL_FILE, encoding='utf-8')) if (os.path.exists(MANUAL_FILE) and not DRY) else None
+except Exception: MANUAL = None
+GROUP_MODE = (not DRY) and (bool(FORCE) or bool(MANUAL) or (EVENT in ('schedule', 'workflow_dispatch') and SLOT is not None))
 STATE = os.path.join(ROOT, 'data_bc2', SLOT_DAY.strftime('%Y-%m-%d') + '.json')
 def chat_of(G): return int(FORCE) if FORCE else (G['chat'] if GROUP_MODE else TG_ADMIN)
 def slot_k(G): return (G['key'] + '-' if G['key'] else '') + (SLOT_KEY or '')   # nhóm Vân Đồn–Cô Tô giữ khoá cũ '09:00'; nhóm Hữu Lũng 'HL-09:00'
@@ -41,6 +46,9 @@ try: _st0 = json.load(open(STATE, encoding='utf-8'))
 except Exception: _st0 = {}
 TODO = []
 for _G in GROUPS:
+    if MANUAL:
+        if _G['key'] in (MANUAL.get('groups') or []): TODO.append(_G)
+        continue
     if GROUP_MODE and not FORCE and slot_k(_G) in (_st0.get('slots') or {}):
         print(f'[bc2] nhóm {_G["title"]}: mốc {SLOT_KEY} ngày {SLOT_DAY:%Y-%m-%d} ĐÃ bắn rồi → bỏ qua.')
     else: TODO.append(_G)
@@ -80,7 +88,7 @@ def tn_lbl(s):
     return s.split(':', 1)[1].strip() if ':' in s else s
 def short_name(n): return re.sub(r'^\(\w+\)\s*', '', n)
 stamp = f"{doc['hourVN']:02d}:{doc['minuteVN']:02d} {doc['day'][8:10]}/{doc['day'][5:7]}/{doc['day'][0:4]}"
-slot_txt = (f"mốc {SLOT[0]}h" + ('30' if SLOT[1] else '')) if SLOT else 'chạy thử'
+slot_txt = (f"mốc {SLOT[0]}h" + ('30' if SLOT[1] else '')) if SLOT else ('bắn bổ sung' if MANUAL else 'chạy thử')
 
 CSS = """
 *{box-sizing:border-box} body{margin:0;background:#fff;font-family:'Be Vietnam Pro','Inter','Segoe UI',Roboto,'DejaVu Sans',Arial,sans-serif;color:#111}
@@ -259,7 +267,7 @@ def run_group(G_):
         time.sleep(1.2)
     print('[bc2] nhóm', G['title'], 'đã gửi', sent, '→ chat', chat)
 
-    if GROUP_MODE and not FORCE and sent and all(sent):
+    if GROUP_MODE and not FORCE and not MANUAL and sent and all(sent):
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         try: st = json.load(open(STATE, encoding='utf-8'))
         except Exception: st = {}
@@ -276,4 +284,7 @@ for _G in TODO:
         print('[bc2] nhóm', _G['title'], 'LỖI:', repr(e)[:300]); EXIT = EXIT or 4
         try: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(f'Báo cáo nhóm {_G["title"]} mốc {SLOT_KEY or "chạy thử"} LỖI: {repr(e)[:200]}')})
         except Exception: pass
+if MANUAL and EXIT == 0:
+    try: os.remove(MANUAL_FILE)      # đã bắn xong → xoá cờ (không xoá nếu lỗi để còn thử lại)
+    except Exception: pass
 sys.exit(EXIT)
