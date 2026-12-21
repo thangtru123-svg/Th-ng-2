@@ -221,7 +221,50 @@ def run_group(G_):
         if not DRY: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(msg)})
         return 3
     IMGS = []
-    # ---------- dựng ảnh bằng Playwright ----------
+    # ---------- file Excel MÃ ĐƠN tồn từ mốc 12-24h trở lên (LC giao · LC trả · Trả Shop) — đính kèm mỗi lần bắn (đại nhân đặt 21/12) ----------
+ORD_KINDS = [('lcGiao', 'LC giao', 'Luân chuyển giao'), ('lcTra', 'LC trả', 'Luân chuyển trả'), ('traShop', 'Trả Shop', 'Hàng trả Shop')]
+def bk_lbl(h):
+    for lo, hi, lb in [(12, 24, '12-24h'), (24, 36, '24-36h'), (36, 48, '36-48h'), (48, 72, '48-72h'), (72, 96, '72-96h'), (96, 120, '96-120h'), (120, 192, '120-192h')]:
+        if lo <= h < hi: return lb
+    return '>192h'
+def make_xlsx(hubs, path):
+    """Trả (số_đơn_tổng, ghi_chú_lệch) hoặc None nếu thiếu dữ liệu mã đơn."""
+    if not hubs or any(not h.get('orders') or not h.get('backlog') for h in hubs): return None
+    try: import openpyxl
+    except ImportError:
+        import subprocess; subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', 'openpyxl'], check=True); import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    wb = openpyxl.Workbook(); ws0 = wb.active; ws0.title = 'Tổng hợp'
+    HF = PatternFill('solid', fgColor='1F3864'); HFont = Font(bold=True, color='FFFFFF', name='Calibri', size=12); thin = Side(style='thin', color='BBBBBB'); BD = Border(left=thin, right=thin, top=thin, bottom=thin)
+    def head(ws, r, vals):
+        for c, v in enumerate(vals, 1):
+            x = ws.cell(r, c, v); x.fill = HF; x.font = HFont; x.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True); x.border = BD
+    BKL = ['12-24h', '24-36h', '36-48h', '48-72h', '72-96h', '96-120h', '120-192h', '>192h']
+    ws0.cell(1, 1, f'Mã đơn tồn từ mốc 12-24h trở lên — {G["title"]} — cập nhật {stamp}').font = Font(bold=True, size=14, color='C55A11')
+    head(ws0, 3, ['Bưu Cục', 'Loại tồn'] + BKL + ['Tổng'])
+    r = 4; total = 0; mism = []
+    for h in hubs:
+        for key, short, _ in ORD_KINDS:
+            cnt = {b: 0 for b in BKL}
+            for o in h['orders'][key]: cnt[bk_lbl(o[1])] += 1
+            tot = sum(cnt.values()); total += tot
+            exp = sum((h['backlog'][key] or [])[2:])      # cùng ảnh chụp với bảng backlog → phải bằng tổng ô từ 12-24h
+            if exp != tot: mism.append(f'{short_name(h["name"])} {short}: file {tot} ≠ bảng {exp}')
+            for c, v in enumerate([short_name(h['name']), short] + [cnt[b] for b in BKL] + [tot], 1):
+                x = ws0.cell(r, c, v); x.border = BD; x.alignment = Alignment(horizontal='left' if c <= 2 else 'center')
+            r += 1
+    for c, w in enumerate([22, 14] + [10] * 8 + [10], 1): ws0.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
+    for key, short, full in ORD_KINDS:
+        ws = wb.create_sheet(short); head(ws, 1, ['STT', 'Bưu Cục', 'Mã đơn', 'Loại tồn', 'Mốc tuổi', 'Số giờ tồn', 'Nhóm khách', 'Trạng thái'])
+        rows = [(h, o) for h in hubs for o in h['orders'][key]]; rows.sort(key=lambda t: (-t[1][1], t[0]['name']))
+        for i, (h, o) in enumerate(rows, 1):
+            for c, v in enumerate([i, short_name(h['name']), o[0], full, bk_lbl(o[1]), o[1], o[2] or '—', o[3] or '—'], 1):
+                x = ws.cell(i + 1, c, v); x.alignment = Alignment(horizontal='left' if c in (2, 3, 4) else 'center')
+        for c, w in enumerate([7, 20, 20, 20, 11, 12, 13, 24], 1): ws.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
+        ws.freeze_panes = 'A2'; ws.auto_filter.ref = f'A1:H{max(2, len(rows) + 1)}'
+    wb.save(path); return total, mism
+
+# ---------- dựng ảnh bằng Playwright ----------
     PAGES = [(f'bc2_nhansu_{h["id"]}.png', tbl_nhansu(h)) for h in HUBS if h.get('drivers')] + [(f'bc2_backlog{G["key"]}.png', tbl_backlog())]
     with sync_playwright() as pw:
         try: br = pw.chromium.launch(channel='chrome')
@@ -266,6 +309,20 @@ def run_group(G_):
         sent.append(bool(r.get('ok')))
         time.sleep(1.2)
     print('[bc2] nhóm', G['title'], 'đã gửi', sent, '→ chat', chat)
+    # file mã đơn: lỗi file KHÔNG làm mốc bị coi là chưa bắn (tránh bắn ảnh trùng) → chỉ báo @thangvohinh
+    try:
+        fn_x = f'MaDon_Backlog_tu12h_{G["title"].replace(" · ", "_").replace(" ", "")}_{doc["day"][8:10]}-{doc["day"][5:7]}_{doc["hourVN"]:02d}h{doc["minuteVN"]:02d}.xlsx'
+        px = os.path.join(OUT, fn_x); res = make_xlsx(HUBS, px)
+        if res is None: raise RuntimeError('thiếu dữ liệu mã đơn/backlog (quét tồn lỗi)')
+        tot, mism = res
+        capx = f'<b>Mã đơn Luân chuyển giao · Luân chuyển trả · Hàng trả Shop — từ mốc 12-24h trở lên</b>\nTổng {vn(tot)} đơn · cập nhật {stamp}\nSheet Tổng hợp + 3 sheet chi tiết (lọc theo Bưu Cục, mốc, nhóm khách).'
+        if mism: capx += '\n⚠ Lệch với bảng backlog: ' + '; '.join(mism)[:300]
+        tg('sendDocument', {'chat_id': chat, 'caption': capx[:1020]}, {'document': (fn_x, open(px, 'rb').read(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')})
+        print('[bc2] đã gửi file mã đơn', fn_x, tot, 'đơn', ('| LỆCH: ' + '; '.join(mism)) if mism else '')
+    except Exception as e:
+        print('[bc2] file mã đơn LỖI:', repr(e)[:200])
+        try: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(f'File mã đơn nhóm {G["title"]} mốc {SLOT_KEY or "bổ sung"} không gửi được: {repr(e)[:180]}')})
+        except Exception: pass
 
     if GROUP_MODE and not FORCE and not MANUAL and sent and all(sent):
         os.makedirs(os.path.dirname(STATE), exist_ok=True)

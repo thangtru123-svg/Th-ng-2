@@ -122,7 +122,7 @@ let BL = null; // { at, byHub: { hubId: rows[] } }
 async function loadBacklogSnapshot() {
   if (!DATA_TOKEN) throw new Error('chưa có DATA_API_TOKEN');
   const ids = HUBS.map(h => String(+h.id)).join(',');
-  const rows = await dataApiQuery(`SELECT location_id, backlog_type, action, aging_h, CAST(anchor_time AS VARCHAR) AS anchor_time, CAST(snapshot_time AS VARCHAR) AS snapshot_time FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (${ids})`);
+  const rows = await dataApiQuery(`SELECT location_id, order_code, client_group, status, backlog_type, action, aging_h, CAST(anchor_time AS VARCHAR) AS anchor_time, CAST(snapshot_time AS VARCHAR) AS snapshot_time FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (${ids})`);
   if (!rows.length) throw new Error('bảng dtm_ops_backlog_order trả 0 dòng cho các BC (chưa có ảnh chụp?)');
   const byHub = {}; let at = '';
   rows.forEach(r => { const k = String(r.location_id); (byHub[k] = byHub[k] || []).push(r); if (String(r.snapshot_time) > at) at = String(r.snapshot_time); });
@@ -140,6 +140,16 @@ function backlogOf(hubId) {
   const rows = (BL && BL.byHub[String(hubId)]) || [];
   const mk = (type) => { const v = ALL_B.map(() => 0); rows.filter(r => r.backlog_type === type).forEach(r => { v[bIdx(r.aging_h)]++; }); return v; };
   return { lcGiao: mk('TRANSPORT_DELIVERY'), lcTra: mk('TRANSPORT_RETURN'), lay: mk('PICK'), traShop: mk('RETURN') };
+}
+
+// Danh sách MÃ ĐƠN tồn từ mốc 12-24h trở lên (aging_h ≥ 12) của LC giao / LC trả / Trả Shop — bắn kèm file Excel mỗi lần (đại nhân đặt 21/12).
+// Chỉ nằm trong bc2_vdct_data.json trên máy chạy Actions (KHÔNG commit — repo công khai), rồi bc2_vdct_send.py dựng xlsx gửi Telegram.
+const MIN_AGE_H = 12;
+function ordersOf(hubId) {
+  const rows = (BL && BL.byHub[String(hubId)]) || [];
+  const mk = (type) => rows.filter(r => r.backlog_type === type && (+r.aging_h || 0) >= MIN_AGE_H)
+    .map(r => [String(r.order_code || ''), +r.aging_h || 0, String(r.client_group || ''), String(r.status || '')]).filter(x => x[0]).sort((x, y) => y[1] - x[1]);
+  return { lcGiao: mk('TRANSPORT_DELIVERY'), lcTra: mk('TRANSPORT_RETURN'), traShop: mk('RETURN') };
 }
 
 // Thâm niên: cột E sheet Luong_NVBC (qua Vercel /api/nv-thamnien — job không đăng nhập Google được). Lỗi → null (ảnh ghi "—", không bịa)
@@ -174,7 +184,7 @@ async function loadTenure() {
   for (const h of HUBS) {
     const o = { id: h.id, name: h.name, drivers: drivers[h.id] || null, chuaGan: null, backlog: null, err: [] };
     if (!o.drivers) o.err.push('không có số liệu tài xế');
-    if (BL) { const cg = chuaGanOf(h.id); o.chuaGan = cg.kept; o.chuaGanInfo = cg; o.backlog = backlogOf(h.id); } else { o.err.push('chưa gán/backlog: ' + BL_ERR); }
+    if (BL) { const cg = chuaGanOf(h.id); o.chuaGan = cg.kept; o.chuaGanInfo = cg; o.backlog = backlogOf(h.id); o.orders = ordersOf(h.id); } else { o.err.push('chưa gán/backlog: ' + BL_ERR); }
     if (o.drivers) {
       o.drivers = o.drivers.filter(d => d.ganGiao > 0 || d.ganLay > 0 || d.gtc > 0 || (d.ltc || 0) > 0)
         .map(d => ({ ...d, tn: tenure ? (tenure[d.id] || null) : null }))
