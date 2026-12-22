@@ -5260,6 +5260,7 @@ async function buildWatchPage(selDay){
  }
 }
 
+const BT_TON_TANG=30, BT_MOI_TANG_MAX=20, BT_GTC_OK=65, BT_TON_MIN=20;  // p44 ⑤ (THỬ NGHIỆM): tồn tăng ≥30% · hàng mới tăng ≤20% · %GTC đạt ≥65% · bỏ BC có tồn nền <20 đơn/ngày (số quá nhỏ, nhiễu)
 const BATTHUONG_AGING_NGUONG=20;   // p44 ③: BC có Aging > 5 ngày vượt ngưỡng này (đơn) bị liệt kê — đại nhân đặt 20 đơn (09/11)
 async function buildBatThuongPage(){
  const el=document.getElementById('p44'); if(!el)return;
@@ -5308,6 +5309,32 @@ async function buildBatThuongPage(){
    if(n>0)rows.push({bc,am:(cc[bc]&&cc[bc].join(', '))||'—',gN1,gN2,gAvg7,ftN1,ftN2,fsN1,fsN2,agN,nsN1,nsN2,flags,n});
   });
   rows.sort((a,b)=>b.n-a.n||b.agN-a.agN);
+  // ---- ⑤ THỬ NGHIỆM (chưa bắn TG): hàng mới không tăng quá 20% mà TỒN tăng ≥30% — nguồn sheet Volume (Hàng Mới Ca 1+2 / Hàng Tồn theo BC theo ngày) ----
+  let E=[],eInfo=null;
+  try{
+   const vrows=parseCSV(await _getVolCSV()).slice(1);
+   const mt={};   // bc -> ngày -> {m: hàng mới, t: hàng tồn}
+   vrows.forEach(r=>{const tinh=(r[0]||'').trim(),bc=(r[1]||'').trim(),lo=(r[2]||'').trim();if(!tinh||!bc||/grand total/i.test(tinh+'|'+bc+'|'+lo))return;const d=dt(r[4]);if(!d)return;const v=P(r[5])||0;const o=(mt[bc]=mt[bc]||{});const e=o[d]||(o[d]={m:0,t:0});if(/mới/i.test(lo))e.m+=v;else if(/tồn/i.test(lo))e.t+=v;});
+   const vD=[...new Set(Object.values(mt).flatMap(o=>Object.keys(o)))].sort();
+   const l3=vD.slice(-3),p7=vD.slice(-10,-3),mStart=(vD[vD.length-1]||'').slice(0,8)+'01',mD=vD.filter(d=>d>=mStart);
+   const avg=(bc,ds,k)=>{const a=ds.map(d=>mt[bc]&&mt[bc][d]?mt[bc][d][k]:null).filter(v=>v!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;};
+   const g3=gD.slice(-3);
+   let Vm=0,Vmb=0,Vt=0,Vtb=0,nTonUp=0,nTonUpMoiUp=0;
+   Object.keys(gtcMap).forEach(bc=>{
+    if(!mt[bc])return;
+    const mNow=avg(bc,l3,'m'),mBase=avg(bc,p7,'m'),tNow=avg(bc,l3,'t'),tBase=avg(bc,p7,'t');
+    if(mNow==null||mBase==null||tNow==null||tBase==null)return;
+    Vm+=mNow;Vmb+=mBase;Vt+=tNow;Vtb+=tBase;
+    if(tBase<BT_TON_MIN||mBase<=0)return;
+    const peak=Math.max(0,...mD.map(d=>mt[bc][d]?mt[bc][d].m:0));
+    const tUp=(tNow/tBase-1)*100,mChg=(mNow/mBase-1)*100;
+    const ga=g3.map(d=>gtcMap[bc][d]).filter(v=>v!=null);const gAvg3=ga.length?ga.reduce((x,y)=>x+y,0)/ga.length:null;
+    if(tUp>=BT_TON_TANG){nTonUp++;if(mChg>BT_MOI_TANG_MAX)nTonUpMoiUp++;}
+    if(tUp>=BT_TON_TANG&&mChg<=BT_MOI_TANG_MAX)E.push({bc,am:(cc[bc]&&cc[bc].join(', '))||'—',mNow,mBase,mChg,peak,mVsPeak:peak>0?mNow/peak*100:null,tNow,tBase,tUp,gAvg3,rNow:mNow>0?tNow/mNow*100:null,rBase:mBase>0?tBase/mBase*100:null,okG:gAvg3!=null&&gAvg3>=BT_GTC_OK});
+   });
+   E.sort((a,b)=>b.tUp-a.tUp);
+   eInfo={n1:vD[vD.length-1],l3,p7,Vm,Vmb,Vt,Vtb,nTonUp,nTonUpMoiUp,nOkG:E.filter(r=>r.okG).length};
+  }catch(err){eInfo={err:String(err&&err.message||err)};}
   // ---- render ----
   const pc=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
   const fD=iso=>{if(!iso)return'—';const p=iso.split('-');return p.length===3?`${p[2]}/${p[1]}`:iso;};
@@ -5323,7 +5350,25 @@ async function buildBatThuongPage(){
   const B=rows.filter(r=>r.flags.c3||r.flags.c4).sort((a,b)=>((b.ftN1!=null&&b.ftN2!=null?b.ftN1-b.ftN2:0))-((a.ftN1!=null&&a.ftN2!=null?a.ftN1-a.ftN2:0)));
   const C=rows.filter(r=>r.flags.c5).sort((a,b)=>b.agN-a.agN);
   const Dd=rows.filter(r=>r.flags.c6).sort((a,b)=>((b.nsN2!=null&&b.nsN1!=null?b.nsN2-b.nsN1:0))-((a.nsN2!=null&&a.nsN1!=null?a.nsN2-a.nsN1:0)));
-  window._BTDATA={day:gLatest,prev:gPrev,rows,A,B,C,D:Dd}; // cho nút bắn Telegram
+  window._BTDATA={day:gLatest,prev:gPrev,rows,A,B,C,D:Dd}; // cho nút bắn Telegram (⑤ chưa đưa vào TG)
+  window._BTTON={E,eInfo};
+  const fv=v=>v==null?'—':Math.round(v).toLocaleString('vi-VN');
+  let hE='';
+  if(eInfo&&eInfo.err){hE=`<div class="analysis-box" style="margin-bottom:16px">⑤ Tồn tăng: không đọc được sheet Volume — ${String(eInfo.err).replace(/[<>esc(eInfo.err)]/g,"")}</div>`;}
+  else if(eInfo){
+   const vt=eInfo.Vtb>0?(eInfo.Vt/eInfo.Vtb-1)*100:null,vm=eInfo.Vmb>0?(eInfo.Vm/eInfo.Vmb-1)*100:null;
+   const sg=v=>v==null?'—':(v>=0?'+':'−')+Math.abs(v).toFixed(1).replace('.',',')+'%';
+   hE=`<div class="analysis-box" style="margin:6px 0 12px;font-size:12.5px;line-height:1.8">🧪 <b>⑤ Tồn tăng bất thường — bản THỬ NGHIỆM (chưa bắn Telegram)</b><br>`+
+    `• Điều kiện: <b>hàng mới</b> TB 3 ngày gần nhất tăng <b>≤ +${BT_MOI_TANG_MAX}%</b> so TB 7 ngày liền trước <b>VÀ hàng tồn</b> tăng <b>≥ +${BT_TON_TANG}%</b> (cùng cách so). Bỏ BC có tồn nền &lt; ${BT_TON_MIN} đơn/ngày (số nhỏ, nhiễu). "Đỉnh tháng" chỉ để tham khảo.<br>`+
+    `• Nhận định: %GTC TB 3 ngày <b>≥ ${BT_GTC_OK}%</b> mà tồn vẫn dồn = <b>xả tồn kém</b> (đại nhân đặt); %GTC &lt; ${BT_GTC_OK}% = <b>quá tải/thiếu người</b>.<br>`+
+    `• Toàn Vùng (các BC trong danh sách): hàng mới ${fv(eInfo.Vm)} đơn/ngày (${sg(vm)}) · hàng tồn ${fv(eInfo.Vt)} đơn/ngày (${sg(vt)}) so TB 7 ngày trước. Số liệu tới ngày ${fD(eInfo.n1)}.<br>`+
+    `• Có <b>${eInfo.nTonUp}</b> BC tồn tăng ≥ ${BT_TON_TANG}%; trong đó <b>${eInfo.nTonUpMoiUp}</b> BC hàng mới cũng tăng &gt; ${BT_MOI_TANG_MAX}% (do cầu tăng — không tính) → còn <b>${E.length}</b> BC vào danh sách, <b>${eInfo.nOkG}</b> BC trong đó %GTC vẫn ≥ ${BT_GTC_OK}%.</div>`;
+   hE+=card('📦','⑤ Hàng mới không tăng mà TỒN tăng',E.length,
+    TH('Mới TB 3N','đơn/ngày')+TH('Mới vs 7N trước','≤ +'+BT_MOI_TANG_MAX+'%')+TH('Mới / đỉnh tháng')+TH('%GTC TB 3N','≥ '+BT_GTC_OK+'%')+TH('Tồn TB 3N','đơn/ngày')+TH('Tồn nền 7N','đơn/ngày')+TH('Tồn tăng','≥ +'+BT_TON_TANG+'%')+TH('Tồn ÷ Mới','nay ← nền')+TH('Nhận định'),
+    E.map((r,i)=>rowPre(r,i)+ncell(r.mNow,false)+dcell(r.mChg,false,'%')+pcell(r.mVsPeak,false)+pcell(r.gAvg3,!r.okG)+ncell(r.tNow,false)+ncell(r.tBase,false)+dcell(r.tUp,true,'%')+
+     `<td style="padding:8px 12px;text-align:center;font-weight:600">${r.rNow==null?'—':r.rNow.toFixed(0)+'%'} ← ${r.rBase==null?'—':r.rBase.toFixed(0)+'%'}</td>`+
+     `<td style="padding:8px 12px;font-size:12px;font-weight:700;white-space:nowrap;color:${r.okG?'#B91C1C':'#C2410C'}">${r.okG?'🔴 Xả tồn kém (GTC đạt, tồn vẫn dồn)':'🟠 Quá tải / thiếu người (GTC thấp)'}</td></tr>`).join(''));
+  }
   const kpi=(lbl,val,col)=>`<div style="flex:1;min-width:120px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:26px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;
   let h=`<div class="page-header"><div class="page-title">🚨 Bưu Cục làm kém bất thường</div><div class="page-meta"><span class="tag tag-orange">📅 N-1 = ${fD(gLatest)} · N-2 = ${fD(gPrev)} · TB 7 ngày</span><button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="buildBatThuongPage()">🔄 Tải lại</button><button class="tg-inpage-btn" onclick="sendBatThuongToTelegram(this)">📤 Bắn TG (từng hạng mục)</button></div></div>`;
   h+=`<div class="analysis-box" style="margin-bottom:16px;font-size:12.5px;line-height:1.8">⚠️ <b>Bưu Cục dính BẤT KỲ 1 tín hiệu là vào danh sách</b> · 1 BC có thể hiện ở nhiều hạng mục (mỗi hạng mục 1 vấn đề). Ô tô đỏ = tiêu chí đang phạm.</div>`;
@@ -5332,8 +5377,9 @@ async function buildBatThuongPage(){
    ${kpi('① GTC giảm',A.length,'#DC2626')}
    ${kpi('② Tỉ lệ trả tăng',B.length,'#EA580C')}
    ${kpi('③ Aging > '+BATTHUONG_AGING_NGUONG,C.length,'#B91C1C')}
-   ${kpi('④ Năng suất giảm',Dd.length,'#9333EA')}</div>`;
-  if(!rows.length){h+='<div class="analysis-box">🎉 Không có Bưu Cục nào làm kém bất thường ở ngày N-1.</div>';el.innerHTML=h;return;}
+   ${kpi('④ Năng suất giảm',Dd.length,'#9333EA')}
+   ${kpi('⑤ Tồn tăng (thử)',E.length,'#0E7490')}</div>`;
+  if(!rows.length){h+='<div class="analysis-box">🎉 Không có Bưu Cục nào làm kém bất thường ở ngày N-1.</div>';el.innerHTML=h+hE;return;}
   // ① GTC giảm
   h+=card('📉','① Tỉ lệ GTC giảm bất thường',A.length,
    TH('%GTC N-1')+TH('Giảm vs N-2','> 5%')+TH('So TB 7 ngày','≥ 5%'),
@@ -5350,7 +5396,7 @@ async function buildBatThuongPage(){
   h+=card('👷','④ Năng suất NV giảm bất thường',Dd.length,
    TH('NS N-1')+TH('NS N-2')+TH('Giảm','> 5 đơn'),
    Dd.map((r,i)=>rowPre(r,i)+ncell(r.nsN1,false,' đơn')+ncell(r.nsN2,false,' đơn')+dcell((r.nsN1!=null&&r.nsN2!=null)?(r.nsN1-r.nsN2):null,r.flags.c6,' đơn')+'</tr>').join(''));
-  el.innerHTML=h;
+  el.innerHTML=h+hE;
  }catch(e){el.innerHTML='<div class="page-header"><div class="page-title">🚨 Bưu Cục làm kém bất thường</div></div><div class="analysis-box">Lỗi: '+(e&&e.message||e)+'</div>';console.error('BC bất thường:',e);}
 }
 /* ── Soạn 5 tin (tổng quan + 4 hạng mục) cho room Vấn đề chung ── */
