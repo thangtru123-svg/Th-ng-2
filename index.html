@@ -7038,6 +7038,7 @@ async function buildBacklogExportPage(){
     <button style="background:#fff;color:#16A34A;border:1px solid #16A34A;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="buildBacklogExportPage()">🔄 Tải lại số liệu</button></div></div>
    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px">${kpi('⏳','Aging &gt; 8 ngày',T.a,'#B45309')}${kpi('🔁','LC giao ≥ 24h',T.g,'#7C3AED')}${kpi('🔁','LC trả ≥ 24h',T.t,'#7C3AED')}${kpi('↩️','Trả shop &gt; 48h',T.s,'#DC2626')}</div>
    <div style="margin:0 0 14px"><button id="bkxBtn" style="${btnS}" onclick="exportBacklogXlsx(this)">📥 Xuất file Excel (${nf(T.tot)} đơn)</button>
+    <button class="tg-inpage-btn" style="margin-left:10px;padding:11px 22px;font-size:14px;font-weight:800;border-radius:10px" onclick="sendBacklogToTelegram(this)">📤 Bắn Telegram (Vấn đề chung)</button>
     <span style="font-size:12px;color:var(--text-sub);margin-left:10px">File gồm: Tổng quan · Tổng hợp · mỗi AM 1 sheet riêng (Bưu Cục – Mã đơn – Loại backlog)</span></div>
    ${warns.length?`<div class="analysis-box" style="margin-bottom:14px;line-height:1.7;color:#B45309">${warns.map(w=>'⚠️ '+w).join('<br>')}</div>`:''}
    <div class="card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><div class="card-icon">👤</div>Tổng đơn theo AM</div></div><div class="table-wrap" style="overflow-x:auto">${tbl}</div>
@@ -7049,11 +7050,10 @@ async function buildBacklogExportPage(){
   el.innerHTML=HEAD+'<div class="analysis-box">Không tải được dữ liệu: '+esc(e&&e.message||e)+'</div>';
  }
 }
-async function exportBacklogXlsx(btn){
+async function _bkxMakeXlsx(){   // dựng file Excel → {blob,name}; dùng chung cho nút tải về và nút bắn Telegram
  // ExcelJS (có định dạng: tiêu đề navy chữ trắng đậm, dòng zebra, số căn giữa, dòng TỔNG, lọc + cố định tiêu đề). SheetJS bản free KHÔNG ghi được style.
- const B=window._BKX; if(!B||!B.rows.length){alert('Chưa có dữ liệu để xuất.');return;}
- const old=btn?btn.innerHTML:''; if(btn){btn.disabled=true;btn.innerHTML='⏳ Đang tạo file...';}
- try{
+ const B=window._BKX; if(!B||!B.rows.length)throw new Error('Chưa có dữ liệu để xuất.');
+ {
   if(!window.ExcelJS){await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';s.onload=res;s.onerror=()=>rej(new Error('Không tải được thư viện xuất Excel — kiểm tra mạng rồi thử lại.'));setTimeout(()=>rej(new Error('Tải thư viện Excel quá thời gian')),20000);document.head.appendChild(s);});}
   const wb=new ExcelJS.Workbook(); wb.creator='Dashboard XBG';
   const short=bc=>String(bc||'').replace(/^\([A-Z]+\)\s*/,'');
@@ -7112,10 +7112,75 @@ async function exportBacklogXlsx(btn){
   const d=new Date(); const dd=String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear();
   const buf=await wb.xlsx.writeBuffer();
   const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Backlog_Aging8_LC24h_TraShop48h_'+dd+'.xlsx';
+  return {blob,name:'Backlog_Aging8_LC24h_TraShop48h_'+dd+'.xlsx'};
+ }
+}
+async function exportBacklogXlsx(btn){
+ const old=btn?btn.innerHTML:''; if(btn){btn.disabled=true;btn.innerHTML='⏳ Đang tạo file...';}
+ try{
+  const {blob,name}=await _bkxMakeXlsx();
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
  }catch(e){alert('Lỗi xuất Excel: '+(e&&e.message||e));}
  finally{if(btn){btn.disabled=false;btn.innerHTML=old;}}
+}
+
+/* ── Bắn Telegram room "Vấn đề chung" (đại nhân đặt 22/12/2026): ẢNH tổng quan (bảng theo AM + bảng theo Bưu Cục) kèm TAG các AM có đơn, rồi FILE EXCEL đầy đủ ── */
+function _bkxSummary(){
+ const B=window._BKX; if(!B||!B.rows||!B.rows.length)return null;
+ const short=bc=>String(bc||'').replace(/^\([A-Z]+\)\s*/,'');
+ const piv=key=>{const P={};B.rows.forEach(r=>{const k=key(r);const o=P[k]||(P[k]={a:0,g:0,t:0,s:0});o[r.k]++;});return P;};
+ const tot=o=>o.a+o.g+o.t+o.s;
+ const PA=piv(r=>r.am),PB=piv(r=>r.bc); const amOfBc={}; B.rows.forEach(r=>{if(!amOfBc[r.bc])amOfBc[r.bc]=r.am;});
+ const S={a:0,g:0,t:0,s:0}; B.rows.forEach(r=>S[r.k]++);
+ const am=Object.keys(PA).sort((x,y)=>tot(PA[y])-tot(PA[x])||x.localeCompare(y,'vi')).map(k=>({name:k,...PA[k],tot:tot(PA[k])}));
+ const bc=Object.keys(PB).sort((x,y)=>tot(PB[y])-tot(PB[x])||x.localeCompare(y,'vi')).map(k=>({name:short(k),am:amOfBc[k]||'',...PB[k],tot:tot(PB[k])}));
+ return {am,bc,S,total:tot(S),ordTime:B.ordTime,agTime:B.agTime};
+}
+function _bkxImageHtml(Q){
+ const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const nf=n=>Math.round(n).toLocaleString('vi-VN');
+ const TH='style="background:#1F3864;color:#fff;padding:9px 12px;font-size:14px;font-weight:700;text-align:center;line-height:1.35;border:1px solid #fff;white-space:nowrap"';
+ const TD=(l,b)=>`style="padding:6px 12px;font-size:14px;border-bottom:1px solid #D0D7E2;text-align:${l?'left':'center'};white-space:nowrap;${b?'font-weight:800;':''}"`;
+ const hdr4=`<th ${TH}>Aging &gt; 8 ngày</th><th ${TH}>LC giao ≥ 24h</th><th ${TH}>LC trả ≥ 24h</th><th ${TH}>Trả shop &gt; 48h</th><th ${TH}>Tổng đơn</th>`;
+ const nums=o=>`<td ${TD(0)}>${nf(o.a)}</td><td ${TD(0)}>${nf(o.g)}</td><td ${TD(0)}>${nf(o.t)}</td><td ${TD(0)}>${nf(o.s)}</td><td ${TD(0,1)}>${nf(o.tot)}</td>`;
+ const totRow=(lbl,cols)=>`<tr style="background:#DCE6F1"><td ${TD(1,1)}${cols?` colspan="${cols}"`:''}>${lbl}</td><td ${TD(0,1)}>${nf(Q.S.a)}</td><td ${TD(0,1)}>${nf(Q.S.g)}</td><td ${TD(0,1)}>${nf(Q.S.t)}</td><td ${TD(0,1)}>${nf(Q.S.s)}</td><td ${TD(0,1)}>${nf(Q.total)}</td></tr>`;
+ const stamp=[Q.ordTime?'LC giao/LC trả/Trả shop lấy lúc '+Q.ordTime+' (nhanh.ghn.vn)':'LC giao/LC trả/Trả shop: chưa có dữ liệu',Q.agTime?'Aging theo snapshot sheet lúc '+Q.agTime:'Aging: chưa có dữ liệu'].join(' · ');
+ return `<div id="bkxTgCard" style="background:#fff;padding:18px 20px;font-family:'Be Vietnam Pro','Segoe UI',Roboto,Arial,sans-serif;color:#111">
+  <div style="font-size:18px;font-weight:800;color:#C2410C;white-space:nowrap">TỔNG QUAN BACKLOG — AGING &gt; 8 NGÀY · LUÂN CHUYỂN ≥ 24H · TRẢ SHOP &gt; 48H</div>
+  <div style="font-size:12.5px;color:#4B5563;margin:4px 0 12px">${esc(stamp)}</div>
+  <table style="border-collapse:collapse"><thead><tr><th ${TH}>AM</th>${hdr4}</tr></thead><tbody>${Q.am.map((o,i)=>`<tr style="background:${i%2?'#fff':'#F5F7FA'}"><td ${TD(1)}>${esc(o.name)}</td>${nums(o)}</tr>`).join('')}${totRow('TỔNG')}</tbody></table>
+  <div style="font-size:18px;font-weight:800;color:#C2410C;margin:18px 0 8px">THEO BƯU CỤC</div>
+  <table style="border-collapse:collapse"><thead><tr><th ${TH}>Bưu Cục</th><th ${TH}>AM</th>${hdr4}</tr></thead><tbody>${Q.bc.map((o,i)=>`<tr style="background:${i%2?'#fff':'#F5F7FA'}"><td ${TD(1)}>${esc(o.name)}</td><td ${TD(1)}>${esc(o.am)}</td>${nums(o)}</tr>`).join('')}${totRow('TỔNG',2)}</tbody></table></div>`;
+}
+async function sendBacklogToTelegram(btn){
+ const _t=btn?btn.textContent:''; if(btn){btn.disabled=true;btn.textContent='⏳ Đang bắn...';}
+ let tmp=null;
+ try{
+  if(!window._BKX)await buildBacklogExportPage();
+  const Q=_bkxSummary(); if(!Q){alert('Chưa có dữ liệu backlog — mở trang và chờ tải xong.');return;}
+  // 1) ẢNH: dựng bảng ngoài màn hình rồi chụp (fitMax: lấy bảng RỘNG NHẤT = bảng theo Bưu Cục)
+  tmp=document.createElement('div'); tmp.id='bkxTgWrap'; tmp.style.cssText='position:fixed;top:-9999px;left:0;z-index:-1;padding:0;background:#fff'; tmp.innerHTML=_bkxImageHtml(Q); document.body.appendChild(tmp);
+  await new Promise(r=>setTimeout(r,300));
+  const blob=await _captureEl('bkxTgWrap',2,false,true);
+  // 2) CAPTION: tổng quan mỗi ý một dòng + TAG các AM có đơn ở dòng cuối
+  const nf=n=>Math.round(n).toLocaleString('vi-VN'); const dd=new Date().toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
+  const topAm=Q.am[0],topBc=Q.bc[0];
+  let cap=`<b>📥 BACKLOG — AGING &gt; 8 NGÀY · LUÂN CHUYỂN ≥ 24H · TRẢ SHOP &gt; 48H</b> (${dd})\n`+
+   `• Tổng <b>${nf(Q.total)} đơn</b>: Aging &gt; 8 ngày ${nf(Q.S.a)} · LC giao ≥ 24h ${nf(Q.S.g)} · LC trả ≥ 24h ${nf(Q.S.t)} · Trả shop &gt; 48h ${nf(Q.S.s)}\n`+
+   (topAm?`• AM nhiều đơn nhất: ${topAm.name} (${nf(topAm.tot)} đơn)\n`:'')+
+   (topBc?`• Bưu Cục nhiều đơn nhất: ${topBc.name} (${nf(topBc.tot)} đơn)\n`:'')+
+   `• File Excel đầy đủ mã đơn từng AM gửi ngay bên dưới.`;
+  const tags=_amTags(Q.am.map(o=>o.name));
+  const r1=await _tgSendPhoto(TG_AGING_CHAT,TG_VANDE_THREAD,blob,_capWithTags(cap,tags));
+  if(!r1||!r1.ok)throw new Error('Gửi ảnh lỗi: '+((r1&&r1.description)||'?'));
+  // 3) FILE EXCEL (đủ Tổng quan · Tổng hợp · mỗi AM 1 sheet)
+  const x=await _bkxMakeXlsx();
+  const r2=await _tgSendDoc(TG_AGING_CHAT,TG_VANDE_THREAD,x.blob,`<b>📎 File mã đơn backlog</b> — ${nf(Q.total)} đơn (Tổng quan · Tổng hợp · mỗi AM 1 sheet)`,x.name);
+  if(!r2||!r2.ok)throw new Error('Ảnh đã gửi nhưng gửi file lỗi: '+((r2&&r2.description)||'?'));
+  alert('✅ Đã bắn ảnh tổng quan + file Excel vào room Vấn đề chung'+(tags?' (tag '+tags.split(' ').length+' AM)':'')+'.');
+ }catch(e){alert('Lỗi bắn TG: '+(e&&e.message||e));}
+ finally{ if(tmp)tmp.remove(); if(btn){btn.disabled=false;btn.textContent=_t||'📤 Bắn Telegram (Vấn đề chung)';} }
 }
 
 /* ===== p60 — KHO CHUYỂN TIẾP (KCT) QUẢNG NINH + LẠNG SƠN (đại nhân đặt 09/12/2026 — làm theo bot KCT Hải Phòng của AM Quang) =====
