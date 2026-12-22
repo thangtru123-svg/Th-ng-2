@@ -5260,7 +5260,7 @@ async function buildWatchPage(selDay){
  }
 }
 
-const BT_TON_TANG=30, BT_MOI_TANG_MAX=20, BT_GTC_OK=65, BT_TON_MIN=20;  // p44 ⑤ (THỬ NGHIỆM): tồn tăng ≥30% · hàng mới tăng ≤20% · %GTC đạt ≥65% · bỏ BC có tồn nền <20 đơn/ngày (số quá nhỏ, nhiễu)
+const BT_TON_TANG=30, BT_MOI_TANG_MAX=20, BT_GTC_OK=65, BT_TON_MIN=20, BT_GTC_LOAI=66;  // p44 ⑤ (THỬ NGHIỆM): tồn tăng ≥30% · hàng mới tăng ≤20% · %GTC đạt ≥65% · bỏ BC có tồn nền <20 đơn/ngày (số quá nhỏ, nhiễu)
 const BATTHUONG_AGING_NGUONG=20;   // p44 ③: BC có Aging > 5 ngày vượt ngưỡng này (đơn) bị liệt kê — đại nhân đặt 20 đơn (09/11)
 async function buildBatThuongPage(){
  const el=document.getElementById('p44'); if(!el)return;
@@ -5319,7 +5319,7 @@ async function buildBatThuongPage(){
    const l3=vD.slice(-3),p7=vD.slice(-10,-3),mStart=(vD[vD.length-1]||'').slice(0,8)+'01',mD=vD.filter(d=>d>=mStart);
    const avg=(bc,ds,k)=>{const a=ds.map(d=>mt[bc]&&mt[bc][d]?mt[bc][d][k]:null).filter(v=>v!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;};
    const g3=gD.slice(-3);
-   let Vm=0,Vmb=0,Vt=0,Vtb=0,nTonUp=0,nTonUpMoiUp=0;
+   let Vm=0,Vmb=0,Vt=0,Vtb=0,nTonUp=0,nTonUpMoiUp=0,nLoaiGtc=0;
    Object.keys(gtcMap).forEach(bc=>{
     if(!mt[bc])return;
     const mNow=avg(bc,l3,'m'),mBase=avg(bc,p7,'m'),tNow=avg(bc,l3,'t'),tBase=avg(bc,p7,'t');
@@ -5330,10 +5330,11 @@ async function buildBatThuongPage(){
     const tUp=(tNow/tBase-1)*100,mChg=(mNow/mBase-1)*100;
     const ga=g3.map(d=>gtcMap[bc][d]).filter(v=>v!=null);const gAvg3=ga.length?ga.reduce((x,y)=>x+y,0)/ga.length:null;
     if(tUp>=BT_TON_TANG){nTonUp++;if(mChg>BT_MOI_TANG_MAX)nTonUpMoiUp++;}
+    if(gAvg3!=null&&gAvg3>BT_GTC_LOAI){if(tUp>=BT_TON_TANG&&mChg<=BT_MOI_TANG_MAX)nLoaiGtc++;return;}   // đại nhân 22/12: bỏ BC có %GTC TB 3N > 66%
     if(tUp>=BT_TON_TANG&&mChg<=BT_MOI_TANG_MAX)E.push({bc,am:(cc[bc]&&cc[bc].join(', '))||'—',mNow,mBase,mChg,peak,mVsPeak:peak>0?mNow/peak*100:null,tNow,tBase,tUp,gAvg3,rNow:mNow>0?tNow/mNow*100:null,rBase:mBase>0?tBase/mBase*100:null,okG:gAvg3!=null&&gAvg3>=BT_GTC_OK});
    });
    E.sort((a,b)=>b.tUp-a.tUp);
-   eInfo={n1:vD[vD.length-1],l3,p7,Vm,Vmb,Vt,Vtb,nTonUp,nTonUpMoiUp,nOkG:E.filter(r=>r.okG).length};
+   eInfo={n1:vD[vD.length-1],l3,p7,Vm,Vmb,Vt,Vtb,nTonUp,nTonUpMoiUp,nLoaiGtc,nOkG:E.filter(r=>r.okG).length};
   }catch(err){eInfo={err:String(err&&err.message||err)};}
   // ---- render ----
   const pc=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
@@ -5359,10 +5360,10 @@ async function buildBatThuongPage(){
    const vt=eInfo.Vtb>0?(eInfo.Vt/eInfo.Vtb-1)*100:null,vm=eInfo.Vmb>0?(eInfo.Vm/eInfo.Vmb-1)*100:null;
    const sg=v=>v==null?'—':(v>=0?'+':'−')+Math.abs(v).toFixed(1).replace('.',',')+'%';
    hE=`<div class="analysis-box" style="margin:6px 0 12px;font-size:12.5px;line-height:1.8">🧪 <b>⑤ Tồn tăng bất thường — bản THỬ NGHIỆM (chưa bắn Telegram)</b><br>`+
-    `• Điều kiện: <b>hàng mới</b> TB 3 ngày gần nhất tăng <b>≤ +${BT_MOI_TANG_MAX}%</b> so TB 7 ngày liền trước <b>VÀ hàng tồn</b> tăng <b>≥ +${BT_TON_TANG}%</b> (cùng cách so). Bỏ BC có tồn nền &lt; ${BT_TON_MIN} đơn/ngày (số nhỏ, nhiễu). "Đỉnh tháng" chỉ để tham khảo.<br>`+
+    `• Điều kiện: <b>hàng mới</b> TB 3 ngày gần nhất tăng <b>≤ +${BT_MOI_TANG_MAX}%</b> so TB 7 ngày liền trước <b>VÀ hàng tồn</b> tăng <b>≥ +${BT_TON_TANG}%</b> (cùng cách so). Bỏ BC có tồn nền &lt; ${BT_TON_MIN} đơn/ngày (số nhỏ, nhiễu) và <b>bỏ BC có %GTC TB 3 ngày &gt; ${BT_GTC_LOAI}%</b> (đã làm tốt). "Đỉnh tháng" chỉ để tham khảo.<br>`+
     `• Nhận định: %GTC TB 3 ngày <b>≥ ${BT_GTC_OK}%</b> mà tồn vẫn dồn = <b>xả tồn kém</b> (đại nhân đặt); %GTC &lt; ${BT_GTC_OK}% = <b>quá tải/thiếu người</b>.<br>`+
     `• Toàn Vùng (các BC trong danh sách): hàng mới ${fv(eInfo.Vm)} đơn/ngày (${sg(vm)}) · hàng tồn ${fv(eInfo.Vt)} đơn/ngày (${sg(vt)}) so TB 7 ngày trước. Số liệu tới ngày ${fD(eInfo.n1)}.<br>`+
-    `• Có <b>${eInfo.nTonUp}</b> BC tồn tăng ≥ ${BT_TON_TANG}%; trong đó <b>${eInfo.nTonUpMoiUp}</b> BC hàng mới cũng tăng &gt; ${BT_MOI_TANG_MAX}% (do cầu tăng — không tính) → còn <b>${E.length}</b> BC vào danh sách, <b>${eInfo.nOkG}</b> BC trong đó %GTC vẫn ≥ ${BT_GTC_OK}%.</div>`;
+    `• Có <b>${eInfo.nTonUp}</b> BC tồn tăng ≥ ${BT_TON_TANG}%; trong đó <b>${eInfo.nTonUpMoiUp}</b> BC hàng mới cũng tăng &gt; ${BT_MOI_TANG_MAX}% (do cầu tăng — không tính) → trừ <b>${eInfo.nLoaiGtc}</b> BC bị loại vì %GTC &gt; ${BT_GTC_LOAI}%, còn <b>${E.length}</b> BC vào danh sách, <b>${eInfo.nOkG}</b> BC trong đó %GTC vẫn ≥ ${BT_GTC_OK}%.</div>`;
    hE+=card('📦','⑤ Hàng mới không tăng mà TỒN tăng',E.length,
     TH('Mới TB 3N','đơn/ngày')+TH('Mới vs 7N trước','≤ +'+BT_MOI_TANG_MAX+'%')+TH('Mới / đỉnh tháng')+TH('%GTC TB 3N','≥ '+BT_GTC_OK+'%')+TH('Tồn TB 3N','đơn/ngày')+TH('Tồn nền 7N','đơn/ngày')+TH('Tồn tăng','≥ +'+BT_TON_TANG+'%')+TH('Tồn ÷ Mới','nay ← nền')+TH('Nhận định'),
     E.map((r,i)=>rowPre(r,i)+ncell(r.mNow,false)+dcell(r.mChg,false,'%')+pcell(r.mVsPeak,false)+pcell(r.gAvg3,!r.okG)+ncell(r.tNow,false)+ncell(r.tBase,false)+dcell(r.tUp,true,'%')+
