@@ -5599,18 +5599,23 @@ async function sendBatOnVungToTelegram(btn){
  finally{ if(btn){btn.disabled=false;btn.textContent=_t||'📤 Bắn TG (đồng loạt)';} }
 }
 /* ===== p65 — BƯU CỤC NGUY CƠ BẤT ỔN (cảnh báo sớm, đại nhân đặt 23/12/2026) =====
-   Luật cảnh báo (tính trên %GTC Total 7 ngày gần nhất = ΣGTC ÷ ΣVolume 7 ngày, nguồn sheet "GTC Total theo Bưu Cục"):
+   Luật cảnh báo (tính trên %GTC 7 ngày gần nhất = ΣGTC ÷ ΣVolume 7 ngày):
    A) %GTC 7N < 45%  →  cảnh báo
-   B) %GTC 7N < 70% × mốc %GTC 7N tốt nhất của chính BC đó trong lịch sử sheet  →  cảnh báo
+   B) %GTC 7N < 70% × mốc "7 ngày (1 tuần ISO) tốt nhất trong 6 tháng T26→T51" của chính BC đó  →  cảnh báo
+   CƠ SỞ SỐ LIỆU: đại nhân chốt chỉ lấy Hàng Mới Ca 1 + Hàng Tồn (KHÔNG Total gồm Ca 2). Mốc lấy từ file Looker "Xử lý thành công trong ngày" đại nhân gửi 23/12 (NC_MOC).
+   Số hàng ngày Ca1+Tồn theo BC: đọc tab "GTC ca 1,2 theo Bưu Cục" (cột AM,Bưu Cục,Loại hàng,Ngày,Volume,Tỉ lệ gán,Tỉ lệ GTC,Số đơn GTC). Tab CHƯA có trong sheet (23/12) → tạm dùng "GTC Total theo Bưu Cục" (gồm Ca 2, chênh Ca1+Tồn −1,7…+6,3% theo BC) và so với mốc Total CÙNG cơ sở, có banner báo rõ.
    Dự báo: giữ nhịp %GTC TB 3 ngày gần nhất cho các ngày tới, xem sau bao nhiêu ngày thì chạm A/B.
    Tự kiểm: chạy lại đúng luật này trên từng ngày quá khứ (chỉ dùng dữ liệu đến ngày đó) để đo dự báo "2 ngày tới" đúng bao nhiêu. */
 const NC_NGUONG_THAP=45, NC_TY_LE_MOC=0.70, NC_BATON_NGAY=60, NC_HORIZON=7;
-function _ncPrep(ser){ // ser: [{d,v,n}] tăng dần theo ngày → thêm w (7N), best (mốc 7N tốt nhất đến ngày đó)
+// Mốc %GTC tuần ISO (7 ngày) tốt nhất T26→T51/2026: [%GTC, tuần, số tuần có dữ liệu]; c1t = Hàng Mới Ca 1 + Hàng Tồn, tot = cả Ca 2 (cùng cơ sở sheet Total)
+const NC_MOC={"c1t":{"(LSO) Bình Gia":[86.4,"T46 (09/11)",26],"(LSO) Bắc Sơn":[82.72,"T46 (09/11)",26],"(LSO) Chi Lăng":[73.12,"T26 (22/06)",26],"(LSO) Hữu Lũng":[63.83,"T26 (22/06)",26],"(LSO) Lộc Bình":[70.61,"T32 (03/08)",26],"(LSO) Na Sầm":[72.79,"T46 (09/11)",26],"(LSO) Tam Thanh":[71.79,"T33 (10/08)",26],"(LSO) Thất Khê":[79.92,"T45 (02/11)",26],"(LSO) Đình Lập":[79.92,"T44 (26/10)",26],"(LSO) Đông Kinh":[78.0,"T49 (30/11)",26],"(LSO) Đồng Đăng":[82.89,"T49 (30/11)",26],"(QNI) Ba Chẽ":[84.05,"T46 (09/11)",26],"(QNI) Bãi Cháy":[71.81,"T47 (16/11)",10],"(QNI) Bình Liêu":[83.22,"T33 (10/08)",26],"(QNI) Cao Xanh":[69.52,"T49 (30/11)",26],"(QNI) Cô Tô 1":[68.01,"T51 (14/12)",16],"(QNI) Cửa Ông 1":[74.74,"T45 (02/11)",26],"(QNI) Cửa Ông 2":[76.6,"T26 (22/06)",26],"(QNI) Hoành Bồ":[71.46,"T45 (02/11)",26],"(QNI) Hạ Long":[68.02,"T46 (09/11)",26],"(QNI) Hồng Gai":[57.18,"T49 (30/11)",12],"(QNI) Móng Cái 1":[73.68,"T45 (02/11)",26],"(QNI) Mạo Khê":[79.9,"T40 (28/09)",26],"(QNI) Quang Hanh":[75.25,"T42 (12/10)",26],"(QNI) Quảng Hà":[77.64,"T45 (02/11)",26],"(QNI) Quảng Yên":[72.93,"T29 (13/07)",26],"(QNI) Tiên Yên":[76.69,"T38 (14/09)",26],"(QNI) Uông Bí":[71.73,"T46 (09/11)",26],"(QNI) Việt Hưng":[73.64,"T51 (14/12)",26],"(QNI) Vân Đồn 1":[69.17,"T46 (09/11)",16],"(QNI) Đông Triều":[81.67,"T51 (14/12)",26],"(QNI) Đầm Hà":[84.11,"T33 (10/08)",26]},"tot":{"(LSO) Bình Gia":[86.38,"T46 (09/11)",26],"(LSO) Bắc Sơn":[82.77,"T46 (09/11)",26],"(LSO) Chi Lăng":[72.67,"T46 (09/11)",26],"(LSO) Hữu Lũng":[62.87,"T46 (09/11)",26],"(LSO) Lộc Bình":[69.09,"T32 (03/08)",26],"(LSO) Na Sầm":[71.73,"T45 (02/11)",26],"(LSO) Tam Thanh":[71.26,"T33 (10/08)",26],"(LSO) Thất Khê":[79.92,"T45 (02/11)",26],"(LSO) Đình Lập":[79.92,"T44 (26/10)",26],"(LSO) Đông Kinh":[78.0,"T49 (30/11)",26],"(LSO) Đồng Đăng":[82.9,"T49 (30/11)",26],"(QNI) Ba Chẽ":[84.05,"T46 (09/11)",26],"(QNI) Bãi Cháy":[71.93,"T48 (23/11)",10],"(QNI) Bình Liêu":[83.22,"T33 (10/08)",26],"(QNI) Cao Xanh":[68.14,"T49 (30/11)",26],"(QNI) Cô Tô 1":[63.38,"T51 (14/12)",16],"(QNI) Cửa Ông 1":[75.36,"T45 (02/11)",26],"(QNI) Cửa Ông 2":[76.69,"T26 (22/06)",26],"(QNI) Hoành Bồ":[71.46,"T45 (02/11)",26],"(QNI) Hạ Long":[66.63,"T46 (09/11)",26],"(QNI) Hồng Gai":[54.46,"T49 (30/11)",12],"(QNI) Móng Cái 1":[73.0,"T45 (02/11)",26],"(QNI) Mạo Khê":[78.94,"T27 (29/06)",26],"(QNI) Quang Hanh":[75.72,"T42 (12/10)",26],"(QNI) Quảng Hà":[74.39,"T44 (26/10)",26],"(QNI) Quảng Yên":[73.54,"T29 (13/07)",26],"(QNI) Tiên Yên":[74.35,"T27 (29/06)",26],"(QNI) Uông Bí":[70.14,"T46 (09/11)",26],"(QNI) Việt Hưng":[72.39,"T51 (14/12)",26],"(QNI) Vân Đồn 1":[69.17,"T46 (09/11)",16],"(QNI) Đông Triều":[80.0,"T33 (10/08)",26],"(QNI) Đầm Hà":[84.02,"T33 (10/08)",26]}};
+function _ncPrep(ser,moc){ // ser: [{d,v,n}] tăng dần theo ngày → thêm w (7N), best (mốc). moc=[%,nhãn tuần,...] cố định từ file 6 tháng; không có thì lấy mốc 7N chạy theo sheet
  let b=null,bd=null;
  ser.forEach((x,i)=>{
   if(i<6){x.w=null;x.best=null;x.bd=null;return;}
   let v=0,n=0;for(let k=i-6;k<=i;k++){v+=ser[k].v;n+=ser[k].n;}
   x.w=v>0?n/v*100:null;
+  if(moc){x.best=moc[0];x.bd=moc[1];x.stat=true;return;}
   if(x.w!=null&&(b==null||x.w>b)){b=x.w;bd=x.d;}
   x.best=b;x.bd=bd;
  });
@@ -5632,7 +5637,7 @@ function _ncForecast(ser,i){
   if(s===1)w1=w; if(s===2)w2=w;
   const rs=_ncReasons(w,best);
   if(rs.length&&kHit==null){kHit=s;why=rs;}
-  if(w!=null&&(best==null||w>best))best=w;
+  if(!x.stat&&w!=null&&(best==null||w>best))best=w;
  }
  // %GTC/ngày tối thiểu cần giữ 2 ngày tới để 7N không chạm luật
  const thr=Math.max(NC_NGUONG_THAP,NC_TY_LE_MOC*(x.best||0));
@@ -5660,10 +5665,25 @@ async function buildNguyCoPage(){
  try{
   const dt=s=>(String(s==null?'':s).match(/\d{4}-\d{2}-\d{2}/)||[''])[0];
   const P=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isNaN(n)?null:n;};
-  const raw=(window._D&&window._D.gtcTotalBC)||[];
   const by={};
-  raw.slice(1).forEach(r=>{const bc=(r[1]||'').trim();if(!bc||/grand total/i.test(bc))return;const d=dt(r[2]);if(!d)return;const v=P(r[3]),n=P(r[6]);if(v==null||n==null)return;
-   const o=(by[bc]=by[bc]||{});const c=(o[d]=o[d]||{d,v:0,n:0});c.v+=v;c.n+=n;});
+  let basis='tot';
+  // ưu tiên tab Ca1+Tồn theo BC (nếu đã có); gviz trả sheet khác khi tên tab không tồn tại nên PHẢI kiểm tiêu đề
+  try{
+   const t=await fetchSheet('GTC ca 1,2 theo Bưu Cục',0);const h=(t[0]||[]).map(x=>String(x).trim());
+   const iBC=h.indexOf('Bưu Cục'),iLo=h.indexOf('Loại hàng'),iNg=h.indexOf('Ngày'),iV=h.indexOf('Volume'),iN=h.indexOf('Số đơn GTC');
+   if(iBC>=0&&iLo>=0&&iNg>=0&&iV>=0&&iN>=0){
+    t.slice(1).forEach(r=>{const bc=(r[iBC]||'').trim();if(!/^\((LSO|QNI)\)/.test(bc))return;const lo=(r[iLo]||'').trim().toLowerCase();if(lo!=='hàng mới ca 1'&&lo!=='hàng tồn')return;
+     const d=dt(r[iNg]);if(!d)return;const v=P(r[iV]),n=P(r[iN]);if(v==null||n==null)return;
+     const o=(by[bc]=by[bc]||{});const c=(o[d]=o[d]||{d,v:0,n:0});c.v+=v;c.n+=n;});
+    if(Object.keys(by).length)basis='c1t';
+   }
+  }catch(_e){}
+  if(basis==='tot'){
+   const raw=(window._D&&window._D.gtcTotalBC)||[];
+   raw.slice(1).forEach(r=>{const bc=(r[1]||'').trim();if(!bc||/grand total/i.test(bc))return;const d=dt(r[2]);if(!d)return;const v=P(r[3]),n=P(r[6]);if(v==null||n==null)return;
+    const o=(by[bc]=by[bc]||{});const c=(o[d]=o[d]||{d,v:0,n:0});c.v+=v;c.n+=n;});
+  }
+  const MOC=NC_MOC[basis];
   const dates=new Set();Object.values(by).forEach(o=>Object.keys(o).forEach(d=>dates.add(d)));
   const gLatest=[...dates].sort().pop();
   if(!gLatest){el.innerHTML='<div class="analysis-box">Chưa có dữ liệu GTC Total theo Bưu Cục — không có dữ liệu.</div>';return;}
@@ -5673,11 +5693,12 @@ async function buildNguyCoPage(){
    if(!ser.length)return;
    if(ser[ser.length-1].d!==gLatest){missing.push(bc);return;}
    if(ser.length<10){short.push(bc);return;}
-   all[bc]=_ncPrep(ser);
+   all[bc]=_ncPrep(ser,MOC[bc]);
   });
   const cc=window._CC_BCAM||{};
   const fD=iso=>{if(!iso)return'—';const p=iso.split('-');return p.length===3?`${p[2]}/${p[1]}`:iso;};
   const pct=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
+  const bdT=b=>/^T\d/.test(b||'')?b:fD(b);
   const rows=[];
   Object.keys(all).forEach(bc=>{
    const ser=all[bc],i=ser.length-1,x=ser[i];
@@ -5690,7 +5711,7 @@ async function buildNguyCoPage(){
   const bt=_ncBacktest(all);
   rows.sort((a,b)=>a.st-b.st||(a.st===1?(a.f.k-b.f.k):0)||((a.w||0)-(b.w||0)));
   const cnt=[0,0,0,0];rows.forEach(r=>cnt[r.st]++);
-  window._NGUYCO={day:gLatest,rows,bt,cnt};
+  window._NGUYCO={day:gLatest,rows,bt,cnt,basis};
 
   const LBL=['🔴 Cảnh báo','🟠 Sắp cảnh báo','🟡 Theo dõi','🟢 Chưa chạm luật'],COL=['#B91C1C','#C2410C','#A16207','#15803D'],BG=['#FEF2F2','#FFF7ED','#FEFCE8','#F0FDF4'];
   const reasonTxt=(rs,best)=>rs.map(c=>c==='A'?`7N &lt; ${NC_NGUONG_THAP}%`:`7N &lt; ${Math.round(NC_TY_LE_MOC*100)}% mốc tốt nhất (${pct(best)})`).join(' · ');
@@ -5709,7 +5730,8 @@ async function buildNguyCoPage(){
   const TH=(t,sub)=>`<th style="padding:8px 9px;text-align:center;font-weight:800;font-size:11.5px;color:#FFFFFF;white-space:nowrap">${t}${sub?`<div style="font-size:9px;font-weight:600;color:#DBE4F3;margin-top:1px">${sub}</div>`:''}</th>`;
   const kpi=(lbl,val,col)=>`<div style="flex:1;min-width:130px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:26px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;
 
-  let h=`<div class="page-header"><div class="page-title">🔮 Bưu Cục Nguy Cơ Bất Ổn (cảnh báo sớm)</div><div class="page-meta"><span class="tag tag-orange">📅 Số liệu đến ${fD(gLatest)} · lịch sử ${rows.length?fD(rows[0].first):'—'} → ${fD(gLatest)}</span><span class="tag" style="background:#FEE2E2;color:#B91C1C;font-weight:700">A: %GTC 7N &lt; ${NC_NGUONG_THAP}%</span><span class="tag" style="background:#FFEDD5;color:#C2410C;font-weight:700">B: %GTC 7N &lt; ${Math.round(NC_TY_LE_MOC*100)}% mốc tốt nhất</span><button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="buildNguyCoPage()">🔄 Tải lại</button></div></div>`;
+  let h=`<div class="page-header"><div class="page-title">🔮 Bưu Cục Nguy Cơ Bất Ổn (cảnh báo sớm)</div><div class="page-meta"><span class="tag tag-orange">📅 Số liệu đến ${fD(gLatest)} · lịch sử ${rows.length?fD(rows[0].first):'—'} → ${fD(gLatest)}</span><span class="tag" style="background:#FEE2E2;color:#B91C1C;font-weight:700">A: %GTC 7N &lt; ${NC_NGUONG_THAP}%</span><span class="tag" style="background:#FFEDD5;color:#C2410C;font-weight:700">B: %GTC 7N &lt; ${Math.round(NC_TY_LE_MOC*100)}% mốc 7 ngày tốt nhất 6 tháng</span><span class="tag" style="background:${basis==='c1t'?'#DCFCE7':'#FEF3C7'};color:${basis==='c1t'?'#166534':'#92400E'};font-weight:700">${basis==='c1t'?'Cơ sở: Hàng mới Ca 1 + Tồn':'Cơ sở tạm: Total (gồm Ca 2)'}</span><button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="buildNguyCoPage()">🔄 Tải lại</button></div></div>`;
+  if(basis!=='c1t')h+=`<div class="analysis-box" style="margin-bottom:14px;line-height:1.8">⚠️ <b>Chưa có số hàng ngày Hàng mới Ca 1 + Tồn theo Bưu Cục</b> trong sheet (mới có Ca1/Tồn theo AM hoặc theo BC nhưng chỉ TTS). Tạm dùng GTC <b>Total (gồm Ca 2)</b> và so với mốc Total cùng cơ sở để không lệch.<br>Để chuyển sang Ca1 + Tồn: thêm vào sheet tab <b>"GTC ca 1,2 theo Bưu Cục"</b> (xuất từ Looker như tab TTS: AM · Bưu Cục · Loại hàng · Ngày · Volume · Tỉ lệ gán · Tỉ lệ GTC · Số đơn GTC). Trang tự nhận và đổi sang mốc Ca1+Tồn.</div>`;
   h+=`<div style="display:flex;gap:11px;flex-wrap:wrap;margin-bottom:16px">${kpi('🔴 Đang cảnh báo',cnt[0],COL[0])}${kpi('🟠 Sắp cảnh báo (≤2 ngày)',cnt[1],COL[1])}${kpi('🟡 Theo dõi (3-7 ngày)',cnt[2],COL[2])}${kpi('🟢 Chưa chạm luật',cnt[3],COL[3])}</div>`;
 
   const body=rows.map((r,i)=>{
@@ -5719,7 +5741,7 @@ async function buildNguyCoPage(){
     +`<td style="padding:7px 12px;font-weight:700;color:var(--text-main);white-space:nowrap">${r.bc}</td>`
     +r.days.map(dayCell).join('')
     +`<td style="padding:7px 10px;text-align:center;font-weight:800;color:${COL[r.st]};white-space:nowrap">${pct(r.w)}</td>`
-    +`<td style="padding:7px 10px;text-align:center;font-weight:600;white-space:nowrap">${pct(r.best)}<div style="font-size:10px;color:var(--text-sub)">${fD(r.bd)}</div></td>`
+    +`<td style="padding:7px 10px;text-align:center;font-weight:600;white-space:nowrap">${pct(r.best)}<div style="font-size:10px;color:var(--text-sub)">${bdT(r.bd)}</div></td>`
     +`<td style="padding:7px 10px;text-align:center;font-weight:700;color:${r.ratio!=null&&r.ratio<NC_TY_LE_MOC*100?'#B91C1C':'var(--text-main)'};white-space:nowrap">${pct(r.ratio)}</td>`
     +`<td style="padding:7px 10px;text-align:center;font-weight:800;color:${COL[r.st]};white-space:nowrap">${LBL[r.st]}</td>`
     +`<td style="padding:7px 12px;text-align:left;font-size:12px;line-height:1.5;min-width:340px;max-width:460px;white-space:normal">${note(r)}</td></tr>`;
@@ -5730,7 +5752,7 @@ async function buildNguyCoPage(){
    <th style="padding:8px 9px;text-align:center;font-size:11.5px;font-weight:800;color:#FFFFFF;width:30px">#</th>
    <th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#FFFFFF">AM</th>
    <th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#FFFFFF">Bưu Cục</th>
-   ${dayHdr.map(d=>TH(d,'%GTC ngày')).join('')}${TH('%GTC 7N','ΣGTC÷ΣVol')}${TH('Mốc 7N tốt nhất','lịch sử')}${TH('7N ÷ Mốc','&lt;70% = B')}${TH('Trạng thái','')}
+   ${dayHdr.map(d=>TH(d,'%GTC ngày')).join('')}${TH('%GTC 7N','ΣGTC÷ΣVol')}${TH('Mốc 7 ngày tốt nhất','6 tháng (tuần)')}${TH('7N ÷ Mốc','&lt;70% = B')}${TH('Trạng thái','')}
    <th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#FFFFFF">Dự báo &amp; khuyến nghị</th>
    </tr></thead><tbody>${body}</tbody></table></div>`;
 
@@ -5741,12 +5763,13 @@ async function buildNguyCoPage(){
   an+=`<br>🟠 Sắp vào cảnh báo trong ≤2 ngày nếu giữ nhịp 3 ngày gần nhất: <b>${cnt[1]}</b> BC${cnt[1]?' — '+nm(org):''}.`;
   an+=`<br>🟡 Theo dõi (chạm sau 3-${NC_HORIZON} ngày): <b>${cnt[2]}</b> BC · 🟢 Chưa chạm luật: <b>${cnt[3]}</b> BC (trong đó <b>${rows.filter(r=>r.st===3&&r.w<NC_BATON_NGAY).length}</b> BC có 7N &lt; ${NC_BATON_NGAY}% — chưa phạm luật A/B nhưng thấp hơn chuẩn Vùng).`;
   const worstRatio=[...rows].filter(r=>r.ratio!=null).sort((a,b)=>a.ratio-b.ratio)[0];
-  if(worstRatio)an+=`<br>📉 Tụt xa mốc tốt nhất nhất: <b>${worstRatio.bc}</b> — 7N ${pct(worstRatio.w)} chỉ bằng ${pct(worstRatio.ratio)} mốc ${pct(worstRatio.best)} (${fD(worstRatio.bd)}).`;
+  if(worstRatio)an+=`<br>📉 Tụt xa mốc tốt nhất nhất: <b>${worstRatio.bc}</b> — 7N ${pct(worstRatio.w)} chỉ bằng ${pct(worstRatio.ratio)} mốc ${pct(worstRatio.best)} (${bdT(worstRatio.bd)}).`;
   const dayBad=rows.filter(r=>r.days[r.days.length-1].v>0&&r.days[r.days.length-1].n/r.days[r.days.length-1].v*100<NC_BATON_NGAY).length;
   an+=`<br>ℹ️ Có <b>${dayBad}</b> BC có %GTC ngày ${fD(gLatest)} &lt; ${NC_BATON_NGAY}% (chuẩn Bất Ổn Vùng) — ô ngày tô cam/đỏ trong bảng.`;
   if(bt.pred)an+=`<br>🧪 <b>Tự kiểm trên lịch sử</b> (${bt.cases.toLocaleString('vi-VN')} lượt BC-ngày lúc chưa cảnh báo): dự báo "chạm cảnh báo ≤2 ngày" phát ra <b>${bt.pred}</b> lần, đúng <b>${bt.hit}</b> lần (<b>${pct(bt.prec)}</b>); trong ${bt.real} lần thực tế chạm cảnh báo trong 2 ngày, báo trước được <b>${pct(bt.rec)}</b>. Tỉ lệ chạm ngẫu nhiên nền: ${pct(bt.base)}.`;
   else an+=`<br>🧪 Tự kiểm: chưa đủ dữ liệu lịch sử để đo độ chính xác.`;
-  an+=`<br>ℹ️ Mốc "tốt nhất lịch sử" chỉ tính trong dữ liệu sheet hiện có (${rows.length?fD(rows[0].first):'—'} → ${fD(gLatest)}, ${rows.length?rows[0].daysN:0} ngày), không phải toàn bộ lịch sử BC. Mẫu số %GTC = cột Volume của sheet "GTC Total theo Bưu Cục".`;
+  an+=`<br>ℹ️ Mốc = %GTC của <b>1 tuần ISO (7 ngày Thứ 2→CN) tốt nhất</b> trong 6 tháng T26 (22/06) → T51 (20/12) của chính BC, ${basis==='c1t'?'tính trên Hàng mới Ca 1 + Tồn':'tính trên Total gồm Ca 2 (cùng cơ sở số hàng ngày đang có)'}; nguồn file Looker đại nhân gửi 23/12. BC vào sau (Cô Tô 1, Vân Đồn 1, Hồng Gai, Bãi Cháy, Việt Hưng…) có mốc từ số tuần ít hơn.`;
+  if(bt.pred)an+=`<br>ℹ️ Phần tự kiểm dùng mốc cố định 6 tháng (đã gồm cả tương lai so với từng ngày kiểm) nên chỉ mang tính tham khảo.`;
   if(missing.length)an+=`<br>⚠️ Chưa có số ngày ${fD(gLatest)} nên chưa xét: ${missing.join(', ')}.`;
   if(short.length)an+=`<br>⚠️ Dưới 10 ngày dữ liệu nên chưa xét: ${short.join(', ')}.`;
   h+=`<div class="analysis-box" style="margin-top:14px;line-height:1.9">${an}</div></div>`;
