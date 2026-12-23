@@ -5838,7 +5838,7 @@ function _nguyCoCap(){
  c+=`\n⚪ Dưới chuẩn Bất Ổn Vùng (7N &lt;${NC_BATON_NGAY}%), chưa chạm luật A/B: <b>${grn.length}</b> BC`;
  if(grn.length)c+='\n'+grn.slice(0,MAX).map(r=>`• ${esc(r.bc)}: 7N ${pct(r.w)} (mốc ${pct(r.best)})`).join('\n')+more(grn);
  c+=`\n\n(${nNormal} BC còn lại bình thường — không liệt kê)`;
- const tags=_amTags([...red,...org].map(r=>r.am));
+ const tags=_amTags(R.filter(_nguyCoInc).map(r=>r.am)); // tag AM của MỌI BC có trong tin
  return _capWithTags(c,tags);
 }
 async function _nguyCoShot(){ // chụp thẻ bảng #nguyco-card → Blob (cùng cách các trang khác: clone ra ngoài màn hình, bỏ sticky/nút)
@@ -5850,6 +5850,7 @@ async function _nguyCoShot(){ // chụp thẻ bảng #nguyco-card → Blob (cùn
  const keep=new Set((window._NGUYCO&&window._NGUYCO.rows||[]).filter(_nguyCoInc).map(r=>r.bc));
  let nKeep=0;
  cl.querySelectorAll('.table-wrap>table tbody tr').forEach(tr=>{const tds=tr.querySelectorAll('td');const bc=tds[2]?tds[2].textContent.trim():'';if(keep.has(bc)){nKeep++;tds[0].textContent=nKeep;}else tr.remove();});
+ cl.querySelectorAll('.table-wrap>table tbody td').forEach(td=>{if(td.textContent.trim()==='🟢 Chưa chạm luật'){td.textContent='⚪ Dưới 60% (chuẩn Vùng)';td.style.color='#475569';td.parentElement.style.background='#F8FAFC';}}); // trong báo cáo bất ổn không để nhãn xanh
  const bdg=cl.querySelector('.card-info span');if(bdg)bdg.textContent=nKeep+' bưu cục (từ chuẩn bất ổn Vùng trở lên)';
  const tmp=document.createElement('div');tmp.id='tg-nguyco';tmp.style.cssText='position:fixed;top:-9999px;left:0;z-index:-1;width:1500px;padding:0;background:#fff';
  tmp.appendChild(cl);document.body.appendChild(tmp);
