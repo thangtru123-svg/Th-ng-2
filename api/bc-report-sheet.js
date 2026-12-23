@@ -1,6 +1,7 @@
 // /api/bc-report-sheet — phần số liệu lấy từ Google Sheet cho Báo cáo 2 Bưu Cục (Đông Kinh + Bình Gia).
 // Trả %GTC Ngày N-1 (Total + TTS) và Aging > 5 ngày (toàn bộ + TTS). Phần realtime nằm ở gtc_live.json.bcReport.
 // Dùng refresh token tài khoản @ghn của chủ (giống /api/n1) → app không cần đăng nhập Google.
+import { flattenGtcBc } from './_gtcbc.js';
 const CLIENT_ID = process.env.GOOGLE_OAUTH_CLIENT_ID;
 const CLIENT_SECRET = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
 const REFRESH_TOKEN = process.env.GOOGLE_REFRESH_TOKEN;
@@ -66,7 +67,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=86400');
     const tok = await ownerToken();
     const [gcTotal, gcTts, aging] = await Promise.all([
-      getSheet(tok, 'GTC Total theo Bưu Cục', SID),
+      getSheet(tok, 'GTC Total theo Bưu Cục', SID).then(flattenGtcBc), // 23/12: sheet thêm cột Loại hàng → gộp về 7 cột cũ
       getSheet(tok, 'GTC TTS theo Bưu Cục', SID),
       getSheet(tok, 'Aging> 5 Ngày', AGING_SID)
     ]);

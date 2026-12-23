@@ -4,6 +4,7 @@
 const CLIENT_ID = process.env.GOOGLE_OAUTH_CLIENT_ID;
 const CLIENT_SECRET = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
 const REFRESH_TOKEN = process.env.GOOGLE_REFRESH_TOKEN;
+import { flattenGtcBc } from './_gtcbc.js';
 const SID = '1Ec4qUpehq5ruroCTmw20cRDzkQiGmj9GLpS5f18UFE8';
 const VOL_ID = '1BsqjKaWRHSq8RaiQ0AD-cGBU3jsF-fu0fEwqHmt6gu4'; // chứa sheet Luong_NVBC (lương từng NV theo ngày)
 const NDAYS = 45;      // số ngày lịch sử
@@ -49,7 +50,7 @@ export default async function handler(req, res) {
     if (!qFrom && _cache.data && now - _cache.t < 20 * 60 * 1000) { res.setHeader('x-cache', 'hit'); res.status(200).json(_cache.data); return; }
     const tok = await ownerToken();
     const [gAM, gBC, fTA, fTB, fSA, fSB, fTtA, fTtB, fShA, fShB, nsNV, gTtsA, gTtsB, odrA, odrB, oprA, oprB, luongRows] = await Promise.all([
-      getSheet(tok, 'GTC Total theo AM'), getSheet(tok, 'GTC Total theo Bưu Cục'),
+      getSheet(tok, 'GTC Total theo AM'), getSheet(tok, 'GTC Total theo Bưu Cục').then(flattenGtcBc), // 23/12: sheet thêm cột Loại hàng → gộp về 7 cột cũ
       getSheet(tok, 'FD Total theo AM'), getSheet(tok, 'FD Total theo Bưu Cục'),
       getSheet(tok, 'FD SME theo AM'), getSheet(tok, 'FD SME theo Bưu Cục'),
       getSheet(tok, 'FD TTS theo AM'), getSheet(tok, 'FD TTS theo Bưu Cục'),

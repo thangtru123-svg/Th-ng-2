@@ -114,6 +114,8 @@ const TG_TTS_THREAD   = 3;    // topic "TTS - Vận hành"
 ### GTC Total theo Bưu Cục
 `AM(0), BC(1), Ngày(2), Vol(3), %Gán(4), %GTC(5), nGTC(6)`
 
+> ⚠️ **23/12/2026 sheet đổi layout**: thêm cột `Loại hàng` (Hàng Mới Ca 1 / Hàng Mới Ca 2 / Hàng Tồn) + dòng `Grand Total` (AM trống). Layout thô: `AM, BC, Loại hàng, Ngày, Volume, %Gán, %GTC, nGTC`. Code vẫn đọc theo layout cũ dưới đây vì đã **gộp 3 loại về 1 dòng Total/ngày/BC** ở `_gtcBcFlatten()` (index.html, hook trong `_sheetViaApi`) và `api/_gtcbc.js` (`flattenGtcBc`, dùng trong `api/n1.js` + `api/bc-report-sheet.js`). Sửa 1 nơi nhớ sửa nơi kia.
+
 ### FD Total theo AM / BC
 `name(0), Ngày(1), %Vol(2), %FD(3)` — **%FD lưu dạng fraction 0–1**, nhân 100 mới ra %
 

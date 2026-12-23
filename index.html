@@ -497,6 +497,7 @@ async function _sheetViaApi(url){
       }
     }
     if(raw==null) raw=await _sheetDirectCsv(id,name,gid);
+    if(id===SID && (name==='GTC Total theo Bưu Cục' || (!name && String(gid)==='1926601399'))) raw=_gtcBcFlatten(raw); // 23/12: gộp Loại hàng về 7 cột cũ
     const csv=await _filter2T(id,name,gid,raw); // lọc 2 tỉnh (LS+QN) nếu bật
     window._apiCache[ck]=csv; return csv;
   })();
@@ -572,6 +573,31 @@ function _2TConfig(id,name,gid){
   }
   if(id==='1BsqjKaWRHSq8RaiQ0AD-cGBU3jsF-fu0fEwqHmt6gu4') return {mode:'bc',col:1}; // p18 Volume: cột Bưu Cục=1 (có tiền tố, bỏ dòng Grand Total/tỉnh khác)
   return null;
+}
+/* ===== CHUẨN HOÁ "GTC Total theo Bưu Cục" về 7 CỘT CŨ (23/12/2026) =====
+   Đại nhân thêm cột "Loại hàng" vào sheet: mỗi (BC, ngày) có tới 3 dòng (Hàng Mới Ca 1 · Hàng Mới Ca 2 · Hàng Tồn)
+   + dòng "Grand Total" (AM trống). Layout cũ: AM0·BC1·Ngày2·Vol3·%Gán4·%GTC5·nGTC6 — mọi trang đọc theo layout cũ,
+   nên gộp 3 loại hàng về 1 dòng Total/ngày/BC để số KHÔNG đổi (Vol=ΣVol, nGTC=ΣnGTC, %gán=Σ(Vol×%gán)/ΣVol, %GTC=ΣnGTC/ΣVol).
+   Đã đối chiếu 22/12: Σ 32 BC = 38.666 đơn cần giao / 25.283 GTC = dòng Grand Total sheet AM. Layout cũ → trả nguyên bản.
+   Bản sao phía server: api/_gtcbc.js (flattenGtcBc) — sửa 1 nơi nhớ sửa nơi kia. */
+function _gtcBcFlatten(csv){
+  try{
+    const rows=parseCSV(csv); if(!rows||!rows.length)return csv;
+    if(!/lo[aạ]i\s*h[aà]ng/i.test(String((rows[0]||[])[2]==null?'':rows[0][2])))return csv; // layout cũ
+    const num=x=>{let s=String(x==null?'':x).trim();const pc=/%$/.test(s);s=s.replace(/%/g,'').replace(/,/g,'');const v=parseFloat(s);return isNaN(v)?0:(pc?v/100:v);};
+    const fr=v=>String(+v.toFixed(10)); const order=[],by={};
+    for(let i=1;i<rows.length;i++){
+      const r=rows[i]||[]; const am=String(r[0]==null?'':r[0]).trim(), bc=String(r[1]==null?'':r[1]).trim(), ng=String(r[3]==null?'':r[3]).trim();
+      if(!bc||!ng||/grand total/i.test(bc)||/grand total/i.test(am))continue;
+      const k=bc+'\u0001'+ng; let o=by[k];
+      if(!o){o=by[k]={am:'',bc,ng,vol:0,gan:0,n:0};order.push(o);}
+      if(!o.am&&am)o.am=am;
+      const vol=num(r[4]); o.vol+=vol; o.gan+=vol*num(r[5]); o.n+=num(r[7]);
+    }
+    const out=[['AM','Bưu Cục','Ngày','Volume','Tỉ lệ gán','Tỉ lệ GTC','Số đơn GTC']];
+    order.forEach(o=>out.push([o.am,o.bc,o.ng,String(Math.round(o.vol)),o.vol>0?fr(o.gan/o.vol):'0',o.vol>0?fr(o.n/o.vol):'0',String(Math.round(o.n))]));
+    return _rowsToCsv(out);
+  }catch(e){ console.warn('[gtcBC] lỗi chuẩn hoá, giữ nguyên',e&&e.message); return csv; }
 }
 async function _filter2T(id,name,gid,csv){
   try{
