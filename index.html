@@ -3248,6 +3248,16 @@ async function sendAllToTelegram(){
   }catch(_e){console.warn('TG p45 lỗi:',_e&&_e.message);_tgFail('Bưu Cục Bất Ổn (Vùng)');}
   await new Promise(r=>setTimeout(r,700));
 
+  /* --- P65 (mục 9): BC Nguy Cơ Bất Ổn (cảnh báo sớm) → topic "Vận hành chung" --- */
+  try{
+   if(btn)btn.innerHTML='⏳ Đang gửi: BC Nguy Cơ Bất Ổn...';
+   await navTo('p65');
+   await new Promise(r=>setTimeout(r,500));
+   const _ncR=await _nguyCoSend();
+   if(!_ncR.ok)throw new Error(_ncR.err||'TG lỗi');
+  }catch(_e){console.warn('TG p65 lỗi:',_e&&_e.message);_tgFail('BC Nguy Cơ Bất Ổn (mục 9)',_e&&_e.message);}
+  await new Promise(r=>setTimeout(r,700));
+
   /* --- Thư Vũ (@anhthuvu123): Tin 1 "BÁO CÁO GTC 9H" (10 BC GTC thấp nhất Vùng) + Tin 2 "Báo cáo năng suất 10h" (BC diện chị <60%) ---
      Đại nhân chốt 19/11: THAY cho các tin p51 riêng lẻ từng BC (trang p51 + nút bắn tay từng BC vẫn giữ). */
   let _tv1Res=null,_tv2Res=null;
@@ -5756,7 +5766,7 @@ async function buildNguyCoPage(){
   const TH=(t,sub)=>`<th style="padding:8px 9px;text-align:center;font-weight:800;font-size:11.5px;color:#FFFFFF;white-space:nowrap">${t}${sub?`<div style="font-size:9px;font-weight:600;color:#DBE4F3;margin-top:1px">${sub}</div>`:''}</th>`;
   const kpi=(lbl,val,col)=>`<div style="flex:1;min-width:130px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:26px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;
 
-  let h=`<div class="page-header"><div class="page-title">🔮 Bưu Cục Nguy Cơ Bất Ổn (cảnh báo sớm)</div><div class="page-meta"><span class="tag tag-orange">📅 Số liệu đến ${fD(gLatest)} · lịch sử ${rows.length?fD(rows[0].first):'—'} → ${fD(gLatest)}</span><span class="tag" style="background:#FEE2E2;color:#B91C1C;font-weight:700">A: %GTC 7N &lt; ${NC_NGUONG_THAP}%</span><span class="tag" style="background:#FFEDD5;color:#C2410C;font-weight:700">B: %GTC 7N &lt; ${Math.round(NC_TY_LE_MOC*100)}% mốc 7 ngày tốt nhất 6 tháng</span><span class="tag" style="background:${basis==='c1t'?'#DCFCE7':'#FEF3C7'};color:${basis==='c1t'?'#166534':'#92400E'};font-weight:700">${basis==='c1t'?'Cơ sở: Hàng mới Ca 1 + Tồn':'Cơ sở tạm: Total (gồm Ca 2)'}</span><button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="buildNguyCoPage()">🔄 Tải lại</button></div></div>`;
+  let h=`<div class="page-header"><div class="page-title">🔮 Bưu Cục Nguy Cơ Bất Ổn (cảnh báo sớm)</div><div class="page-meta"><span class="tag tag-orange">📅 Số liệu đến ${fD(gLatest)} · lịch sử ${rows.length?fD(rows[0].first):'—'} → ${fD(gLatest)}</span><span class="tag" style="background:#FEE2E2;color:#B91C1C;font-weight:700">A: %GTC 7N &lt; ${NC_NGUONG_THAP}%</span><span class="tag" style="background:#FFEDD5;color:#C2410C;font-weight:700">B: %GTC 7N &lt; ${Math.round(NC_TY_LE_MOC*100)}% mốc 7 ngày tốt nhất 6 tháng</span><span class="tag" style="background:${basis==='c1t'?'#DCFCE7':'#FEF3C7'};color:${basis==='c1t'?'#166534':'#92400E'};font-weight:700">${basis==='c1t'?'Cơ sở: Hàng mới Ca 1 + Tồn':'Cơ sở tạm: Total (gồm Ca 2)'}</span><button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="buildNguyCoPage()">🔄 Tải lại</button><button class="tg-inpage-btn" onclick="sendNguyCoToTelegram(this)">📤 Bắn TG (Vận hành chung)</button></div></div>`;
   if(basis!=='c1t')h+=`<div class="analysis-box" style="margin-bottom:14px;line-height:1.8">⚠️ <b>Chưa đọc được cột "Loại hàng"</b> của sheet "GTC Total theo Bưu Cục" nên tạm dùng GTC <b>Total (gồm Ca 2)</b> và so với mốc Total cùng cơ sở. Bấm "🔄 Tải lại" (hoặc "Cập nhật dữ liệu") để nạp lại; nếu vẫn vậy thì kiểm tra tiêu đề cột Loại hàng.</div>`;
   h+=`<div style="display:flex;gap:11px;flex-wrap:wrap;margin-bottom:16px">${kpi('🔴 Đang cảnh báo',cnt[0],COL[0])}${kpi('🟠 Sắp cảnh báo (≤2 ngày)',cnt[1],COL[1])}${kpi('🟡 Theo dõi (3-7 ngày)',cnt[2],COL[2])}${kpi('🟢 Chưa chạm luật',cnt[3],COL[3])}</div>`;
 
@@ -5801,6 +5811,68 @@ async function buildNguyCoPage(){
   h+=`<div class="analysis-box" style="margin-top:14px;line-height:1.9">${an}</div></div>`;
   el.innerHTML=h;
  }catch(e){el.innerHTML='<div class="page-header"><div class="page-title">🔮 Bưu Cục Nguy Cơ Bất Ổn</div></div><div class="analysis-box">Lỗi: '+(e&&e.message||e)+'</div>';console.error('BC nguy cơ:',e);}
+}
+
+/* Telegram mục 9 — BC Nguy Cơ Bất Ổn → topic "Vận hành chung" (TG_VH_THREAD) của room TG_AGING_CHAT; dùng chung cho nút trên trang và bước trong "Bắn tất cả" */
+// Telegram chỉ bắn BC TỪ CHUẨN BẤT ỔN CỦA VÙNG TRỞ LÊN (đại nhân dặn 23/12): đang/sắp cảnh báo (🔴🟠) HOẶC %GTC 7N < NC_BATON_NGAY (60%); BC bình thường không bắn
+function _nguyCoInc(r){return r.st<=1||(r.w!=null&&r.w<NC_BATON_NGAY);}
+function _nguyCoCap(){
+ const T=window._NGUYCO; if(!T||!T.rows)return null;
+ if(!T.rows.some(_nguyCoInc))return null;
+ const dd=iso=>{const p=(iso||'').split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:iso;};
+ const pct=v=>v==null?'—':v.toFixed(1).replace('.',',')+'%';
+ const esc=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const bdT=b=>/^T\d/.test(b||'')?b:dd(b);
+ const R=T.rows,by=k=>R.filter(r=>r.st===k&&_nguyCoInc(r)),red=by(0),org=by(1),yel=by(2),grn=by(3),nNormal=R.filter(r=>!_nguyCoInc(r)).length;
+ const why=(f,best)=>f.why.map(c=>c==='A'?`dưới ${NC_NGUONG_THAP}%`:`dưới ${Math.round(NC_TY_LE_MOC*100)}% mốc ${pct(best)}`).join(' và ');
+ const need=f=>f.need==null||f.need<=0?'':(f.need>100?' · khó tránh dù 2 ngày tới đạt 100%':` · cần ≥${pct(f.need)}/ngày 2 ngày tới`);
+ const MAX=6,more=(a)=>a.length>MAX?`\n… và ${a.length-MAX} BC nữa (xem ảnh)`:'';
+ let c=`🔮 <b>BƯU CỤC NGUY CƠ BẤT ỔN — cảnh báo sớm — Ngày ${dd(T.day)}</b>\n`;
+ c+=`%GTC 7 ngày ${T.basis==='c1t'?'(Hàng mới Ca 1 + Tồn)':'(Total, tạm — chưa đọc được Loại hàng)'}: cảnh báo khi &lt;${NC_NGUONG_THAP}% hoặc &lt;${Math.round(NC_TY_LE_MOC*100)}% mốc 7 ngày tốt nhất 6 tháng.\n\n`;
+ c+=`🔴 Đang cảnh báo: <b>${red.length}</b> BC`;
+ if(red.length)c+='\n'+red.slice(0,MAX).map(r=>`• ${esc(r.bc)}: 7N <b>${pct(r.w)}</b> (mốc ${pct(r.best)} ${esc(bdT(r.bd))})${need(r.f)}`).join('\n')+more(red);
+ c+=`\n🟠 Sắp cảnh báo ≤2 ngày: <b>${org.length}</b> BC`;
+ if(org.length)c+='\n'+org.slice(0,MAX).map(r=>`• ${esc(r.bc)}: giữ ~${pct(r.f.rate)} → 7N còn ${pct(r.f.w2)}, vào cảnh báo sau ${r.f.k} ngày (${why(r.f,r.best)})${need(r.f)}`).join('\n')+more(org);
+ c+=`\n🟡 Theo dõi (chạm luật sau 3-${NC_HORIZON} ngày, 7N đã &lt;${NC_BATON_NGAY}%): <b>${yel.length}</b> BC`;
+ if(yel.length)c+='\n'+yel.slice(0,MAX).map(r=>`• ${esc(r.bc)}: 7N ${pct(r.w)}, giữ ~${pct(r.f.rate)} → chạm sau ~${r.f.k} ngày`).join('\n')+more(yel);
+ c+=`\n⚪ Dưới chuẩn Bất Ổn Vùng (7N &lt;${NC_BATON_NGAY}%), chưa chạm luật A/B: <b>${grn.length}</b> BC`;
+ if(grn.length)c+='\n'+grn.slice(0,MAX).map(r=>`• ${esc(r.bc)}: 7N ${pct(r.w)} (mốc ${pct(r.best)})`).join('\n')+more(grn);
+ c+=`\n\n(${nNormal} BC còn lại bình thường — không liệt kê)`;
+ const tags=_amTags([...red,...org].map(r=>r.am));
+ return _capWithTags(c,tags);
+}
+async function _nguyCoShot(){ // chụp thẻ bảng #nguyco-card → Blob (cùng cách các trang khác: clone ra ngoài màn hình, bỏ sticky/nút)
+ const card=document.getElementById('nguyco-card'); if(!card)throw new Error('chưa có bảng — mở mục 9 và chờ tải xong');
+ const cl=card.cloneNode(true);
+ cl.querySelectorAll('thead,th').forEach(e=>{e.style.position='';e.style.top='';e.style.zIndex='';});
+ cl.querySelectorAll('.tg-inpage-btn').forEach(e=>e.remove());
+ cl.querySelectorAll('.analysis-box').forEach(e=>e.remove());
+ const keep=new Set((window._NGUYCO&&window._NGUYCO.rows||[]).filter(_nguyCoInc).map(r=>r.bc));
+ let nKeep=0;
+ cl.querySelectorAll('.table-wrap>table tbody tr').forEach(tr=>{const tds=tr.querySelectorAll('td');const bc=tds[2]?tds[2].textContent.trim():'';if(keep.has(bc)){nKeep++;tds[0].textContent=nKeep;}else tr.remove();});
+ const bdg=cl.querySelector('.card-info span');if(bdg)bdg.textContent=nKeep+' bưu cục (từ chuẩn bất ổn Vùng trở lên)';
+ const tmp=document.createElement('div');tmp.id='tg-nguyco';tmp.style.cssText='position:fixed;top:-9999px;left:0;z-index:-1;width:1500px;padding:0;background:#fff';
+ tmp.appendChild(cl);document.body.appendChild(tmp);
+ await new Promise(r=>setTimeout(r,400));
+ try{ const img=await _captureEl('tg-nguyco'); if(!img||!img.size)throw new Error('ảnh rỗng (chưa render kịp)'); return img; }
+ finally{ tmp.remove(); }
+}
+async function _nguyCoSend(){ // trả {ok,err}
+ if(!window._NGUYCO)await buildNguyCoPage();
+ if(!window._NGUYCO||!window._NGUYCO.rows)throw new Error('chưa có dữ liệu mục 9');
+ const cap=_nguyCoCap(); if(!cap)return {ok:true,skipped:true,err:''}; // không có BC nào từ chuẩn bất ổn Vùng trở lên → không bắn
+ const img=await _nguyCoShot();
+ let res=await _tgSendPhoto(TG_AGING_CHAT,TG_VH_THREAD,img,cap);
+ if(!res||!res.ok)res=await _tgSendDoc(TG_AGING_CHAT,TG_VH_THREAD,img,cap); // ảnh quá rộng/cao → gửi dạng tài liệu
+ return {ok:!!(res&&res.ok),err:(res&&res.description)||''};
+}
+async function sendNguyCoToTelegram(btn){
+ const _t=btn?btn.textContent:''; if(btn){btn.disabled=true;btn.textContent='⏳ Đang bắn...';}
+ try{
+  const r=await _nguyCoSend();
+  alert(r.skipped?'Không có Bưu Cục nào từ chuẩn bất ổn của Vùng trở lên — không bắn.':r.ok?'✅ Đã bắn BC Nguy Cơ Bất Ổn (ảnh + nhận định + tag AM) vào topic Vận hành chung.':'Bắn lỗi: '+r.err);
+ }catch(e){alert('Lỗi bắn TG: '+e.message);}
+ finally{ if(btn){btn.disabled=false;btn.textContent=_t||'📤 Bắn TG (Vận hành chung)';} }
 }
 
 /* ===== p63 — SỨC KHOẺ BƯU CỤC (đại nhân đặt 15/12/2026): 1 bảng chấm đèn toàn Vùng, mỗi BC 8 chỉ số N-1 so mục tiêu =====
