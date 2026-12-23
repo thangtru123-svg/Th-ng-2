@@ -497,7 +497,7 @@ async function _sheetViaApi(url){
       }
     }
     if(raw==null) raw=await _sheetDirectCsv(id,name,gid);
-    if(id===SID && (name==='GTC Total theo Bưu Cục' || (!name && String(gid)==='1926601399'))) raw=_gtcBcFlatten(raw); // 23/12: gộp Loại hàng về 7 cột cũ
+    if(id===SID && (name==='GTC Total theo Bưu Cục' || (!name && String(gid)==='1926601399'))){ window._GTC_BC_RAW=raw; raw=_gtcBcFlatten(raw); } // 23/12: giữ bản thô (có Loại hàng) cho mục 9 (Ca1+Tồn); các trang khác dùng bản gộp Total 7 cột cũ
     const csv=await _filter2T(id,name,gid,raw); // lọc 2 tỉnh (LS+QN) nếu bật
     window._apiCache[ck]=csv; return csv;
   })();
@@ -5629,7 +5629,7 @@ async function sendBatOnVungToTelegram(btn){
    A) %GTC 7N < 45%  →  cảnh báo
    B) %GTC 7N < 70% × mốc "7 ngày (1 tuần ISO) tốt nhất trong 6 tháng T26→T51" của chính BC đó  →  cảnh báo
    CƠ SỞ SỐ LIỆU: đại nhân chốt chỉ lấy Hàng Mới Ca 1 + Hàng Tồn (KHÔNG Total gồm Ca 2). Mốc lấy từ file Looker "Xử lý thành công trong ngày" đại nhân gửi 23/12 (NC_MOC).
-   Số hàng ngày Ca1+Tồn theo BC: đọc tab "GTC ca 1,2 theo Bưu Cục" (cột AM,Bưu Cục,Loại hàng,Ngày,Volume,Tỉ lệ gán,Tỉ lệ GTC,Số đơn GTC). Tab CHƯA có trong sheet (23/12) → tạm dùng "GTC Total theo Bưu Cục" (gồm Ca 2, chênh Ca1+Tồn −1,7…+6,3% theo BC) và so với mốc Total CÙNG cơ sở, có banner báo rõ.
+   Số hàng ngày Ca1+Tồn theo BC: lấy từ sheet "GTC Total theo Bưu Cục" (từ 23/12 có cột Loại hàng; bản thô ở window._GTC_BC_RAW, lọc Hàng Mới Ca 1 + Hàng Tồn). Nếu không đọc được cột Loại hàng → tạm dùng Total (gồm Ca 2, chênh Ca1+Tồn −1,7…+6,3% theo BC) so với mốc Total CÙNG cơ sở, có banner báo rõ.
    Dự báo: giữ nhịp %GTC TB 3 ngày gần nhất cho các ngày tới, xem sau bao nhiêu ngày thì chạm A/B.
    Tự kiểm: chạy lại đúng luật này trên từng ngày quá khứ (chỉ dùng dữ liệu đến ngày đó) để đo dự báo "2 ngày tới" đúng bao nhiêu. */
 const NC_NGUONG_THAP=45, NC_TY_LE_MOC=0.70, NC_BATON_NGAY=60, NC_HORIZON=7;
@@ -5693,17 +5693,17 @@ async function buildNguyCoPage(){
   const P=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isNaN(n)?null:n;};
   const by={};
   let basis='tot';
-  // ưu tiên tab Ca1+Tồn theo BC (nếu đã có); gviz trả sheet khác khi tên tab không tồn tại nên PHẢI kiểm tiêu đề
+  // Sheet "GTC Total theo Bưu Cục" (từ 23/12) có cột Loại hàng: AM0·BC1·Loại2·Ngày3(header ghi nhầm 'Volume')·Vol4·%Gán5·%GTC6·nGTC7.
+  // Mục 9 chỉ lấy Hàng Mới Ca 1 + Hàng Tồn (KHÔNG Ca 2). Bản thô do tầng nạp sheet lưu ở window._GTC_BC_RAW (các trang khác dùng bản đã gộp Total).
   try{
-   const t=await fetchSheet('GTC ca 1,2 theo Bưu Cục',0);const h=(t[0]||[]).map(x=>String(x).trim());
-   const iBC=h.indexOf('Bưu Cục'),iLo=h.indexOf('Loại hàng'),iNg=h.indexOf('Ngày'),iV=h.indexOf('Volume'),iN=h.indexOf('Số đơn GTC');
-   if(iBC>=0&&iLo>=0&&iNg>=0&&iV>=0&&iN>=0){
-    t.slice(1).forEach(r=>{const bc=(r[iBC]||'').trim();if(!/^\((LSO|QNI)\)/.test(bc))return;const lo=(r[iLo]||'').trim().toLowerCase();if(lo!=='hàng mới ca 1'&&lo!=='hàng tồn')return;
-     const d=dt(r[iNg]);if(!d)return;const v=P(r[iV]),n=P(r[iN]);if(v==null||n==null)return;
+   const t=window._GTC_BC_RAW?parseCSV(window._GTC_BC_RAW):[];
+   if(t.length>1&&/lo[aạ]i\s*h[aà]ng/i.test(String((t[0]||[])[2]||''))){
+    t.slice(1).forEach(r=>{const bc=(r[1]||'').trim();if(!/^\((LSO|QNI)\)/.test(bc))return;const lo=(r[2]||'').trim().toLowerCase();if(lo!=='hàng mới ca 1'&&lo!=='hàng tồn')return;
+     const d=dt(r[3]);if(!d)return;const v=P(r[4]),n=P(r[7]);if(v==null||n==null)return;
      const o=(by[bc]=by[bc]||{});const c=(o[d]=o[d]||{d,v:0,n:0});c.v+=v;c.n+=n;});
     if(Object.keys(by).length)basis='c1t';
    }
-  }catch(_e){}
+  }catch(_e){console.warn('BC nguy cơ: đọc Loại hàng lỗi',_e&&_e.message);}
   if(basis==='tot'){
    const raw=(window._D&&window._D.gtcTotalBC)||[];
    raw.slice(1).forEach(r=>{const bc=(r[1]||'').trim();if(!bc||/grand total/i.test(bc))return;const d=dt(r[2]);if(!d)return;const v=P(r[3]),n=P(r[6]);if(v==null||n==null)return;
@@ -5757,7 +5757,7 @@ async function buildNguyCoPage(){
   const kpi=(lbl,val,col)=>`<div style="flex:1;min-width:130px;background:var(--card);border:1px solid var(--border);border-top:3px solid ${col};border-radius:12px;padding:12px 14px;text-align:center"><div style="font-size:11px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.4px">${lbl}</div><div style="font-size:26px;font-weight:800;color:${col};line-height:1.1;margin-top:3px">${val}</div></div>`;
 
   let h=`<div class="page-header"><div class="page-title">🔮 Bưu Cục Nguy Cơ Bất Ổn (cảnh báo sớm)</div><div class="page-meta"><span class="tag tag-orange">📅 Số liệu đến ${fD(gLatest)} · lịch sử ${rows.length?fD(rows[0].first):'—'} → ${fD(gLatest)}</span><span class="tag" style="background:#FEE2E2;color:#B91C1C;font-weight:700">A: %GTC 7N &lt; ${NC_NGUONG_THAP}%</span><span class="tag" style="background:#FFEDD5;color:#C2410C;font-weight:700">B: %GTC 7N &lt; ${Math.round(NC_TY_LE_MOC*100)}% mốc 7 ngày tốt nhất 6 tháng</span><span class="tag" style="background:${basis==='c1t'?'#DCFCE7':'#FEF3C7'};color:${basis==='c1t'?'#166534':'#92400E'};font-weight:700">${basis==='c1t'?'Cơ sở: Hàng mới Ca 1 + Tồn':'Cơ sở tạm: Total (gồm Ca 2)'}</span><button class="tg-inpage-btn" style="background:#16A34A;border-color:#16A34A" onclick="buildNguyCoPage()">🔄 Tải lại</button></div></div>`;
-  if(basis!=='c1t')h+=`<div class="analysis-box" style="margin-bottom:14px;line-height:1.8">⚠️ <b>Chưa có số hàng ngày Hàng mới Ca 1 + Tồn theo Bưu Cục</b> trong sheet (mới có Ca1/Tồn theo AM hoặc theo BC nhưng chỉ TTS). Tạm dùng GTC <b>Total (gồm Ca 2)</b> và so với mốc Total cùng cơ sở để không lệch.<br>Để chuyển sang Ca1 + Tồn: thêm vào sheet tab <b>"GTC ca 1,2 theo Bưu Cục"</b> (xuất từ Looker như tab TTS: AM · Bưu Cục · Loại hàng · Ngày · Volume · Tỉ lệ gán · Tỉ lệ GTC · Số đơn GTC). Trang tự nhận và đổi sang mốc Ca1+Tồn.</div>`;
+  if(basis!=='c1t')h+=`<div class="analysis-box" style="margin-bottom:14px;line-height:1.8">⚠️ <b>Chưa đọc được cột "Loại hàng"</b> của sheet "GTC Total theo Bưu Cục" nên tạm dùng GTC <b>Total (gồm Ca 2)</b> và so với mốc Total cùng cơ sở. Bấm "🔄 Tải lại" (hoặc "Cập nhật dữ liệu") để nạp lại; nếu vẫn vậy thì kiểm tra tiêu đề cột Loại hàng.</div>`;
   h+=`<div style="display:flex;gap:11px;flex-wrap:wrap;margin-bottom:16px">${kpi('🔴 Đang cảnh báo',cnt[0],COL[0])}${kpi('🟠 Sắp cảnh báo (≤2 ngày)',cnt[1],COL[1])}${kpi('🟡 Theo dõi (3-7 ngày)',cnt[2],COL[2])}${kpi('🟢 Chưa chạm luật',cnt[3],COL[3])}</div>`;
 
   const body=rows.map((r,i)=>{
