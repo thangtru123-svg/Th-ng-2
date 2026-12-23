@@ -5773,7 +5773,7 @@ async function buildNguyCoPage(){
     +`<td style="padding:7px 12px;text-align:left;font-size:12px;line-height:1.5;min-width:340px;max-width:460px;white-space:normal">${note(r)}</td></tr>`;
   }).join('');
 
-  h+=`<div class="card" id="nguyco-card"><div class="card-header"><div class="card-title"><div class="card-icon">🔮</div>%GTC Total 7 ngày gần nhất — đến ${fD(gLatest)}</div><div class="card-info"><span style="background:#FEE2E2;color:#B91C1C;font-weight:800;border-radius:20px;padding:2px 12px">${rows.length} bưu cục</span></div></div>
+  h+=`<div class="card" id="nguyco-card"><div class="card-header"><div class="card-title"><div class="card-icon">🔮</div>%GTC ${basis==='c1t'?'Hàng mới Ca 1 + Tồn':'Total'} 7 ngày gần nhất — đến ${fD(gLatest)}</div><div class="card-info"><span style="background:#FEE2E2;color:#B91C1C;font-weight:800;border-radius:20px;padding:2px 12px">${rows.length} bưu cục</span></div></div>
    <div class="table-wrap" style="overflow-x:auto;display:inline-block;max-width:100%"><table style="border-collapse:collapse;font-size:13px"><thead><tr style="background:#1F3864;color:#fff">
    <th style="padding:8px 9px;text-align:center;font-size:11.5px;font-weight:800;color:#FFFFFF;width:30px">#</th>
    <th style="padding:8px 12px;text-align:left;font-size:11.5px;font-weight:800;color:#FFFFFF">AM</th>
