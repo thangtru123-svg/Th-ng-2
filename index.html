@@ -9767,6 +9767,23 @@ function kdTargetBlock(aRec,maxIsoA,maxLabelA){
  const card=`<div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">🎯</div>D. Target tháng ${tm} theo AM (target gốc ×${mulTxt})</div><div class="card-info">Tiến độ · Dự kiến cuối tháng</div></div><div id="kd-am-tgt">${tbl}</div><div id="kd-note-tgt">${note}</div></div>`;
  return {card,tbl,note,R,T,Dm,dim};
 }
+/* Doanh thu theo AM (mục C + D trang Kinh Doanh, và 4 ảnh bắn Telegram topic Kinh doanh) lấy từ Data API qua /api/sheet?kd=1
+   (bảng Dtm_ops_DoanhThu_GTTC_V2 ⋈ dim_sales_owner, từ 01/08/2026). Đối chiếu 25/12/2026 với sheet "Kinh doanh": 1.731 cặp AM×ngày KHỚP 100% (doanh thu & số đơn), tuần/tháng khớp.
+   Chỉ dùng khi server báo đối chiếu JOIN ok; lỗi/không đăng nhập → trả null để trang tự dùng sheet cũ (dự phòng). Cache 10 phút. */
+async function _kdSqlAM(){
+ try{
+  const c=window._KD_SQL; if(c&&Date.now()-c.t<600000)return c.rows;
+  const tok=window._gToken; if(!tok)return null;
+  const r=await _origFetch('/api/sheet?kd=1',{headers:{Authorization:'Bearer '+tok}});
+  if(!r.ok)return null;
+  const j=await r.json();
+  if(!j||!j.check||!j.check.ok||!Array.isArray(j.rows)||!j.rows.length)return null;
+  // tuần Kinh doanh kết thúc THỨ 7: số tuần = tuần ISO của ngày Thứ 7 cuối tuần (T28 = 05–11/07/2026)
+  const wkOf=iso=>{const d=new Date(iso+'T00:00:00Z'),sat=new Date(d.getTime()+(6-d.getUTCDay())*86400000);const t=new Date(Date.UTC(sat.getUTCFullYear(),sat.getUTCMonth(),sat.getUTCDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));return Math.ceil(((t-new Date(Date.UTC(t.getUTCFullYear(),0,1)))/86400000+1)/7);};
+  const rows=j.rows.filter(x=>x.ngay&&x.ten_am).map(x=>({am:x.ten_am,week:wkOf(x.ngay),month:+x.ngay.slice(5,7),rev:x.doanh_thu,vol:x.so_don,iso:x.ngay,dom:+x.ngay.slice(8,10)}));
+  window._KD_SQL={t:Date.now(),rows,to:j.to}; return rows;
+ }catch(e){console.warn('KD SQL lỗi → dùng sheet:',e&&e.message);return null;}
+}
 async function buildKinhDoanhPage(){
  const el=document.getElementById('p22'); if(!el)return;
  try{
@@ -9787,6 +9804,9 @@ async function buildKinhDoanhPage(){
    const q=(rows[i][16]||'').trim();
    if(q){const iso=isoOf(rows[i][17]);aRec.push({am:(rows[i][23]||'').trim(),week:N(rows[i][21]),month:N(rows[i][20]),rev:N(rows[i][18]),vol:N(rows[i][19]),iso,dom:iso?+iso.slice(8,10):0});}
   }
+  const _sqlA=await _kdSqlAM(); let kdSrc='sheet';
+  if(_sqlA&&_sqlA.length){aRec.length=0;_sqlA.forEach(r=>aRec.push(r));kdSrc='sql';}
+  window._KD_SRC=kdSrc;
   const weeks=[...new Set(gRec.map(r=>r.week))].filter(Boolean).sort((a,b)=>a-b);
   const months=[...new Set(gRec.map(r=>r.month))].filter(Boolean).sort((a,b)=>a-b);
   if(!weeks.length||!months.length){el.innerHTML=`<div class="card"><p style="padding:16px;color:var(--text-sub)">Chưa có dữ liệu Kinh Doanh.</p></div>`;return;}
@@ -9884,7 +9904,7 @@ async function buildKinhDoanhPage(){
   const wkNote=`<div class="analysis-box"><b>📅 Tuần ${latestWk} (cùng kỳ — đến ${wkThru})</b> — Tổng doanh thu Vùng: <b>${vnd(regWkLast)} đ</b><br>Tăng/giảm: ${arw(dPct(regWkLast,regWkSeq))} so với tuần ${prevSeqWk} cùng kỳ (N-1)<br>So sánh theo AM với tuần ${prevSeqWk} (cùng kỳ):${wkBW?`<br>🟢 Tốt nhất <b>${wkBW.best.n}</b> (${arw(wkBW.best.d)})<br>🔴 Tệ nhất <b>${wkBW.worst.n}</b> (${arw(wkBW.worst.d)})`:'<br>không đủ dữ liệu so sánh'}</div>`;
   const moBW=bw(amNames,nm=>dPct(mg(nm,amLastM)&&mg(nm,amLastM).rev, amPrevSP[nm]&&amPrevSP[nm].rev));
   const moNote=`<div class="analysis-box"><b>📆 Tháng ${amLastM} (đến ${maxLabelA})</b> — Tổng doanh thu Vùng: <b>${vnd(moTotCur.rev)} đ</b><br>Tăng/giảm: ${arw(dPct(moTotCur.rev,moTotSp.rev))} so với cùng kỳ Tháng ${amPrevM} (${vnd(moTotSp.rev)} đ)<br>So sánh cùng kỳ Tháng ${amPrevM} theo AM:${moBW?`<br>🟢 Tốt nhất <b>${moBW.best.n}</b> (${arw(moBW.best.d)})<br>🔴 Tệ nhất <b>${moBW.worst.n}</b> (${arw(moBW.worst.d)})`:'<br>không đủ dữ liệu so sánh'}</div>`;
-  el.innerHTML=`<div class="page-header"><div class="page-title">Kinh Doanh XBG</div><div class="page-meta"><span class="tag tag-orange">💼 Doanh thu · Nguồn: sheet "Kinh doanh Vùng -AM"</span><span>Đơn vị: đồng (đầy đủ) · W${weeks[0]}–W${lastW} · số liệu: nhóm KH đến ${maxLabel} · theo AM đến ${maxLabelA}</span><button class="tg-inpage-btn" onclick="sendKDtoTelegram(this)">📤 Bắn DT theo AM (TG)</button></div></div>
+  el.innerHTML=`<div class="page-header"><div class="page-title">Kinh Doanh XBG</div><div class="page-meta"><span class="tag tag-orange">💼 Doanh thu · Nguồn: ${kdSrc==='sql'?'Data API (SQL) — theo AM · nhóm KH A/BCD/EF/G: sheet':'sheet "Kinh doanh Vùng -AM" (dự phòng — chưa đọc được Data API)'}</span><span>Đơn vị: đồng (đầy đủ) · W${weeks[0]}–W${lastW} · số liệu: nhóm KH đến ${maxLabel} · theo AM đến ${maxLabelA}</span><button class="tg-inpage-btn" onclick="sendKDtoTelegram(this)">📤 Bắn DT theo AM (TG)</button></div></div>
    <div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">📈</div>A. Tổng quan doanh thu</div><div class="card-info">KPI tháng/tuần · so sánh</div></div>${kpi}${mTbl}${ovNote}</div>
    <div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">👥</div>B. Chi tiết theo nhóm khách hàng</div><div class="card-info">A · BCD · EF · G (KH mới) · so sánh tuần/tháng</div></div>${gTbl}${gwTbl}<div style="font-weight:800;margin:14px 10px 2px;color:var(--orange-dark);font-size:15px">🆕 Phân tích tỉ lệ bán mới — nhóm G</div>${ngMonth}${ngWeek}${ngDay}${ngNote}</div>
    <div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">🧑‍💼</div>C. Doanh thu theo AM (còn đang làm việc)</div><div class="card-info">${amNames.length} AM active · Ngày → Tuần → Tháng</div></div><div style="font-weight:800;margin:12px 10px 4px;color:var(--orange-dark);font-size:15px">① Theo ngày — 7 ngày gần nhất</div><div id="kd-am-day">${amDayTbl}</div><div id="kd-note-day">${dayNote}</div><div style="font-weight:800;margin:16px 10px 4px;color:var(--orange-dark);font-size:15px">② Theo tuần — 4 tuần gần nhất</div><div id="kd-am-wk">${amWkTbl}</div><div id="kd-note-wk">${wkNote}</div><div style="font-weight:800;margin:16px 10px 4px;color:var(--orange-dark);font-size:15px">③ Theo tháng — đầy đủ</div><div id="kd-am-mo">${amMoTbl}</div><div id="kd-note-mo">${moNote}</div></div>${(kdTargetBlock(aRec,maxIsoA,maxLabelA)||{}).card||''}`;
