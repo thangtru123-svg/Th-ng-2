@@ -1,3 +1,4 @@
+// (File phụ — KHÔNG phải hàm riêng: Vercel Hobby tối đa 12 hàm, api/ đã đủ. Gọi qua /api/sheet?kd=1.)
 // Doanh thu GTTC (chưa VAT) + số đơn theo NGÀY × KHU VỰC × AM — đọc thẳng Data API GHN (thay sheet "Kinh doanh" cho phần bắn Telegram topic Kinh doanh).
 // Nguồn: sr_ghn_reporting.ops.Dtm_ops_DoanhThu_GTTC_V2 (chỉ XBG, bỏ sàn TMĐT, từ 01/01/2026) nối sr_dw_ghn.datawarehouse.dim_sales_owner để lấy AM
 //   AM = quản lý nhóm (group_manager), trống thì quản lý team (team_manager) — cùng cách tính báo cáo "[VÙNG] DOANH THU_GDV" trang theo Sales Owner.

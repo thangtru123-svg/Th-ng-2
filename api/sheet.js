@@ -83,7 +83,9 @@ function rowsToCsv(rows) {
   }).join(',')).join('\n');
 }
 
+import kdDoanhThu from './_kd.js';
 export default async function handler(req, res) {
+  if (String((req.query && req.query.kd) || '') === '1') return kdDoanhThu(req, res); // doanh thu GTTC theo AM từ Data API (cùng hàm để khỏi vượt 12 hàm Vercel Hobby)
   try {
     if (!CLIENT_ID || !CLIENT_SECRET || !REFRESH_TOKEN) {
       res.status(500).json({ error: 'not_configured' }); return;
