@@ -65,6 +65,7 @@ try {
   await page.addInitScript(() => { sessionStorage.setItem('_role', 'admin'); sessionStorage.setItem('_ae', 'kd-blast-bot'); sessionStorage.setItem('_an', 'Tự động 08:30'); window._gToken = 'robot'; });
   await page.route(u => /accounts\.google\.com|gsi\/client/.test(u.href), r => r.abort()); // không nạp thư viện đăng nhập Google
 
+  page.on('response', r => { try { const u = new URL(r.url()); if (u.pathname === '/api/sheet') log('api/sheet', u.searchParams.get('kd') ? 'kd=1' : (u.searchParams.get('sheet') || ('gid=' + u.searchParams.get('gid'))), '->', r.status()); } catch (_) {} });
   let kdCache = null;
   await page.route(u => u.pathname === '/api/sheet', async route => {
     const u = new URL(route.request().url());
@@ -103,7 +104,9 @@ try {
   await page.waitForTimeout(1500);
   let res = null;
   for (let k = 1; k <= 3; k++) { // giống Bắn tất cả: thử tối đa 3 lần, bảng nào đã gửi thì không gửi lại
-    res = await page.evaluate(async (first) => { window.__kdDone = window.__kdDone || new Set(); if (!document.getElementById('kd-am-day')) { try { await buildKinhDoanhPage(); } catch (_) {} } return await _kdBlastCore(window.__kdDone); }, k === 1);
+    const diag = await page.evaluate(async () => { window.__kdDone = window.__kdDone || new Set(); let be = ''; if (!document.getElementById('kd-am-day')) { try { await buildKinhDoanhPage(); } catch (e) { be = 'build ném lỗi: ' + (e && e.message); } } const el = document.getElementById('p22'); return be || (document.getElementById('kd-am-day') ? '' : 'p22: ' + ((el && el.innerText) || '(không có p22)').replace(/\s+/g, ' ').replace(/\d/g, '#').slice(0, 200)); });
+    if (diag) log('chẩn đoán:', diag);
+    res = await page.evaluate(async () => await _kdBlastCore(window.__kdDone));
     log('lần', k, res && res.ok ? 'OK' : 'lỗi: ' + (res && res.err));
     if (res && res.ok) break;
     await page.waitForTimeout(3000);
