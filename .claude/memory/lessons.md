@@ -38,3 +38,5 @@ _Các bài học chi tiết khác xem bảng "Lỗi đã gặp & cách xử lý"
 
 ## 2026-11-16 — Bộ lọc 2 tỉnh BỎ dòng Tổng (AM trống) của sheet "- AM" → trang nào đọc dòng Tổng sẽ mất số
 - `_2TConfig` mode 'am' (mọi sheet `... theo AM` / `... - AM`) loại dòng Grand Total để các trang tự cộng lại. p27 Rớt LC lấy số Vùng từ dòng Tổng của "LTC - AM" nên hộp "Tổng quan Lấy & Luân chuyển" báo "chưa có dữ liệu LTC" dù sheet có đủ (đại nhân bắt 16/11). Fix: Vùng = cộng các dòng AM (Σvol, %LTC/%LC gia quyền Volume — khớp dòng Tổng tuyệt đối 4 ngày). Quy tắc: trang mới KHÔNG được phụ thuộc dòng Tổng của sheet theo AM/BC; tự cộng. Và không đổ lỗi "sheet cập nhật trễ"/"bộ lọc" khi chưa kiểm — đối chiếu số dòng thật (app 550 vs sheet 610 = thiếu đúng 1 dòng/ngày).
+
+- 25/12/2026 — Thêm api/kd-doanhthu.js làm hàm Vercel thứ 13 → deploy Hobby thất bại (giới hạn 12 hàm), chặn cả các push sau. Cách đúng: logic ở api/_*.js, gắn vào hàm có sẵn (vd /api/sheet?kd=1). Sau khi push file vào api/ phải kiểm status Vercel của commit.
