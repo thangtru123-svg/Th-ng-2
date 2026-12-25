@@ -3,13 +3,16 @@
 // rồi gọi đúng hàm bắn có sẵn (_kdBlastCore). Số liệu: runner tự đọc Google Sheet (refresh token trong Secrets) + Data API (token trong Secrets) và đưa cho trang
 // qua page.route — KHÔNG thêm cửa hậu nào trên web Vercel.
 // Env: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, DATA_API_TOKEN_DT; tuỳ chọn SITE_URL, DRY_RUN=1 (ảnh gửi vào DM @thangvohinh thay vì topic Kinh doanh)
-import { chromium } from 'playwright';
-import { loadKd } from '../api/_kd.js';
+const gh = (lv, m) => console.log('::' + lv + '::' + String(m).replace(/[\r\n]+/g, ' | ').slice(0, 400)); // hiện ở mục Annotations của GitHub Actions (không chứa số liệu/khóa)
+let chromium, loadKd;
+try { ({ chromium } = await import('playwright')); ({ loadKd } = await import('../api/_kd.js')); }
+catch (e) { gh('error', 'nạp thư viện lỗi: ' + (e && e.message)); process.exit(1); }
+process.on('unhandledRejection', e => { gh('error', 'unhandledRejection: ' + (e && e.message)); });
 
 const SITE = process.env.SITE_URL || 'https://th-ng-2.vercel.app/';
 const DRY = process.env.DRY_RUN === '1';
 const DM_CHAT = '1747498029'; // @thangvohinh — chỉ để thử/báo lỗi
-const log = (...a) => console.log('[kd-blast]', ...a); // KHÔNG in số liệu/doanh thu ra log (repo công khai)
+const log = (...a) => { console.log('[kd-blast]', ...a); gh('notice', a.join(' ')); }; // KHÔNG in số liệu/doanh thu ra log (repo công khai)
 
 /* ===== đọc Google Sheet như /api/sheet (bằng refresh token tài khoản @ghn của chủ sheet) ===== */
 let _own = { t: null, exp: 0 };
@@ -57,6 +60,7 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
   const page = await ctx.newPage();
   page.on('pageerror', e => log('pageerror:', String(e && e.message).slice(0, 160)));
+  page.on('requestfailed', r => { if (/vercel\.app/.test(r.url())) log('requestfailed:', r.url().slice(0, 80), r.failure() && r.failure().errorText); });
   // bỏ qua đăng nhập + quyền bắn — chỉ trong trình duyệt của runner này
   await page.addInitScript(() => { sessionStorage.setItem('_role', 'admin'); sessionStorage.setItem('_ae', 'kd-blast-bot'); sessionStorage.setItem('_an', 'Tự động 08:30'); window._gToken = 'robot'; });
   await page.route(u => /accounts\.google\.com|gsi\/client/.test(u.href), r => r.abort()); // không nạp thư viện đăng nhập Google
@@ -111,7 +115,7 @@ try {
   log('XONG', DRY ? '(thử → DM @thangvohinh)' : '(đã bắn vào topic Kinh doanh)');
 } catch (e) {
   exitCode = exitCode || 1;
-  console.error('[kd-blast] LỖI:', String(e && e.message).slice(0, 300));
+  console.error('[kd-blast] LỖI:', String(e && e.message).slice(0, 300)); gh('error', 'LỖI: ' + (e && e.message));
   try { // báo lỗi vào DM @thangvohinh (không chứa số liệu)
     const pg = (browser.contexts()[0] || {}).pages ? browser.contexts()[0].pages()[0] : null;
     if (pg) await pg.evaluate(async (m, dm) => { try { await _tgSend(dm, null, '⚠️ <b>Tự bắn Kinh doanh 08:30 LỖI</b>\n' + m); } catch (_) {} }, String(e && e.message).slice(0, 300), Number(DM_CHAT));
