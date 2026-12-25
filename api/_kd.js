@@ -10,7 +10,11 @@ const DATA_BASE = 'https://data-api-provider.ghn.vn';
 const TOKEN = (process.env.DATA_API_TOKEN_DT || '').trim();
 const ALLOWED_DOMAIN = (process.env.ALLOWED_DOMAIN || 'ghn.vn').toLowerCase();
 const FROM = '2026-08-01';
-const TTL = 30 * 60 * 1000; // quota Data API tính theo POST /queries (200/ngày) → cache 30 phút
+const TTL = 30 * 60 * 1000; // quota Data API tính theo POST /queries (200/ngày). Chưa có số mới nhất (trước ~07:00 VN) → cache 30'; đã có số hôm qua → cache tới hết ngày VN (đại nhân chốt 25/12: chỉ lấy SỐ ĐẦU NGÀY, 1 lượt/ngày)
+const vnNow = () => new Date(Date.now() + 7 * 3600 * 1000);
+const vnDay = (d) => d.toISOString().slice(0, 10);
+const vnYesterday = () => vnDay(new Date(Date.now() + 7 * 3600 * 1000 - 24 * 3600 * 1000));
+const vnEndOfDayMs = () => { const n = vnNow(); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1) - 7 * 3600 * 1000; };
 
 const T_REV = 'sr_ghn_reporting.ops.Dtm_ops_DoanhThu_GTTC_V2';
 const T_OWN = 'sr_dw_ghn.datawarehouse.dim_sales_owner';
@@ -74,9 +78,11 @@ const num = v => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 const iso = v => String(v == null ? '' : v).slice(0, 10);
 
 async function load(withDup) {
-  const [main, tot] = await Promise.all([dataApiQuery(SQL_MAIN), dataApiQuery(SQL_TOTAL)]);
+  // Mặc định CHỈ 1 truy vấn (tốn 1 lượt quota). ?check=1 mới chạy thêm đối chiếu tổng không nối bảng + đếm khách trùng (đã kiểm 25/12: lệch 0, trùng 0).
+  const [main, tot] = await Promise.all([dataApiQuery(SQL_MAIN), withDup ? dataApiQuery(SQL_TOTAL) : Promise.resolve(null)]);
   const rows = main.map(r => ({ ngay: iso(r.ngay), khu_vuc: r.khu_vuc || '', ma_am: r.ma_am == null ? '' : String(r.ma_am), ten_am: r.ten_am || 'Chưa gắn AM', so_don: num(r.so_don), doanh_thu: num(r.doanh_thu) }));
   const sumDon = rows.reduce((s, r) => s + r.so_don, 0), sumDt = rows.reduce((s, r) => s + r.doanh_thu, 0);
+  if (!tot) return { from: FROM, to: rows.reduce((m, r) => (r.ngay > m ? r.ngay : m), ''), fetchedAt: new Date().toISOString(), n: rows.length, check: { ok: true, skipped: true }, rows };
   const t = tot[0] || {}, tDon = num(t.so_don), tDt = num(t.doanh_thu);
   // lệch >0,01% coi là JOIN bị nhân đôi/mất dòng → client KHÔNG được dùng số này làm chuẩn
   const lech = tDt ? Math.abs(sumDt - tDt) / tDt : 0;
@@ -99,7 +105,7 @@ export default async function handler(req, res) {
     let body;
     try { body = await _inflight; }
     catch (e) { if (_cache) { res.status(200).json({ ..._cache.body, stale: true }); return; } throw e; } // lỗi tạm → trả bản cache cũ còn hơn báo lỗi
-    if (body.check.ok) _cache = { body, exp: now + TTL }; // chỉ cache khi đối chiếu khớp
+    if (body.check.ok) _cache = { body, exp: body.to === vnYesterday() ? vnEndOfDayMs() : now + TTL }; // chỉ cache khi đối chiếu khớp; có số hôm qua → giữ tới hết ngày
     res.status(200).json(body);
   } catch (e) {
     const m = String((e && e.message) || e);

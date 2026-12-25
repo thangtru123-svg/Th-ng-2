@@ -3279,7 +3279,6 @@ async function sendAllToTelegram(){
    if(btn)btn.innerHTML='⏳ Đang gửi: Doanh thu theo AM...';
    await navTo('p22');
    await new Promise(r=>setTimeout(r,500));
-   window._KD_FRESH=true; try{await buildKinhDoanhPage();}catch(_e){console.warn('KD làm mới trước khi bắn lỗi:',_e&&_e.message);} // luôn lấy số mới nhất từ Data API trước khi chụp/bắn
    if(!document.getElementById('kd-am-day'))await buildKinhDoanhPage();
    // thử tối đa 3 lần (dựng lại trang KD nếu bảng chưa có); bảng nào đã gửi thì không gửi lại
    const _kdDone=new Set(); let _kdR=null;
@@ -9772,20 +9771,26 @@ function kdTargetBlock(aRec,maxIsoA,maxLabelA){
 }
 /* Doanh thu theo AM (mục C + D trang Kinh Doanh, và 4 ảnh bắn Telegram topic Kinh doanh) lấy từ Data API qua /api/sheet?kd=1
    (bảng Dtm_ops_DoanhThu_GTTC_V2 ⋈ dim_sales_owner, từ 01/08/2026). Đối chiếu 25/12/2026 với sheet "Kinh doanh": 1.731 cặp AM×ngày KHỚP 100% (doanh thu & số đơn), tuần/tháng khớp.
-   Chỉ dùng khi server báo đối chiếu JOIN ok; lỗi/không đăng nhập → trả null để trang tự dùng sheet cũ (dự phòng). Cache 10 phút. */
+   ĐẠI NHÂN CHỐT 25/12: chỉ lấy SỐ ĐẦU NGÀY, 1 lượt/ngày (tiết kiệm quota 200/ngày) → lưu localStorage theo ngày VN; dùng lại cả ngày khi đã có số hôm qua (to = hôm qua).
+   Chưa có số hôm qua (trước ~07:00 VN) → cho phép lấy lại tối đa 1 lần/giờ tới khi có. Lỗi/không đăng nhập → trả null để trang tự dùng sheet cũ (dự phòng). */
 async function _kdSqlAM(){
  try{
-  const fresh=!!window._KD_FRESH; window._KD_FRESH=false; // bắn Telegram → ép lấy số MỚI NHẤT (bỏ cache trình duyệt 10' + cache máy chủ 30')
-  const c=window._KD_SQL; if(!fresh&&c&&Date.now()-c.t<600000)return c.rows;
+  const vn=ms=>new Date(Date.now()+7*3600*1000+ms).toISOString().slice(0,10);
+  const today=vn(0), yday=vn(-86400000);
+  const okC=c=>c&&c.day===today&&Array.isArray(c.rows)&&c.rows.length&&(c.to===yday||Date.now()-c.t<3600000);
+  let c=window._KD_SQL; if(okC(c))return c.rows;
+  try{c=JSON.parse(localStorage.getItem('kd_sql_v1')||'null'); if(okC(c)){window._KD_SQL=c;return c.rows;}}catch(_){}
   const tok=window._gToken; if(!tok)return null;
-  const r=await _origFetch('/api/sheet?kd=1'+(fresh?'&fresh=1':''),{headers:{Authorization:'Bearer '+tok}});
+  const r=await _origFetch('/api/sheet?kd=1',{headers:{Authorization:'Bearer '+tok}});
   if(!r.ok)return null;
   const j=await r.json();
   if(!j||!j.check||!j.check.ok||!Array.isArray(j.rows)||!j.rows.length)return null;
   // tuần Kinh doanh kết thúc THỨ 7: số tuần = tuần ISO của ngày Thứ 7 cuối tuần (T28 = 05–11/07/2026)
   const wkOf=iso=>{const d=new Date(iso+'T00:00:00Z'),sat=new Date(d.getTime()+(6-d.getUTCDay())*86400000);const t=new Date(Date.UTC(sat.getUTCFullYear(),sat.getUTCMonth(),sat.getUTCDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));return Math.ceil(((t-new Date(Date.UTC(t.getUTCFullYear(),0,1)))/86400000+1)/7);};
   const rows=j.rows.filter(x=>x.ngay&&x.ten_am).map(x=>({am:x.ten_am,week:wkOf(x.ngay),month:+x.ngay.slice(5,7),rev:x.doanh_thu,vol:x.so_don,iso:x.ngay,dom:+x.ngay.slice(8,10)}));
-  window._KD_SQL={t:Date.now(),rows,to:j.to}; return rows;
+  const rec={day:today,t:Date.now(),to:j.to,rows}; window._KD_SQL=rec;
+  try{localStorage.setItem('kd_sql_v1',JSON.stringify(rec));}catch(_){}
+  return rows;
  }catch(e){console.warn('KD SQL lỗi → dùng sheet:',e&&e.message);return null;}
 }
 async function buildKinhDoanhPage(){
@@ -9953,8 +9958,7 @@ async function _kdBlastCore(done){
 }
 async function sendKDtoTelegram(btn){
  const _t=btn?btn.textContent:''; if(btn){btn.disabled=true;btn.textContent='⏳ Đang bắn...';}
- try{ window._KD_FRESH=true; try{await buildKinhDoanhPage();}catch(_e){console.warn('KD làm mới trước khi bắn lỗi:',_e&&_e.message);} // lấy số mới nhất trước khi chụp
-  const r=await _kdBlastCore(); alert(r.ok?'✅ Đã bắn các bảng Doanh thu theo AM + Target tháng (kèm phân tích) lên Telegram.':'Có lỗi khi bắn: '+r.err); }
+ try{ const r=await _kdBlastCore(); alert(r.ok?'✅ Đã bắn các bảng Doanh thu theo AM + Target tháng (kèm phân tích) lên Telegram.':'Có lỗi khi bắn: '+r.err); }
  catch(e){ alert('Lỗi bắn KD: '+e.message); }
  finally{ if(btn){btn.disabled=false;btn.textContent=_t||'📤 Bắn DT theo AM (TG)';} }
 }
