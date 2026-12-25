@@ -3279,6 +3279,7 @@ async function sendAllToTelegram(){
    if(btn)btn.innerHTML='⏳ Đang gửi: Doanh thu theo AM...';
    await navTo('p22');
    await new Promise(r=>setTimeout(r,500));
+   window._KD_FRESH=true; try{await buildKinhDoanhPage();}catch(_e){console.warn('KD làm mới trước khi bắn lỗi:',_e&&_e.message);} // luôn lấy số mới nhất từ Data API trước khi chụp/bắn
    if(!document.getElementById('kd-am-day'))await buildKinhDoanhPage();
    // thử tối đa 3 lần (dựng lại trang KD nếu bảng chưa có); bảng nào đã gửi thì không gửi lại
    const _kdDone=new Set(); let _kdR=null;
@@ -9774,9 +9775,10 @@ function kdTargetBlock(aRec,maxIsoA,maxLabelA){
    Chỉ dùng khi server báo đối chiếu JOIN ok; lỗi/không đăng nhập → trả null để trang tự dùng sheet cũ (dự phòng). Cache 10 phút. */
 async function _kdSqlAM(){
  try{
-  const c=window._KD_SQL; if(c&&Date.now()-c.t<600000)return c.rows;
+  const fresh=!!window._KD_FRESH; window._KD_FRESH=false; // bắn Telegram → ép lấy số MỚI NHẤT (bỏ cache trình duyệt 10' + cache máy chủ 30')
+  const c=window._KD_SQL; if(!fresh&&c&&Date.now()-c.t<600000)return c.rows;
   const tok=window._gToken; if(!tok)return null;
-  const r=await _origFetch('/api/sheet?kd=1',{headers:{Authorization:'Bearer '+tok}});
+  const r=await _origFetch('/api/sheet?kd=1'+(fresh?'&fresh=1':''),{headers:{Authorization:'Bearer '+tok}});
   if(!r.ok)return null;
   const j=await r.json();
   if(!j||!j.check||!j.check.ok||!Array.isArray(j.rows)||!j.rows.length)return null;
@@ -9951,7 +9953,8 @@ async function _kdBlastCore(done){
 }
 async function sendKDtoTelegram(btn){
  const _t=btn?btn.textContent:''; if(btn){btn.disabled=true;btn.textContent='⏳ Đang bắn...';}
- try{ const r=await _kdBlastCore(); alert(r.ok?'✅ Đã bắn các bảng Doanh thu theo AM + Target tháng (kèm phân tích) lên Telegram.':'Có lỗi khi bắn: '+r.err); }
+ try{ window._KD_FRESH=true; try{await buildKinhDoanhPage();}catch(_e){console.warn('KD làm mới trước khi bắn lỗi:',_e&&_e.message);} // lấy số mới nhất trước khi chụp
+  const r=await _kdBlastCore(); alert(r.ok?'✅ Đã bắn các bảng Doanh thu theo AM + Target tháng (kèm phân tích) lên Telegram.':'Có lỗi khi bắn: '+r.err); }
  catch(e){ alert('Lỗi bắn KD: '+e.message); }
  finally{ if(btn){btn.disabled=false;btn.textContent=_t||'📤 Bắn DT theo AM (TG)';} }
 }
