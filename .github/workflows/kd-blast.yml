@@ -8,8 +8,7 @@ on:
       dry_run:
         description: 'Thu: gui anh vao DM @thangvohinh thay vi topic Kinh doanh (1 = thu, 0 = ban that)'
         default: '1'
-  schedule:
-    - cron: '30 1 * * *'   # 08:30 gio VN (UTC+7). GitHub co the tre vai phut -> vai chuc phut; can dung gio thi kich bang cron-job.org (workflow_dispatch)
+  # Lich GitHub DA BO (hay tre, de ban doi). 08:30 do cron-job.org goi https://th-ng-2.vercel.app/api/bc2-refresh?wf=blast (api/bc2-refresh.js kich workflow nay, chong ban trung 50 phut)
 concurrency:
   group: kd-blast
   cancel-in-progress: false
@@ -30,10 +29,10 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Ban Telegram
         env:
-          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'all' }}
+          MODE: ${{ inputs.mode || 'all' }}
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
           DATA_API_TOKEN_DT: ${{ secrets.DATA_API_TOKEN_DT }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || '0' }}
+          DRY_RUN: ${{ inputs.dry_run || '0' }}
         run: node scripts/kd_blast.mjs
