@@ -11,6 +11,7 @@ process.on('unhandledRejection', e => { gh('error', 'unhandledRejection: ' + (e 
 
 const SITE = process.env.SITE_URL || 'https://th-ng-2.vercel.app/';
 const DRY = process.env.DRY_RUN === '1';
+const MODE = process.env.MODE === 'all' ? 'all' : 'kd'; // all = nút "Bắn tất cả" ngoài sidebar · kd = chỉ 4 ảnh Kinh doanh (mặc định khi thiếu biến → giữ hành vi cũ)
 const DM_CHAT = '1747498029'; // @thangvohinh — chỉ để thử/báo lỗi
 const log = (...a) => { console.log('[kd-blast]', ...a); gh('notice', a.join(' ')); }; // KHÔNG in số liệu/doanh thu ra log (repo công khai)
 
@@ -59,6 +60,7 @@ let exitCode = 0;
 try {
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
   const page = await ctx.newPage();
+  page.on('dialog', d => d.accept().catch(() => {})); // confirm/alert trong trang → đồng ý (không treo)
   page.on('pageerror', e => log('pageerror:', String(e && e.message).slice(0, 160)));
   page.on('requestfailed', r => { try { const u = new URL(r.url()); gh('warning', 'requestfailed ' + u.host + u.pathname.slice(0, 60) + ' ' + (r.failure() && r.failure().errorText)); } catch (_) {} });
   page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') gh('warning', 'console: ' + m.text().replace(/\d/g, '#').slice(0, 160)); });
@@ -90,7 +92,7 @@ try {
     } catch (e) { return route.fulfill({ status: 500, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: String(e && e.message).slice(0, 80) }); }
   });
   if (DRY) { // thử: đổi nơi nhận Telegram sang DM @thangvohinh (sửa chat_id, bỏ message_thread_id trong form gửi ảnh/tài liệu/tin)
-    await page.route(u => /api\.telegram\.org\/bot[^/]+\/send(Photo|Document|Message)/.test(u.href), async route => {
+    await page.route(u => /api\.telegram\.org\/bot[^/]+\/send[A-Za-z]+/.test(u.href), async route => {
       const req = route.request(); const ct = req.headers()['content-type'] || '';
       if (ct.includes('multipart/form-data')) {
         let b = req.postDataBuffer().toString('latin1');
@@ -107,6 +109,16 @@ try {
   await page.evaluate(() => { const o = document.getElementById('authOverlay'); if (o) o.style.display = 'none'; try { _startRoleObserver(); } catch (_) {} });
   log('nạp dữ liệu (init)…');
   await page.evaluate(() => init());
+  if (MODE === 'all') {
+    log('Bắn tất cả: bắt đầu…'); const t0 = Date.now();
+    const prog = setInterval(async () => { try { const t = await page.evaluate(() => ((document.getElementById('tgSidebarBtn') || {}).innerText || '')); console.log('[kd-blast] tiến độ:', String(t).replace(/\s+/g, ' ').slice(0, 90)); } catch (_) {} }, 60000);
+    try { await page.evaluate(() => { window._TG_LAST_FAILS = undefined; return sendAllToTelegram(); }); } finally { clearInterval(prog); }
+    const fails = await page.evaluate(() => window._TG_LAST_FAILS);
+    const mins = ((Date.now() - t0) / 60000).toFixed(1);
+    if (!Array.isArray(fails)) { exitCode = 1; throw new Error('Bắn tất cả không chạy tới cuối (' + mins + ' phút)'); }
+    if (fails.length) { exitCode = 1; throw new Error('Bắn tất cả xong sau ' + mins + ' phút nhưng THIẾU ' + fails.length + ' mục: ' + fails.join('; ')); }
+    log('XONG Bắn tất cả sau', mins, 'phút', DRY ? '(thử → DM @thangvohinh)' : '(đã bắn vào các topic)');
+  } else {
   log('mở trang Kinh Doanh và bắn…');
   await page.evaluate(() => { const n = document.querySelector(`[onclick="show('p22',this)"]`); if (n) n.click(); });
   await page.waitForTimeout(1500);
@@ -124,12 +136,13 @@ try {
   if (!res || !res.ok) { exitCode = 1; throw new Error('bắn không thành công: ' + (res && res.err)); }
   if (src !== 'sql') log('CẢNH BÁO: đã bắn bằng sheet dự phòng (Data API chưa đọc được)');
   log('XONG', DRY ? '(thử → DM @thangvohinh)' : '(đã bắn vào topic Kinh doanh)');
+  }
 } catch (e) {
   exitCode = exitCode || 1;
   console.error('[kd-blast] LỖI:', String(e && e.message).slice(0, 300)); gh('error', 'LỖI: ' + (e && e.message));
   try { // báo lỗi vào DM @thangvohinh (không chứa số liệu)
     const pg = (browser.contexts()[0] || {}).pages ? browser.contexts()[0].pages()[0] : null;
-    if (pg) await pg.evaluate(async (m, dm) => { try { await _tgSend(dm, null, '⚠️ <b>Tự bắn Kinh doanh 08:30 LỖI</b>\n' + m); } catch (_) {} }, String(e && e.message).slice(0, 300), Number(DM_CHAT));
+    if (pg) await pg.evaluate(async (m, dm) => { try { await _tgSend(dm, null, '⚠️ <b>Tự bắn 08:30 LỖI</b>\n' + m); } catch (_) {} }, String(e && e.message).slice(0, 300), Number(DM_CHAT));
   } catch (_) {}
 } finally {
   await browser.close();
