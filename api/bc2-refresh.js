@@ -3,12 +3,33 @@
 // Chỉ dispatch khi bây giờ nằm trong khung 30' kể từ 1 mốc (chống gọi nhầm giờ làm spam nhóm); script bên trong còn tự chống bắn trùng
 // theo mốc (data_bc2/NGÀY.json). Thêm ?force=1 để chạy THỬ ngoài mốc — khi đó script chỉ gửi riêng @thangvohinh, KHÔNG bắn nhóm.
 // Cần env GH_DISPATCH_TOKEN (PAT quyền actions:write) — cùng token /api/xbg-refresh đang dùng.
+// ── Thêm 25/12: ?wf=blast → kích workflow "Bắn tất cả tự động" (kd-blast.yml) đúng 08h30 VN. Chỉ dispatch trong khung 08:30–09:00 và khi 50' gần nhất CHƯA có lần chạy nào
+//    (chống bắn đôi khi cron gọi lặp / lịch GitHub chạy chen). ?force=1 → chạy THỬ (dry_run=1: ảnh vào DM @thangvohinh), bỏ qua khung giờ & chống trùng; ?mode=kd chỉ 4 ảnh Kinh doanh.
+async function blast(req, res, token) {
+  const H = { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'xbg-blast', 'Content-Type': 'application/json' };
+  const base = 'https://api.github.com/repos/thangtru123-svg/Th-ng-2/actions/workflows/kd-blast.yml';
+  const force = String((req.query && req.query.force) || '') === '1';
+  const mode = String((req.query && req.query.mode) || '') === 'kd' ? 'kd' : 'all';
+  const vn = new Date(Date.now() + 7 * 3600 * 1000), m = vn.getUTCHours() * 60 + vn.getUTCMinutes(), d = m - (8 * 60 + 30);
+  if (!force && !(d >= 0 && d < 30)) { res.status(200).json({ ok: true, dispatched: false, reason: 'ngoài khung 08:30–09:00 giờ VN, không chạy' }); return; }
+  if (!force) {
+    const lr = await fetch(base + '/runs?per_page=5', { headers: H });
+    if (!lr.ok) { res.status(502).json({ ok: false, step: 'list_runs', status: lr.status }); return; }
+    const runs = ((await lr.json()).workflow_runs || []);
+    const recent = runs.find(r => Date.now() - new Date(r.created_at).getTime() < 50 * 60 * 1000);
+    if (recent) { res.status(200).json({ ok: true, dispatched: false, reason: 'đã có lần chạy trong 50 phút gần nhất (' + recent.event + ' · ' + recent.status + ')' }); return; }
+  }
+  const r = await fetch(base + '/dispatches', { method: 'POST', headers: H, body: JSON.stringify({ ref: 'main', inputs: { mode, dry_run: force ? '1' : '0' } }) });
+  if (r.status === 204) { res.status(200).json({ ok: true, dispatched: true, mode, dry_run: force }); return; }
+  const t = await r.text(); res.status(502).json({ ok: false, step: 'dispatch', status: r.status, body: t.slice(0, 200) });
+}
 const SLOTS = [[9, 0], [12, 0], [15, 0], [18, 0], [21, 0], [23, 30]];
 export default async function handler(req, res) {
   if (req.method !== 'POST' && req.method !== 'GET') { res.status(405).json({ ok: false, error: 'GET/POST only' }); return; }
   const token = process.env.GH_DISPATCH_TOKEN;
   if (!token) { res.status(500).json({ ok: false, error: 'Chưa cấu hình GH_DISPATCH_TOKEN trên Vercel' }); return; }
   try {
+    if (String((req.query && req.query.wf) || '') === 'blast') { await blast(req, res, token); return; }
     const vn = new Date(Date.now() + 7 * 3600 * 1000);
     const m = vn.getUTCHours() * 60 + vn.getUTCMinutes() + (vn.getUTCHours() < 1 ? 1440 : 0);   // 23h30 gọi trễ qua 00h vẫn thuộc mốc 23h30
     const slot = SLOTS.find(([h, mi]) => { const d = m - (h * 60 + mi); return d >= 0 && d < 30; });
