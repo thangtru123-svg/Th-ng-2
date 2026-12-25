@@ -1,3 +1,0 @@
-SHOW TABLES FROM sr_dw_ghn.datawarehouse
-SHOW TABLES FROM sr_ghn_reporting.ops
-SHOW TABLES FROM sr_iceberg.raw
