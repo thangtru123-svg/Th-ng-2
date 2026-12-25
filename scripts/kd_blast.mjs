@@ -58,7 +58,7 @@ try {
   const page = await ctx.newPage();
   page.on('pageerror', e => log('pageerror:', String(e && e.message).slice(0, 160)));
   // bỏ qua đăng nhập + quyền bắn — chỉ trong trình duyệt của runner này
-  await page.addInitScript(() => { sessionStorage.setItem('_role', 'admin'); sessionStorage.setItem('_ae', 'kd-blast-bot'); sessionStorage.setItem('_an', 'Tự động 08:40'); window._gToken = 'robot'; });
+  await page.addInitScript(() => { sessionStorage.setItem('_role', 'admin'); sessionStorage.setItem('_ae', 'kd-blast-bot'); sessionStorage.setItem('_an', 'Tự động 08:30'); window._gToken = 'robot'; });
   await page.route(u => /accounts\.google\.com|gsi\/client/.test(u.href), r => r.abort()); // không nạp thư viện đăng nhập Google
 
   let kdCache = null;
@@ -114,7 +114,7 @@ try {
   console.error('[kd-blast] LỖI:', String(e && e.message).slice(0, 300));
   try { // báo lỗi vào DM @thangvohinh (không chứa số liệu)
     const pg = (browser.contexts()[0] || {}).pages ? browser.contexts()[0].pages()[0] : null;
-    if (pg) await pg.evaluate(async (m, dm) => { try { await _tgSend(dm, null, '⚠️ <b>Tự bắn Kinh doanh 08:40 LỖI</b>\n' + m); } catch (_) {} }, String(e && e.message).slice(0, 300), Number(DM_CHAT));
+    if (pg) await pg.evaluate(async (m, dm) => { try { await _tgSend(dm, null, '⚠️ <b>Tự bắn Kinh doanh 08:30 LỖI</b>\n' + m); } catch (_) {} }, String(e && e.message).slice(0, 300), Number(DM_CHAT));
   } catch (_) {}
 } finally {
   await browser.close();
