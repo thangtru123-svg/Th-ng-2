@@ -1,7 +1,10 @@
-name: KD tu ban 08h30 (Doanh thu theo AM + Target -> topic Kinh doanh)
+name: Ban tu dong 08h30 (Ban tat ca Telegram, gom Kinh doanh)
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: 'all = Ban tat ca (mac dinh) · kd = chi 4 anh Kinh doanh'
+        default: 'all'
       dry_run:
         description: 'Thu: gui anh vao DM @thangvohinh thay vi topic Kinh doanh (1 = thu, 0 = ban that)'
         default: '1'
@@ -15,7 +18,7 @@ permissions:
 jobs:
   blast:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,8 +28,9 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
-      - name: Ban 4 anh Kinh doanh
+      - name: Ban Telegram
         env:
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'all' }}
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
