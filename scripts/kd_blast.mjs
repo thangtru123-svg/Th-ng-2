@@ -68,7 +68,7 @@ try {
   await page.addInitScript(() => { sessionStorage.setItem('_role', 'admin'); sessionStorage.setItem('_ae', 'kd-blast-bot'); sessionStorage.setItem('_an', 'Tự động 08:30'); Object.defineProperty(window, '_gToken', { get() { return 'robot'; }, set() {}, configurable: false }); });
   await page.route(u => /accounts\.google\.com|gsi\/client/.test(u.href), r => r.abort()); // không nạp thư viện đăng nhập Google
 
-  page.on('response', r => { try { const u = new URL(r.url()); if (u.pathname === '/api/sheet') { const nm = u.searchParams.get('kd') ? 'kd=1' : (u.searchParams.get('sheet') || ('gid=' + u.searchParams.get('gid'))); console.log('[kd-blast] api/sheet', nm, '->', r.status()); if (r.status() !== 200) gh('warning', 'api/sheet ' + nm + ' -> ' + r.status()); } } catch (_) {} });
+  page.on('response', r => { try { const u = new URL(r.url()); if (r.status() >= 400 && u.pathname !== '/api/sheet') gh('warning', 'HTTP ' + r.status() + ' ' + u.host + u.pathname.replace(/bot[^/]+/, 'bot…').slice(0, 70)); if (u.pathname === '/api/sheet') { const nm = u.searchParams.get('kd') ? 'kd=1' : (u.searchParams.get('sheet') || ('gid=' + u.searchParams.get('gid'))); console.log('[kd-blast] api/sheet', nm, '->', r.status()); if (r.status() !== 200) gh('warning', 'api/sheet ' + nm + ' -> ' + r.status()); } } catch (_) {} });
   let kdCache = null;
   await page.route(u => u.pathname === '/api/sheet', async route => {
     const u = new URL(route.request().url());
