@@ -9736,6 +9736,8 @@ async function buildNangSuatPage(){
 const KD_TARGET_AM={'2026-11':[['Cao Văn Đức',3930475080],['Nguyễn Phú Hưởng',832766500],['Lê Văn Lâm',364302394],['Vi Văn Trịnh',341185519],['Chu Mạnh Dũng',225734367],['Phạm Đức Thắng',186242428],['Cao Xuân Minh',175632162],['Trần Thu Ba',58607187],['Vũ Hồng Thái',15221920],['Hạ Thị Lan Anh',4167016]]};
 const KD_TARGET_MUL=1.05;
 const KD_BASE_MONTH={'2026-11':'2026-08'}; // tháng làm mốc 'target gốc' → cột So sánh cùng kỳ lấy DT 01→hôm nay của tháng này
+// T12/2026: đại nhân chốt 25/12 "lấy target từ code cũ" → DÙNG LẠI nguyên target gốc T11 (chưa có target riêng T12); cùng tháng mốc T08. Khi đại nhân cấp target T12 riêng thì thay dòng này bằng danh sách mới.
+KD_TARGET_AM['2026-12']=KD_TARGET_AM['2026-11']; KD_BASE_MONTH['2026-12']=KD_BASE_MONTH['2026-11'];
 function kdTargetBlock(aRec,maxIsoA,maxLabelA){
  const key=maxIsoA?maxIsoA.slice(0,7):''; const cfg=KD_TARGET_AM[key]; if(!cfg)return null;
  const vnd=v=>Math.round(v||0).toLocaleString('vi-VN');
