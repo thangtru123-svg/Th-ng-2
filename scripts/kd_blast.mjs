@@ -1,0 +1,122 @@
+// Tự bắn 4 ảnh Kinh doanh (Doanh thu theo AM: ngày/tuần/tháng + Target tháng) vào topic Kinh doanh — chạy trên GitHub Actions, KHÔNG cần ai mở máy/đăng nhập.
+// Cách làm: mở CHÍNH trang dashboard đang chạy trên Vercel bằng trình duyệt không giao diện (Playwright), bỏ qua màn đăng nhập/quyền Ở TRONG runner này,
+// rồi gọi đúng hàm bắn có sẵn (_kdBlastCore). Số liệu: runner tự đọc Google Sheet (refresh token trong Secrets) + Data API (token trong Secrets) và đưa cho trang
+// qua page.route — KHÔNG thêm cửa hậu nào trên web Vercel.
+// Env: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, DATA_API_TOKEN_DT; tuỳ chọn SITE_URL, DRY_RUN=1 (ảnh gửi vào DM @thangvohinh thay vì topic Kinh doanh)
+import { chromium } from 'playwright';
+import { loadKd } from '../api/_kd.js';
+
+const SITE = process.env.SITE_URL || 'https://th-ng-2.vercel.app/';
+const DRY = process.env.DRY_RUN === '1';
+const DM_CHAT = '1747498029'; // @thangvohinh — chỉ để thử/báo lỗi
+const log = (...a) => console.log('[kd-blast]', ...a); // KHÔNG in số liệu/doanh thu ra log (repo công khai)
+
+/* ===== đọc Google Sheet như /api/sheet (bằng refresh token tài khoản @ghn của chủ sheet) ===== */
+let _own = { t: null, exp: 0 };
+async function ownerToken() {
+  if (_own.t && Date.now() < _own.exp - 60000) return _own.t;
+  const body = new URLSearchParams({ client_id: process.env.GOOGLE_OAUTH_CLIENT_ID, client_secret: process.env.GOOGLE_OAUTH_CLIENT_SECRET, refresh_token: process.env.GOOGLE_REFRESH_TOKEN, grant_type: 'refresh_token' });
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+  const j = await r.json();
+  if (!j.access_token) throw new Error('owner token: ' + (j.error || r.status));
+  _own = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return _own.t;
+}
+const _titles = {};
+async function gidToTitle(tok, id, gid) {
+  if (!_titles[id]) {
+    const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=sheets(properties(sheetId,title))`, { headers: { Authorization: 'Bearer ' + tok } });
+    if (!r.ok) throw new Error('meta ' + r.status);
+    const j = await r.json(); const m = { _first: (j.sheets && j.sheets[0] && j.sheets[0].properties.title) || 'Sheet1' };
+    (j.sheets || []).forEach(s => { m[String(s.properties.sheetId)] = s.properties.title; });
+    _titles[id] = m;
+  }
+  if (gid == null || gid === '') return _titles[id]._first;
+  return _titles[id][String(gid)] || _titles[id]._first;
+}
+const toCsv = rows => (rows || []).map(r => (r || []).map(c => { c = (c == null ? '' : String(c)); return /[",\n\r]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',')).join('\n');
+async function sheetCsv(id, gid, name) {
+  const tok = await ownerToken();
+  if (!name) name = await gidToTitle(tok, id, gid);
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent("'" + name.replace(/'/g, "''") + "'")}?valueRenderOption=FORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`;
+  let r;
+  for (let t = 0; t < 4; t++) { r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } }); if (r.status !== 429) break; await new Promise(z => setTimeout(z, 1500 * (t + 1))); }
+  if (!r.ok) throw Object.assign(new Error('sheets_' + r.status), { status: r.status });
+  const vals = (await r.json()).values || [];
+  const w = vals.reduce((m, rw) => Math.max(m, (rw || []).length), 0);
+  return toCsv(vals.map(rw => { const c = (rw || []).slice(); while (c.length < w) c.push(''); return c; }));
+}
+
+/* ===== chạy ===== */
+for (const k of ['GOOGLE_OAUTH_CLIENT_ID', 'GOOGLE_OAUTH_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN', 'DATA_API_TOKEN_DT']) {
+  if (!process.env[k]) { console.error('[kd-blast] thiếu secret ' + k); process.exit(2); }
+}
+const browser = await chromium.launch({ args: ['--no-sandbox'] });
+let exitCode = 0;
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => log('pageerror:', String(e && e.message).slice(0, 160)));
+  // bỏ qua đăng nhập + quyền bắn — chỉ trong trình duyệt của runner này
+  await page.addInitScript(() => { sessionStorage.setItem('_role', 'admin'); sessionStorage.setItem('_ae', 'kd-blast-bot'); sessionStorage.setItem('_an', 'Tự động 08:40'); window._gToken = 'robot'; });
+  await page.route(u => /accounts\.google\.com|gsi\/client/.test(u.href), r => r.abort()); // không nạp thư viện đăng nhập Google
+
+  let kdCache = null;
+  await page.route(u => u.pathname === '/api/sheet', async route => {
+    const u = new URL(route.request().url());
+    try {
+      if (u.searchParams.get('kd') === '1') {
+        kdCache = kdCache || await loadKd(false);
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(kdCache) });
+      }
+      const csv = await sheetCsv(u.searchParams.get('id'), u.searchParams.get('gid'), u.searchParams.get('sheet'));
+      return route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', body: csv });
+    } catch (e) {
+      const st = e && e.status === 429 ? 429 : 500;
+      return route.fulfill({ status: st, contentType: 'application/json', body: JSON.stringify({ error: String(e && e.message).slice(0, 100) }) });
+    }
+  });
+  if (DRY) { // thử: đổi nơi nhận Telegram sang DM @thangvohinh (sửa chat_id, bỏ message_thread_id trong form gửi ảnh/tài liệu/tin)
+    await page.route(u => /api\.telegram\.org\/bot[^/]+\/send(Photo|Document|Message)/.test(u.href), async route => {
+      const req = route.request(); const ct = req.headers()['content-type'] || '';
+      if (ct.includes('multipart/form-data')) {
+        let b = req.postDataBuffer().toString('latin1');
+        b = b.replace(/(name="chat_id"\r\n\r\n)-?\d+/, '$1' + DM_CHAT).replace(/--[^\r\n]+\r\nContent-Disposition: form-data; name="message_thread_id"\r\n\r\n\d+\r\n/, '');
+        return route.continue({ postData: Buffer.from(b, 'latin1') });
+      }
+      try { const j = JSON.parse(req.postData() || '{}'); j.chat_id = DM_CHAT; delete j.message_thread_id; return route.continue({ postData: JSON.stringify(j) }); } catch (_) { return route.continue(); }
+    });
+  }
+
+  log('mở dashboard…');
+  await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.waitForFunction(() => typeof init === 'function' && typeof _kdBlastCore === 'function', null, { timeout: 60000 });
+  await page.evaluate(() => { const o = document.getElementById('authOverlay'); if (o) o.style.display = 'none'; try { _startRoleObserver(); } catch (_) {} });
+  log('nạp dữ liệu (init)…');
+  await page.evaluate(() => init());
+  log('mở trang Kinh Doanh và bắn…');
+  await page.evaluate(() => { const n = document.querySelector(`[onclick="show('p22',this)"]`); if (n) n.click(); });
+  await page.waitForTimeout(1500);
+  let res = null;
+  for (let k = 1; k <= 3; k++) { // giống Bắn tất cả: thử tối đa 3 lần, bảng nào đã gửi thì không gửi lại
+    res = await page.evaluate(async (first) => { window.__kdDone = window.__kdDone || new Set(); if (!document.getElementById('kd-am-day')) { try { await buildKinhDoanhPage(); } catch (_) {} } return await _kdBlastCore(window.__kdDone); }, k === 1);
+    log('lần', k, res && res.ok ? 'OK' : 'lỗi: ' + (res && res.err));
+    if (res && res.ok) break;
+    await page.waitForTimeout(3000);
+  }
+  const src = await page.evaluate(() => window._KD_SRC || '?');
+  log('nguồn doanh thu:', src);
+  if (!res || !res.ok) { exitCode = 1; throw new Error('bắn không thành công: ' + (res && res.err)); }
+  if (src !== 'sql') log('CẢNH BÁO: đã bắn bằng sheet dự phòng (Data API chưa đọc được)');
+  log('XONG', DRY ? '(thử → DM @thangvohinh)' : '(đã bắn vào topic Kinh doanh)');
+} catch (e) {
+  exitCode = exitCode || 1;
+  console.error('[kd-blast] LỖI:', String(e && e.message).slice(0, 300));
+  try { // báo lỗi vào DM @thangvohinh (không chứa số liệu)
+    const pg = (browser.contexts()[0] || {}).pages ? browser.contexts()[0].pages()[0] : null;
+    if (pg) await pg.evaluate(async (m, dm) => { try { await _tgSend(dm, null, '⚠️ <b>Tự bắn Kinh doanh 08:40 LỖI</b>\n' + m); } catch (_) {} }, String(e && e.message).slice(0, 300), Number(DM_CHAT));
+  } catch (_) {}
+} finally {
+  await browser.close();
+}
+process.exit(exitCode);

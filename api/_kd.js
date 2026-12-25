@@ -91,6 +91,9 @@ async function load(withDup) {
   return { from: FROM, to: rows.reduce((m, r) => (r.ngay > m ? r.ngay : m), ''), fetchedAt: new Date().toISOString(), n: rows.length, check, rows };
 }
 
+// Dùng chung cho kịch bản chạy trên GitHub Actions (scripts/kd_blast.mjs) — cùng truy vấn, cùng đối chiếu, không qua HTTP/đăng nhập
+export async function loadKd(withDup) { if (!TOKEN) throw new Error('chưa có DATA_API_TOKEN_DT'); return load(!!withDup); }
+
 export default async function handler(req, res) {
   try {
     if (!TOKEN) { res.status(500).json({ error: 'not_configured' }); return; }
