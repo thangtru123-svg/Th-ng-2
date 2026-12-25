@@ -60,12 +60,13 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 }, locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
   const page = await ctx.newPage();
   page.on('pageerror', e => log('pageerror:', String(e && e.message).slice(0, 160)));
-  page.on('requestfailed', r => { if (/vercel\.app/.test(r.url())) log('requestfailed:', r.url().slice(0, 80), r.failure() && r.failure().errorText); });
+  page.on('requestfailed', r => { try { const u = new URL(r.url()); gh('warning', 'requestfailed ' + u.host + u.pathname.slice(0, 60) + ' ' + (r.failure() && r.failure().errorText)); } catch (_) {} });
+  page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') gh('warning', 'console: ' + m.text().replace(/\d/g, '#').slice(0, 160)); });
   // bỏ qua đăng nhập + quyền bắn — chỉ trong trình duyệt của runner này
-  await page.addInitScript(() => { sessionStorage.setItem('_role', 'admin'); sessionStorage.setItem('_ae', 'kd-blast-bot'); sessionStorage.setItem('_an', 'Tự động 08:30'); window._gToken = 'robot'; });
+  await page.addInitScript(() => { sessionStorage.setItem('_role', 'admin'); sessionStorage.setItem('_ae', 'kd-blast-bot'); sessionStorage.setItem('_an', 'Tự động 08:30'); Object.defineProperty(window, '_gToken', { get() { return 'robot'; }, set() {}, configurable: false }); });
   await page.route(u => /accounts\.google\.com|gsi\/client/.test(u.href), r => r.abort()); // không nạp thư viện đăng nhập Google
 
-  page.on('response', r => { try { const u = new URL(r.url()); if (u.pathname === '/api/sheet') log('api/sheet', u.searchParams.get('kd') ? 'kd=1' : (u.searchParams.get('sheet') || ('gid=' + u.searchParams.get('gid'))), '->', r.status()); } catch (_) {} });
+  page.on('response', r => { try { const u = new URL(r.url()); if (u.pathname === '/api/sheet') { const nm = u.searchParams.get('kd') ? 'kd=1' : (u.searchParams.get('sheet') || ('gid=' + u.searchParams.get('gid'))); console.log('[kd-blast] api/sheet', nm, '->', r.status()); if (r.status() !== 200) gh('warning', 'api/sheet ' + nm + ' -> ' + r.status()); } } catch (_) {} });
   let kdCache = null;
   await page.route(u => u.pathname === '/api/sheet', async route => {
     const u = new URL(route.request().url());
@@ -80,6 +81,13 @@ try {
       const st = e && e.status === 429 ? 429 : 500;
       return route.fulfill({ status: st, contentType: 'application/json', body: JSON.stringify({ error: String(e && e.message).slice(0, 100) }) });
     }
+  });
+  await page.route(u => /docs\.google\.com\/spreadsheets\/d\//.test(u.href), async route => { // dự phòng: nếu trang lỡ gọi thẳng Google Sheets → runner tự trả
+    try {
+      const u = new URL(route.request().url()); const id = (u.pathname.match(/\/d\/([A-Za-z0-9_-]+)/) || [])[1];
+      const csv = await sheetCsv(id, u.searchParams.get('gid'), u.searchParams.get('sheet'));
+      return route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body: csv });
+    } catch (e) { return route.fulfill({ status: 500, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: String(e && e.message).slice(0, 80) }); }
   });
   if (DRY) { // thử: đổi nơi nhận Telegram sang DM @thangvohinh (sửa chat_id, bỏ message_thread_id trong form gửi ảnh/tài liệu/tin)
     await page.route(u => /api\.telegram\.org\/bot[^/]+\/send(Photo|Document|Message)/.test(u.href), async route => {
