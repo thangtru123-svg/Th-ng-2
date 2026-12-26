@@ -339,6 +339,8 @@ async function pool(items, n, fn) {
 (async () => {
   if (COD_ONLY) { // khung chốt 23h30–23h45: nếu được gọi sớm (23h15–23h30) thì chờ tới 23h30 mới quét, để số liệu + giờ bắn nằm trong khung
     const v = new Date(Date.now() + 7 * 3600 * 1000); const mins = v.getUTCHours() * 60 + v.getUTCMinutes();
+    // lịch dự phòng của GitHub hay chạy TRỄ hàng giờ (vd 04:25 sáng hôm sau) → quá khung chốt 23h15–00h45 thì thoát êm: khỏi tốn quota Data API + khỏi báo lỗi giả (chot_cod.py cũng tự bỏ qua ở bước sau)
+    if (process.env.GITHUB_EVENT_NAME === 'schedule' && !(mins >= 23 * 60 + 15 || mins < 45)) { console.log(`[chot] lịch GitHub chạy TRỄ quá khung 23h15–00h45 (bây giờ ${String(v.getUTCHours()).padStart(2, '0')}:${String(v.getUTCMinutes()).padStart(2, '0')}) → bỏ qua, không quét.`); process.exit(0); }
     if (mins >= 23 * 60 + 15 && mins < 23 * 60 + 30) { const waitMs = ((23 * 60 + 30) - mins) * 60000 - v.getUTCSeconds() * 1000; console.log(`[chot] chờ ${Math.round(waitMs / 1000)}s tới 23h30`); await sleep(waitMs); }
   }
   console.log(`[pull] today=${TODAY} hourVN=${HOUR} excl06=${EXCL06} hubs=${HUBS.length}`);

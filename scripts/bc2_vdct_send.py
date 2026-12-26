@@ -263,6 +263,15 @@ def run_group(G_):
         print(msg)
         if not DRY: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(msg)})
         return 3
+    # thiếu số chưa gán / backlog (Data API lỗi lúc quét) → KHÔNG bắn ảnh thiếu + KHÔNG đánh dấu mốc: lượt dự phòng của GitHub trong 50' sau mốc sẽ quét lại.
+    # Đã quá 35' sau mốc mà vẫn thiếu thì bắn bản thiếu (ghi rõ "không có dữ liệu") để báo cáo không mất hẳn.
+    _thieu = [short_name(h['name']) for h in HUBS if not h.get('backlog') or h.get('chuaGan') is None]
+    if _thieu and GROUP_MODE and not FORCE and not MANUAL and SLOT is not None and (_m - (SLOT[0] * 60 + SLOT[1])) < 35:
+        msg = f'BÁO CÁO {G["long"]} mốc {SLOT_KEY} CHƯA BẮN: thiếu số chưa gán/backlog của {", ".join(_thieu)} (Data API lỗi lúc quét). Giữ nguyên mốc, lượt chạy dự phòng sẽ quét lại; quá 35 phút sau mốc mới bắn bản thiếu.\nLỗi: ' + '; '.join(doc.get('errs') or ['không rõ'])
+        print(msg)
+        try: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(msg[:900])})
+        except Exception: pass
+        return 0
     IMGS = []
     # ---------- dựng ảnh bằng Playwright ----------
     PAGES = [(f'bc2_nhansu_{h["id"]}.png', tbl_nhansu(h)) for h in HUBS if h.get('drivers')] + [(f'bc2_backlog{G["key"]}.png', tbl_backlog())]

@@ -53,9 +53,9 @@ async function apiStrict(p, body, tries = 5) {
 async function dataApiQuery(sql, maxMs = 120000) {
   const t0 = Date.now(), H = { 'Authorization': 'Bearer ' + DATA_TOKEN, 'Content-Type': 'application/json' };
   let r;
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < 5; k++) {   // 25/12 21h: mạng GitHub→Data API đứt >1 phút, 3 lần thử/nghỉ 1,5–3s là không đủ → 5 lần, nghỉ 4/8/12/16s
     try { r = await fetch(DATA_BASE + '/api/v2/queries', { method: 'POST', headers: H, body: JSON.stringify({ sql }) }); break; }
-    catch (e) { if (k === 2) throw new Error('DATA_API_NETWORK ' + (e && e.message)); await sleep(1500 * (k + 1)); }
+    catch (e) { if (k === 4) throw new Error('DATA_API_NETWORK ' + (e && e.message)); await sleep(4000 * (k + 1)); }
   }
   if (r.status === 401 || r.status === 403) throw new Error('DATA_API_AUTH HTTP ' + r.status);
   if (r.status === 429) throw new Error('DATA_API_QUOTA (429)');
@@ -162,6 +162,14 @@ async function loadTenure() {
   } catch (e) { console.error('[tham-nien] LOI:', String(e && e.message || e).slice(0, 150)); return null; }
 }
 
+// thử lại cả lượt quét khi lỗi MẠNG (không thử lại lỗi token/quota/SQL để khỏi tốn quota)
+async function withNetRetry(fn, label, n = 3, waitMs = 20000) {
+  for (let k = 1; ; k++) {
+    try { return await fn(); }
+    catch (e) { const m = String((e && e.message) || e); if (!m.includes('DATA_API_NETWORK') || k >= n) throw e; console.error(`[bc2] ${label} lỗi mạng (lượt ${k}/${n}) → chờ ${waitMs / 1000}s thử lại`); await sleep(waitMs); }
+  }
+}
+
 (async () => {
   const doc = { generatedAt: new Date().toISOString(), day: DAY_ISO, hourVN: HOUR, minuteVN: nowVN.getUTCMinutes(), cutHour: CUT_HOUR, ageCut: Math.max(0, +A_AGE.toFixed(2)), source: null, sourceNote: '', errs: [], hubs: [] };
   console.log(`[bc2] ngay=${DAY_ISO} gio VN=${HOUR}:${String(nowVN.getUTCMinutes()).padStart(2, '0')} cat15h: tuoi<${Math.max(0, +A_AGE.toFixed(2))}h`);
@@ -169,7 +177,7 @@ async function loadTenure() {
   // 1) tài xế: Data API → dự phòng gtc_live.json
   let drivers = null;
   if (DATA_TOKEN) {
-    try { drivers = await loadDrivers(); doc.source = 'data-api'; doc.sourceNote = 'Data API (số chuyến đi trễ ~30 phút so với thực tế)'; console.log('[bc2] Data API OK'); }
+    try { drivers = await withNetRetry(loadDrivers, 'quét tài xế'); doc.source = 'data-api'; doc.sourceNote = 'Data API (số chuyến đi trễ ~30 phút so với thực tế)'; console.log('[bc2] Data API OK'); }
     catch (e) { console.error('[bc2] Data API LOI → dùng gtc_live.json:', String(e && e.message || e).slice(0, 160)); doc.errs.push('Data API: ' + String(e && e.message || e).slice(0, 120)); }
   } else doc.errs.push('chưa có DATA_API_TOKEN');
   if (!drivers) {
@@ -180,7 +188,7 @@ async function loadTenure() {
 
   // 2) tồn kho từ Data API (1 truy vấn cho cả 3 BC) rồi từng BC: chưa gán + backlog
   let BL_ERR = '';
-  try { BL = await loadBacklogSnapshot(); doc.backlogAt = BL.at; console.log('[bc2] backlog Data API OK — ảnh chụp ' + BL.at); } catch (e) { BL = null; BL_ERR = String(e && e.message || e).slice(0, 160); doc.errs.push('Tồn kho Data API: ' + BL_ERR); console.error('[bc2] Tồn kho Data API LOI: ' + BL_ERR); }
+  try { BL = await withNetRetry(loadBacklogSnapshot, 'quét tồn kho'); doc.backlogAt = BL.at; console.log('[bc2] backlog Data API OK — ảnh chụp ' + BL.at); } catch (e) { BL = null; BL_ERR = String(e && e.message || e).slice(0, 160); doc.errs.push('Tồn kho Data API: ' + BL_ERR); console.error('[bc2] Tồn kho Data API LOI: ' + BL_ERR); }
   for (const h of HUBS) {
     const o = { id: h.id, name: h.name, drivers: drivers[h.id] || null, chuaGan: null, backlog: null, err: [] };
     if (!o.drivers) o.err.push('không có số liệu tài xế');
