@@ -6101,6 +6101,8 @@ async function _thLoadDinhBien(){
   DB.slice(1).forEach(r=>{const nm0=String(r[0]||'').replace(/^\s*\d+\s*-\s*/,''); const dbz=parseFloat(r[4]),hc=parseFloat(r[5]); if(!nm0||isNaN(dbz)||isNaN(hc))return;
    dbMap[norm(nm0)]={dinhBien:dbz,hienCo:hc,thieu:Math.max(0,parseFloat(r[6])||0),upd:dbUpd,stale:dbStale};});
  }catch(e){console.warn('[p51] định biên HRBP:',e&&e.message);}
+ // Đại nhân chỉnh tay 28/12/2026 (ưu tiên hơn sheet HRBP): định biên / hiện có
+ [['(QNI) Quảng Yên',15,14],['(QNI) Liên Hòa',7,6]].forEach(([bc,dbz,hc])=>{dbMap[norm(bc)]={dinhBien:dbz,hienCo:hc,thieu:Math.max(0,dbz-hc),upd:'28/12/2026',stale:false};});
  return dbMap;
 }
 async function buildTinhHinhBCPage(){
