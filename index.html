@@ -6014,8 +6014,8 @@ function skToggle(tr){
  tr.after(det);
 }
 
-/* ===== p51 — TÌNH HÌNH BƯU CỤC N-1 (10 BC theo dõi; CHỈ BẮN BC có %GTC Total N-1 < 60%) ===== */
-const TINHHINH_BCS=['(LSO) Hữu Lũng','(LSO) Tam Thanh','(LSO) Chi Lăng','(QNI) Hạ Long','(QNI) Móng Cái 1','(QNI) Quảng Yên','(QNI) Uông Bí','(QNI) Hoành Bồ','(QNI) Bãi Cháy','(QNI) Việt Hưng'];
+/* ===== p51 — TÌNH HÌNH BƯU CỤC N-1 (11 BC theo dõi, thêm Liên Hòa 28/12; CHỈ BẮN BC có %GTC Total N-1 < 60%) ===== */
+const TINHHINH_BCS=['(LSO) Hữu Lũng','(LSO) Tam Thanh','(LSO) Chi Lăng','(QNI) Hạ Long','(QNI) Móng Cái 1','(QNI) Quảng Yên','(QNI) Uông Bí','(QNI) Hoành Bồ','(QNI) Bãi Cháy','(QNI) Việt Hưng','(QNI) Liên Hòa'];
 const TINHHINH_NGUONG=60;            // chỉ bắn BC có %GTC Total N-1 < 60%
 const TG_ANHTHU_ID=5420832446;       // chat_id DM @anhthuvu123 (đại nhân cấp 06/11)
 /* ===== p51 — PHÂN TÍCH THÊM: Gán→Giao · Gap về ngưỡng · NV giao kém (Gap quy theo VOLUME của từng BC) =====
@@ -6140,7 +6140,7 @@ async function buildTinhHinhBCPage(){
     db:dbMap[k]||null, pgan:A.pgan, nvList:nv1.map(o=>({name:nm(o.nv),gtc:o.gtc,gan:o.gan})),
     low:low?{name:nm(low.nv),gtc:low.gtc,gan:low.gan}:null, send:A.pg<TINHHINH_NGUONG});
   });
-  // Đại nhân chốt 15/12: không có BC nào < ngưỡng → bắn TOP 3 BC có %GTC Total N-1 thấp nhất trong 10 BC của chị Thư (đánh dấu fb)
+  // Đại nhân chốt 15/12: không có BC nào < ngưỡng → bắn TOP 3 BC có %GTC Total N-1 thấp nhất trong 11 BC của chị Thư (đánh dấu fb)
   let fallback=false;
   if(!rows.some(r=>!r.noData&&r.send)){
    const worst=rows.filter(r=>!r.noData&&r.pg!=null).sort((a,b)=>a.pg-b.pg).slice(0,3);
@@ -8661,7 +8661,7 @@ async function init(){
  buildNguyCoPage().catch(e=>console.warn('BC nguy cơ:',e&&e.message||e));
  // p63 — Sức khoẻ Bưu Cục (cần _D/_FD + _agingRows + _CC_BCAM + gtc_live.json; KHÔNG gồm p53 Thu tiền)
  buildSucKhoePage().catch(e=>console.warn('Sức khoẻ BC:',e&&e.message||e));
- // p51 — Tình hình BC N-1 (10 BC; bắn DM @anhthuvu123 chỉ BC %GTC Total<60%)
+ // p51 — Tình hình BC N-1 (11 BC; bắn DM @anhthuvu123 chỉ BC %GTC Total<60%)
  buildTinhHinhBCPage().catch(e=>console.warn('Tình hình BC:',e&&e.message||e));
  // p16 — Báo Cáo Vận Hành Ngày
  const p16el=document.getElementById('p16');
