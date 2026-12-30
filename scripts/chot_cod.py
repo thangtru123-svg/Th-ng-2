@@ -19,6 +19,10 @@ DRY = '--dry' in sys.argv
 OUT = sys.argv[sys.argv.index('--dry') + 1] if DRY and len(sys.argv) > sys.argv.index('--dry') + 1 else os.path.join(ROOT, 'out_chot')
 os.makedirs(OUT, exist_ok=True)
 
+# 30/12: lịch GitHub (schedule) hay chạy TRỄ hàng giờ → bước quét đã bỏ qua nên KHÔNG có cod_chot.json; thoát êm TRƯỚC khi đọc file (trước đây crash FileNotFoundError → bắn nhầm tin "Chốt COD BỊ LỖI")
+_vn0 = datetime.datetime.utcnow() + datetime.timedelta(hours=7); _m0 = _vn0.hour * 60 + _vn0.minute
+if not DRY and os.environ.get('GITHUB_EVENT_NAME', '') == 'schedule' and not ((_m0 >= 23 * 60 + 15) or (_m0 < 45)):
+    print(f'[chot] lịch GitHub chạy TRỄ quá khung 23h15–00h45 (bây giờ {_vn0:%H:%M}) → bỏ qua, không bắn.'); sys.exit(0)
 D = json.load(open(os.path.join(ROOT, 'cod_chot.json'), encoding='utf-8'))
 GTB = D['cod']['orders']; PEND = D['codPending']['orders']
 upd = datetime.datetime.fromisoformat(D['updatedAt'].replace('Z', '+00:00')) + datetime.timedelta(hours=7)
