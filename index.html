@@ -8356,6 +8356,7 @@ async function buildLuongHHPage(){
    <div class="date-filter-bar" style="flex-wrap:wrap;gap:8px 14px">
     <label>AM:</label><select id="hh_am" onchange="hhAMChange()">${amOpts}</select>
     <label>Bưu Cục:</label><select id="hh_bc" onchange="hhRender()"></select>
+    <label>NV:</label><span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap"><input id="hh_q" type="text" autocomplete="off" placeholder="Tên hoặc ID NV — nhiều người cách nhau dấu phẩy" oninput="hhQDeb()" style="width:310px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:12.5px"><button style="padding:4px 9px;border:1px solid var(--border);border-radius:14px;background:#fff;font-size:11.5px;font-weight:700;cursor:pointer" onclick="document.getElementById('hh_q').value='';hhRender()" title="Xoá ô tìm NV">✕ Xoá</button><span id="hh_qmsg" style="font-size:11.5px;font-weight:600"></span></span>
     <label>Từ ngày:</label><select id="hh_from" onchange="hhRender()">${dOpts}</select>
     <label>Đến ngày:</label><select id="hh_to" onchange="hhRender()">${dOpts}</select>
     <span style="display:inline-flex;gap:6px;flex-wrap:wrap">
@@ -8390,9 +8391,14 @@ function hhAMChange(){
 function hhSetView(v){window._hhView=v;hhRender();}
 function hhToggle(k){window._hhOpen=window._hhOpen||{};if(window._hhOpen[k])delete window._hhOpen[k];else window._hhOpen[k]=1;hhRender();}
 // Lọc theo bộ lọc hiện tại (dùng chung cho bảng + Excel)
+// Ô tìm NV: nhiều người cách nhau dấu phẩy / chấm phẩy / xuống dòng; khớp theo TÊN (không phân biệt hoa-thường, bỏ dấu) hoặc ID NV
+function _hhDeac(x){try{return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/\s+/g,' ').trim();}catch(e){return String(x||'').toLowerCase();}}
+function _hhTerms(){const q=document.getElementById('hh_q');return q?q.value.split(/[,;\n]+/).map(_hhDeac).filter(Boolean):[];}
+function _hhMatchNV(o,terms){const n=_hhDeac(o.ten),id=String(o.id);return terms.some(t=>n.indexOf(t)>=0||id===t);}
+var _hhQT=null; function hhQDeb(){clearTimeout(_hhQT);_hhQT=setTimeout(hhRender,250);}
 function _hhFilter(from,to){
- const H=window._HH,am=document.getElementById('hh_am').value,bc=document.getElementById('hh_bc').value;
- return H.rows.filter(o=>o.ngay>=from&&o.ngay<=to&&(!am||o.am.split(', ').includes(am))&&(!bc||o.bc===bc));
+ const H=window._HH,am=document.getElementById('hh_am').value,bc=document.getElementById('hh_bc').value,terms=_hhTerms();
+ return H.rows.filter(o=>o.ngay>=from&&o.ngay<=to&&(!am||o.am.split(', ').includes(am))&&(!bc||o.bc===bc)&&(!terms.length||_hhMatchNV(o,terms)));
 }
 function _hhRange(){let f=document.getElementById('hh_from').value,t=document.getElementById('hh_to').value;if(f>t){const x=f;f=t;t=x;}return [f,t];}
 // Gộp theo khoá. Đơn giá = ΣLHH_GTC ÷ ΣĐơn GTC; Σ LHH = LTC+GTC+GTBTT.
@@ -8408,6 +8414,7 @@ function hhRender(){
  const H=window._HH; if(!H||!document.getElementById('hhBody'))return;
  const [from,to]=_hhRange();
  const filt=_hhFilter(from,to);
+ const _qm=document.getElementById('hh_qmsg'); if(_qm){const ts=_hhTerms(); if(!ts.length)_qm.textContent=''; else {const miss=ts.filter(t=>!filt.some(o=>_hhMatchNV(o,[t]))); _qm.style.color=miss.length?'#DC2626':'#15803D'; _qm.textContent=miss.length?('Không thấy: '+miss.join(', ')+' (theo bộ lọc hiện tại)'):('Khớp '+new Set(filt.map(o=>o.id)).size+' NV');}}
  const v=window._hhView||'nv';
  const VIEWS=[['nv','Nhân viên'],['bc','Bưu cục'],['am','AM'],['ngay','Ngày']];
  document.getElementById('hh_viewbar').innerHTML=VIEWS.map(([k,l])=>`<button onclick="hhSetView('${k}')" style="padding:5px 12px;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid ${v===k?'#1F3864':'var(--border)'};background:${v===k?'#1F3864':'#fff'};color:${v===k?'#fff':'inherit'}">${l}</button>`).join('');
