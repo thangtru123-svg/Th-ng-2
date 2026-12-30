@@ -47,6 +47,7 @@ body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#241a3a 0%,var
 .chip.lctap.on::after{content:'▴';color:var(--orange)}
 .lcdetail-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;background:#14172a;border-radius:10px;padding:8px 10px 8px 0}
 .lcdetail-wrap table{width:auto;white-space:nowrap}
+.dctbl{font-size:11.5px}.dctbl th{padding:5px 2px;line-height:1.2;font-size:10px}.dctbl td{padding:7px 2px;text-align:center;white-space:nowrap}.dctbl th:first-child,.dctbl td:first-child{width:22px;text-align:center}.dctbl td:nth-child(2){text-align:left;white-space:normal;min-width:68px;padding-left:4px}.dctbl td.dcsub{font-size:10.5px;color:var(--sub);text-align:left}.dctbl tr.dctot td{font-weight:800;background:#1a1f33;border-top:2px solid var(--orange)}
 .lcdetail-wrap th{font-size:9.5px;padding:5px 6px;text-align:center}
 .lcdetail-wrap th:first-child{text-align:left}
 .lcdetail-wrap td{font-size:11.5px;padding:5px 6px;text-align:center}
@@ -135,6 +136,7 @@ tr.amchild td:first-child{padding-left:16px;font-size:12.5px}
     <div class="subtab on" onclick="setSub('L','ov',this)">📊 Tổng quan</div>
     <div class="subtab" onclick="setSub('L','ttsov',this)">📦 Tổng quan TTS</div>
     <div class="subtab" onclick="setSub('L','ambc',this)">👤 Theo AM / BC</div>
+    <div class="subtab" onclick="setSub('L','donca',this)">📋 Tổng đơn</div>
     <div class="subtab" onclick="setSub('L','hang',this)">🧳 Chuyến treo</div>
     <div class="subtab" onclick="setSub('L','cod',this)">💰 Check COD</div>
     <div class="subtab" onclick="setSub('L','tts',this)">📦 TTS COD &lt;50k</div>
@@ -245,6 +247,20 @@ tr.amchild td:first-child{padding-left:16px;font-size:12.5px}
     <div class="toggle" id="bcToggle">Xem tất cả ▾</div>
   </div>
   </div><!-- /L-ambc -->
+
+  <div class="subpage hidden" data-sub="L-donca">
+  <div class="card">
+    <div class="sect">📋 Tổng đơn cần giao · Tồn N-1 + Mới ca 1 + Mới ca 2</div>
+    <div class="mut" id="dcNote" style="margin-bottom:8px">—</div>
+    <div class="subtabs" style="margin-bottom:10px">
+      <div class="subtab on" id="dcSegAm" onclick="dcSeg('am')">Theo AM</div>
+      <div class="subtab" id="dcSegBc" onclick="dcSeg('bc')">Theo Bưu cục</div>
+    </div>
+    <input class="search" id="dcSearch" placeholder="🔍 Tìm AM hoặc Bưu Cục…" oninput="dcFilter(this.value)">
+    <table class="dctbl"><thead><tr><th style="width:26px;text-align:center">STT</th><th id="dcKeyHead">AM</th><th style="text-align:center">Tồn N-1</th><th style="text-align:center">Mới ca 1<br><span style="font-weight:400">0h→9h</span></th><th style="text-align:center">Mới ca 2<br><span style="font-weight:400">9h→15h</span></th><th style="text-align:center">Mới ca 3<br><span style="font-weight:400">15h→24h</span></th><th style="text-align:center">Tổng cần giao</th></tr></thead><tbody id="dcBody"></tbody></table>
+    <div class="mut" style="margin-top:8px">Sắp theo Tổng cần giao từ cao xuống thấp · Tổng cần giao = Tồn N-1 + Mới ca 1 + Mới ca 2 (ca 3 về sau 15h, giao ngày sau nên chỉ tham khảo) · "—" = chưa có dữ liệu</div>
+  </div>
+  </div><!-- /L-donca -->
 
   <div class="subpage hidden" data-sub="L-hang">
   <div class="card">
@@ -554,6 +570,7 @@ async function load(){
 function render(d){
   try{ renderCOD(d.cod); var _cp=document.getElementById('codPend'); if(_cp)_cp.textContent=d.codPending?('⏳ Chưa chốt trạng thái (COD ≥ 1tr): '+vn(d.codPending.soDon)+' đơn · '+_codTrv(d.codPending.tongCod)):''; }catch(e){}
   try{ renderTTS(d.ttsCod, d.bc); }catch(e){}
+  try{ renderDonCa(d); }catch(e){}
   var v=d.vung;
   var p = pct(v.gtc, v.daGan);
   document.getElementById('pctBig').innerHTML = pstr(p).replace('%','')+'<span>%</span>';
@@ -794,6 +811,48 @@ function renderCOD(cod){
   document.getElementById('codTB').textContent=_codTrv(V.codTB);
   document.getElementById('codNV').textContent=vn(V.soNV);
   codSeg(_codSeg); codOrders();
+}
+/* ===== Tổng đơn cần giao theo AM / Bưu Cục (đọc gtc_live.json.hangMoi.hubs — cùng nguồn trang p41 web) ===== */
+var _DC=null, _dcSeg='am', _dcQ='';
+function renderDonCa(d){
+  var hm=d&&d.hangMoi; _DC=null;
+  var hubs=(hm&&Array.isArray(hm.hubs))?hm.hubs.filter(function(h){return h.tinh==='Lạng Sơn'||h.tinh==='Quảng Ninh';}):[];
+  var note=document.getElementById('dcNote');
+  if(!hubs.length){ if(note)note.textContent='Chưa có dữ liệu hàng tồn / hàng mới — chờ lần quét tới.'; var b=document.getElementById('dcBody'); if(b)b.innerHTML=''; return; }
+  var nu=function(x){return x==null?null:+x;};
+  _DC=hubs.map(function(h){
+    var ton=nu(h.tonN1),c1=nu(h.ca1),c2=nu(h.ca2),c3=nu(h.ca3);
+    return {bc:(h.name||'').replace(/^\([A-Z]+\)\s*/,''),am:h.am||'(chưa map AM)',ton:ton,c1:c1,c2:c2,c3:c3,
+      tong:(ton!=null&&c1!=null&&c2!=null)?(ton+c1+c2):null};
+  });
+  if(note){ var t=hm.generatedAt?new Date(hm.generatedAt):null; note.textContent='Lạng Sơn + Quảng Ninh · '+_DC.length+' Bưu Cục'+((t&&!isNaN(t))?(' · cập nhật '+t.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'})):''); }
+  dcSeg(_dcSeg);
+}
+function dcFilter(q){ _dcQ=q||''; dcSeg(_dcSeg); }
+function dcSeg(k){
+  _dcSeg=k;
+  var ea=document.getElementById('dcSegAm'),eb=document.getElementById('dcSegBc'); if(ea)ea.className='subtab'+(k==='am'?' on':''); if(eb)eb.className='subtab'+(k==='bc'?' on':'');
+  var hd=document.getElementById('dcKeyHead'); if(hd)hd.textContent=(k==='am'?'AM':'Bưu Cục');
+  var body=document.getElementById('dcBody'); if(!body||!_DC)return;
+  var qq=_deac((_dcQ||'').trim());
+  var cell=function(v){return v==null?'<span style="color:#9aa0b4">—</span>':vn(v);};
+  var rows;
+  if(k==='bc'){
+    rows=_DC.map(function(x){return {key:x.bc,sub:x.am,ton:x.ton,c1:x.c1,c2:x.c2,c3:x.c3,tong:x.tong};});
+  } else {
+    var m={}; _DC.forEach(function(x){ var g=m[x.am]||(m[x.am]={key:x.am,sub:'',ton:null,c1:null,c2:null,c3:null,tong:0,miss:false,n:0});
+      g.n++; ['ton','c1','c2','c3'].forEach(function(f){ if(x[f]!=null) g[f]=(g[f]||0)+x[f]; });
+      if(x.tong==null) g.miss=true; else g.tong+=x.tong; });
+    rows=Object.keys(m).map(function(a){var g=m[a]; if(g.miss)g.tong=null; return g;});
+  }
+  if(qq) rows=rows.filter(function(r){return _deac(r.key).indexOf(qq)>=0||_deac(r.sub||'').indexOf(qq)>=0;});
+  rows.sort(function(a,b){ if(a.tong==null&&b.tong==null)return 0; if(a.tong==null)return 1; if(b.tong==null)return -1; return b.tong-a.tong; });
+  var sum=function(f){var h=false,s=0;rows.forEach(function(r){if(r[f]!=null){h=true;s+=r[f];}});return h?s:null;};
+  var anyMiss=rows.some(function(r){return r.tong==null;});
+  var tot={ton:sum('ton'),c1:sum('c1'),c2:sum('c2'),c3:sum('c3'),tong:(rows.length&&!anyMiss)?sum('tong'):null};
+  body.innerHTML=rows.map(function(r,i){
+    return '<tr><td style="color:var(--sub)">'+(i+1)+'</td><td>'+r.key+(r.sub?'<div class="dcsub" style="padding:0;border:0">'+r.sub+'</div>':'')+'</td><td>'+cell(r.ton)+'</td><td>'+cell(r.c1)+'</td><td>'+cell(r.c2)+'</td><td style="color:#8b91a8">'+cell(r.c3)+'</td><td style="font-weight:800;color:var(--orange)">'+cell(r.tong)+'</td></tr>';
+  }).join('')+(rows.length?('<tr class="dctot"><td></td><td>TỔNG CỘNG ('+rows.length+(k==='am'?' AM':' BC')+')</td><td>'+cell(tot.ton)+'</td><td>'+cell(tot.c1)+'</td><td>'+cell(tot.c2)+'</td><td>'+cell(tot.c3)+'</td><td>'+cell(tot.tong)+'</td></tr>'):'<tr><td colspan="7" style="text-align:center;color:var(--sub)">Không có kết quả</td></tr>');
 }
 function codFilter(q){ _codQ=q||''; codSeg(_codSeg); codOrders(); }
 function codSeg(k){
