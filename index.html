@@ -227,6 +227,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
  <button class="nav-item" onclick="show('p44',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.2),rgba(241,93,41,0.1));border:1px solid rgba(220,38,38,0.4);font-weight:700"><span class="icon">🚨</span>Bưu Cục làm kém bất thường</button>
  <button class="nav-item" onclick="show('p45',this)" style="background:linear-gradient(135deg,rgba(185,28,28,0.24),rgba(241,93,41,0.12));border:1px solid rgba(185,28,28,0.45);font-weight:700"><span class="icon">⚠️</span>Bưu Cục Bất Ổn (Vùng)</button>
  <button class="nav-item" onclick="show('p65',this)" style="background:linear-gradient(135deg,rgba(194,65,12,0.22),rgba(251,146,60,0.12));border:1px solid rgba(194,65,12,0.45);font-weight:700"><span class="icon">🔮</span>BC Nguy Cơ Bất Ổn (cảnh báo sớm)</button>
+ <button class="nav-item" onclick="show('p66',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.18),rgba(251,146,60,0.10));border:1px solid rgba(220,38,38,0.4);font-weight:700"><span class="icon">🚨</span>NV %GTC thấp 7 ngày (&lt;35%)</button>
  <button class="nav-item" onclick="show('p51',this)" style="background:linear-gradient(135deg,rgba(185,28,28,0.24),rgba(241,93,41,0.12));border:1px solid rgba(185,28,28,0.45);font-weight:700"><span class="icon">📋</span>Tình hình BC (N-1)</button>
  <button class="nav-item" onclick="show('p27',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">📉</span>Rớt LC theo ngày</button>
  <button class="nav-item" onclick="show('p30',this)" style="background:linear-gradient(135deg,rgba(220,38,38,0.16),rgba(241,93,41,0.08));border:1px solid rgba(220,38,38,0.32);font-weight:700"><span class="icon">🔒</span>Khoá ID vi phạm</button>
@@ -289,6 +290,7 @@ tr.tot td{background:#FFF0EB!important;font-weight:800!important;border-top:2px 
 <div class="page" id="p44"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p45"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p65"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
+<div class="page" id="p66"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p46"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p47"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
 <div class="page" id="p53"><div class="loading"><div class="spinner"></div><div class="loading-text">Đang tải dữ liệu...</div></div></div>
@@ -5459,6 +5461,80 @@ async function sendBatOnVungToTelegram(btn){
  }catch(e){alert('Lỗi bắn TG: '+e.message);}
  finally{ if(btn){btn.disabled=false;btn.textContent=_t||'📤 Bắn TG (đồng loạt)';} }
 }
+/* ===== p66 — NHÂN VIÊN %GTC THẤP 7 NGÀY (đại nhân đặt 31/12/2026) =====
+   · Nguồn thật: sheet "Năng suất NV" (SID gid 1723871284): BC0 NV1 Ngày2 Đơn gán3 Đơn GTC4 — chỉ 2 tỉnh QNI+LSO. AM theo "Cơ cấu AM" (_CC_BCAM).
+   · %GTC NV = Σ đơn GTC ÷ Σ đơn gán của NV trong 7 ngày (đo năng suất cá nhân, như p26).
+   · Cảnh báo khi TỔNG 7 ngày gần nhất < 35% (ngưỡng NV_LOW_PCT). 7 ngày = 7 ngày lịch kết thúc ở ngày mới nhất của sheet.
+   · NV phải có đơn gán ≥ số ngày tối thiểu (mặc định đủ 7/7 ngày) để không bắt nhầm NV mới vào / nghỉ nhiều. Sắp theo Bưu Cục, trong BC thấp nhất lên trước. */
+const NV_LOW_PCT=35;
+function _nvLowAdd(d,n){const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);}
+function _nvLowCalc(rows,endD,minDays){
+ const days=[];for(let i=6;i>=0;i--)days.push(_nvLowAdd(endD,-i));
+ const by={};
+ rows.forEach(r=>{if(r.d<days[0]||r.d>endD)return;const k=r.bc+'|'+r.nv;const o=by[k]||(by[k]={bc:r.bc,nv:r.nv,day:{}});const c=o.day[r.d]||(o.day[r.d]={g:0,t:0});c.g+=r.g;c.t+=r.t;});
+ const all=Object.values(by).map(o=>{let g=0,t=0,nd=0;days.forEach(d=>{const c=o.day[d];if(c){g+=c.g;t+=c.t;if(c.g>0)nd++;}});o.g=g;o.t=t;o.nd=nd;o.pct=g>0?t/g*100:null;return o;}).filter(o=>o.g>0&&o.nd>=minDays);
+ return {days,all,low:all.filter(o=>o.pct<NV_LOW_PCT)};
+}
+async function buildNVLowPage(){
+ const el=document.getElementById('p66'); if(!el)return;
+ const seq=(window._nvLowSeq=(window._nvLowSeq||0)+1);
+ const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const vn=n=>Math.round(n).toLocaleString('vi-VN');
+ const pf=x=>(Math.floor(x*10)/10).toFixed(1).replace('.',',')+'%';
+ const fD=d=>d.slice(8,10)+'/'+d.slice(5,7);
+ const HEAD='<div class="page-header"><div class="page-title">🚨 Nhân viên %GTC thấp 7 ngày (&lt;'+NV_LOW_PCT+'%)</div></div>';
+ try{
+  if(!window._nvLowRows){
+   const raw=parseCSV(await _getNSText()).slice(1).filter(r=>r[0]&&r[2]);
+   const P=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isNaN(n)?0:n;};
+   window._nvLowRows=raw.map(r=>({bc:(r[0]||'').trim(),nv:(r[1]||'').trim(),d:isoD(r[2]),g:P(r[3]),t:P(r[4])})).filter(r=>r.nv&&r.d&&_2T_PFX.test(r.bc));
+  }
+  if(seq!==window._nvLowSeq)return;
+  const rows=window._nvLowRows;
+  if(!rows.length){el.innerHTML=HEAD+'<div class="analysis-box">Không có dữ liệu sheet Năng suất NV cho 2 tỉnh (QNI + LSO).</div>';return;}
+  const endD=rows.reduce((m,r)=>r.d>m?r.d:m,'');
+  const cc=window._CC_BCAM||{};
+  const minSel=window._nvLowMin||7;
+  const cur=_nvLowCalc(rows,endD,minSel), prev=_nvLowCalc(rows,_nvLowAdd(endD,-7),minSel);
+  const hasPrev=rows.some(r=>r.d<=_nvLowAdd(endD,-7)&&r.d>=_nvLowAdd(endD,-13));
+  const amOf=bc=>(cc[bc]&&cc[bc].length)?cc[bc].join(', '):'—';
+  const low=cur.low.slice().sort((a,b)=>a.bc.localeCompare(b.bc,'vi')||a.pct-b.pct);
+  const cs='padding:5px 7px;font-size:12px;border:1px solid #D0D7E2;text-align:center;';
+  const hs='color:#fff;font-weight:800;background:#1F3864;';
+  const cell=(c)=>{if(!c||!(c.g>0||c.t>0))return '<span style="color:#9CA3AF">—</span>';const p=c.g>0?c.t/c.g*100:null;return '<b>'+vn(c.g)+'</b> / <b>'+vn(c.t)+'</b>'+(p==null?'':'<div style="font-size:10.5px;color:'+(p<NV_LOW_PCT?'#DC2626':'#15803D')+'">'+pf(p)+'</div>');};
+  let h=HEAD+`<div class="page-meta"><span class="tag tag-orange">📅 7 ngày ${fD(cur.days[0])} → ${fD(endD)}</span><span>Nguồn: sheet Năng suất NV · Quảng Ninh + Lạng Sơn · %GTC NV = đơn GTC ÷ đơn gán</span>
+   <label style="font-size:12px">Số ngày có đơn tối thiểu: <select onchange="window._nvLowMin=+this.value;buildNVLowPage()" style="padding:3px 6px;border-radius:6px;border:1px solid var(--border)">${[7,6,5,4,3].map(n=>`<option value="${n}"${n===minSel?' selected':''}>${n===7?'đủ 7/7':'≥ '+n}</option>`).join('')}</select></label>
+   <button style="background:#16A34A;color:#fff;border:1px solid #16A34A;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer" onclick="window._nvLowRows=null;buildNVLowPage()">🔄 Tải lại</button></div>`;
+  const nBC=new Set(low.map(o=>o.bc)).size;
+  h+=`<div class="card"><div class="card-header"><div class="card-title"><div class="card-icon">🚨</div>NV có %GTC tổng 7 ngày &lt; ${NV_LOW_PCT}% — xếp theo Bưu Cục</div><div class="card-info"><span style="background:#FEE2E2;color:#B91C1C;font-weight:800;border-radius:20px;padding:2px 12px">${vn(low.length)} NV · ${nBC} BC</span></div></div>
+   <div class="table-wrap" style="overflow:auto;max-height:75vh"><table style="border-collapse:collapse;display:inline-block;vertical-align:top"><thead style="position:sticky;top:0;z-index:3"><tr>
+   <th style="${cs}${hs}">STT</th><th style="${cs}${hs}">AM</th><th style="${cs}${hs}">Bưu Cục</th><th style="${cs}${hs}">Tên NV</th>${cur.days.map(d=>`<th style="${cs}${hs}">${fD(d)}<div style="font-size:10px;font-weight:600">Gán / GTC</div></th>`).join('')}<th style="${cs}${hs}">Tổng 7 ngày<div style="font-size:10px;font-weight:600">Gán / GTC</div></th><th style="${cs}${hs}">%GTC 7 ngày</th></tr></thead><tbody>`;
+  if(!low.length)h+=`<tr><td colspan="${6+cur.days.length}" style="${cs}color:#15803D;font-weight:700">Không có NV nào có %GTC 7 ngày &lt; ${NV_LOW_PCT}% (theo điều kiện số ngày đang chọn).</td></tr>`;
+  let lastBC=null;
+  low.forEach((o,i)=>{
+   const first=o.bc!==lastBC; lastBC=o.bc;
+   h+=`<tr style="background:${i%2?'#FAFAFA':'#fff'}${first&&i?';border-top:2px solid #94A3B8':''}"><td style="${cs}color:var(--text-sub)">${i+1}</td><td style="${cs}text-align:left;white-space:nowrap">${esc(amOf(o.bc))}</td><td style="${cs}text-align:left;white-space:nowrap;font-weight:700">${esc(o.bc)}</td><td style="${cs}text-align:left;white-space:nowrap;font-weight:600">${esc(o.nv)}</td>${cur.days.map(d=>`<td style="${cs}">${cell(o.day[d])}</td>`).join('')}<td style="${cs}background:#FFF7ED">${cell({g:o.g,t:o.t}).replace(/<div[^>]*>.*?<\/div>/,'')}</td><td style="${cs}color:#DC2626;font-weight:800">${pf(o.pct)}</td></tr>`;
+  });
+  h+=`</tbody></table></div></div>`;
+  // Nhận định: mỗi ý 1 dòng
+  const tot=cur.all.length, nLow=cur.low.length;
+  const L=[];
+  L.push(`<b>Tổng thể (7 ngày ${fD(cur.days[0])} → ${fD(endD)}):</b> ${vn(nLow)} NV có %GTC &lt; ${NV_LOW_PCT}% trên ${vn(tot)} NV đủ điều kiện (${tot?pf(nLow/tot*100):'—'}), thuộc ${nBC} Bưu Cục.`);
+  if(hasPrev){const d=nLow-prev.low.length;L.push(`So 7 ngày liền trước (${fD(prev.days[0])} → ${fD(prev.days[6])}): ${vn(prev.low.length)} NV → ${d>0?'<span style="color:#DC2626">▲ tăng '+vn(d)+' NV</span>':(d<0?'<span style="color:#15803D">▼ giảm '+vn(-d)+' NV</span>':'không đổi')}.`);}
+  else L.push('So 7 ngày liền trước: không có dữ liệu.');
+  const cnt={};cur.low.forEach(o=>{cnt[o.bc]=(cnt[o.bc]||0)+1;});
+  const tots={};cur.all.forEach(o=>{tots[o.bc]=(tots[o.bc]||0)+1;});
+  const rk=Object.entries(cnt).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'vi'));
+  if(rk.length)L.push(`🔴 Nhiều NV cảnh báo nhất: <b>${esc(rk[0][0])}</b> — ${rk[0][1]}/${tots[rk[0][0]]} NV${rk[1]?` · tiếp theo ${esc(rk[1][0])} ${rk[1][1]}/${tots[rk[1][0]]} NV`:''}.`);
+  const worst=cur.low.slice().sort((a,b)=>a.pct-b.pct)[0];
+  if(worst)L.push(`🔴 %GTC thấp nhất: <b>${esc(worst.nv)}</b> (${esc(worst.bc)}) — ${vn(worst.t)} GTC / ${vn(worst.g)} đơn gán = ${pf(worst.pct)}.`);
+  const clean=Object.keys(tots).filter(b=>!cnt[b]).sort((a,b)=>a.localeCompare(b,'vi'));
+  L.push(clean.length?`🟢 Bưu Cục không có NV cảnh báo: ${clean.length}/${Object.keys(tots).length} BC.`:'🟢 Không có Bưu Cục nào sạch cảnh báo.');
+  L.push(`<span style="color:var(--text-sub)">Ô ngày = đơn gán / đơn GTC (kèm %); "—" = NV không có dòng dữ liệu ngày đó. Điều kiện: NV có đơn gán ≥ ${minSel===7?'7/7':minSel} ngày trong 7 ngày.</span>`);
+  h+=`<div class="analysis-box" style="line-height:1.9">${L.join('<br>')}</div>`;
+  el.innerHTML=h;
+ }catch(e){ el.innerHTML=HEAD+'<div class="analysis-box">Không tải được dữ liệu Năng suất NV: '+esc(e&&e.message||e)+'</div>'; console.error('NV %GTC thấp:',e); }
+}
 /* ===== p65 — BƯU CỤC NGUY CƠ BẤT ỔN (cảnh báo sớm, đại nhân đặt 23/12/2026) =====
    Luật cảnh báo (tính trên %GTC 7 ngày gần nhất = ΣGTC ÷ ΣVolume 7 ngày):
    A) %GTC 7N < 45%  →  cảnh báo
@@ -8491,6 +8567,8 @@ async function init(){
  buildBatOnVungPage().catch(e=>console.warn('BC bất ổn Vùng:',e&&e.message||e));
  // p65 — BC Nguy Cơ Bất Ổn (cảnh báo sớm; cần _D.gtcTotalBC + _CC_BCAM)
  buildNguyCoPage().catch(e=>console.warn('BC nguy cơ:',e&&e.message||e));
+ // p66 — NV %GTC thấp 7 ngày (cần sheet Năng suất NV + _CC_BCAM)
+ buildNVLowPage().catch(e=>console.warn('NV %GTC thấp:',e&&e.message||e));
  // p63 — Sức khoẻ Bưu Cục (cần _D/_FD + _agingRows + _CC_BCAM + gtc_live.json; KHÔNG gồm p53 Thu tiền)
  buildSucKhoePage().catch(e=>console.warn('Sức khoẻ BC:',e&&e.message||e));
  // p51 — Tình hình BC N-1 (11 BC; bắn DM @anhthuvu123 chỉ BC %GTC Total<60%)
