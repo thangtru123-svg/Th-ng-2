@@ -166,7 +166,7 @@ async function loadOrderUsers(codes) {
 }
 
 // ===== BÁO CÁO BACKLOG THEO AM (đại nhân đặt 02/01/2027, topic "Báo cáo 22h hàng ngày"): LC giao + LC trả từ mốc 36h · Trả Shop từ mốc 48h, gộp theo AM, 32 BC LSO+QNI =====
-// Chỉ chạy khi có cờ data_bc2/b36.json (hoặc b36_demo.json = gửi mẫu riêng @thangvohinh). Lỗi → ghi err, KHÔNG đổi thành 0.
+// Chạy khi lượt chạy rơi vào khung 23:00–23:29 VN (hoặc có cờ data_bc2/b36_demo.json = gửi mẫu riêng @thangvohinh). Lỗi → ghi err, KHÔNG đổi thành 0.
 async function b36Collect() {
   const out = { at: null, day: DAY_ISO, hourVN: HOUR, minuteVN: nowVN.getUTCMinutes(), hubs: [], err: null };
   try {
@@ -243,7 +243,8 @@ async function withNetRetry(fn, label, n = 3, waitMs = 20000) {
       console.log(`[bc2] NV cập nhật chuyến: ${hit}/${allC.length} đơn có tên`);
     }
   } catch (e) { console.error('[bc2] NV cập nhật chuyến LỖI (bỏ qua):', String(e && e.message || e).slice(0, 150)); }
-  if (fs.existsSync(path.join(ROOT, 'data_bc2', 'b36.json')) || fs.existsSync(path.join(ROOT, 'data_bc2', 'b36_demo.json'))) await b36Collect();
+  const _mm = HOUR * 60 + nowVN.getUTCMinutes();
+  if ((_mm >= 1380 && _mm < 1410) || fs.existsSync(path.join(ROOT, 'data_bc2', 'b36_demo.json'))) await b36Collect();   // khung 23:00–23:29 = báo cáo backlog theo AM (bắn topic 23h)
   doc.tenureOk = !!tenure;
   fs.writeFileSync(path.join(ROOT, 'bc2_vdct_data.json'), JSON.stringify(doc));
   console.log('[bc2] ghi bc2_vdct_data.json xong');

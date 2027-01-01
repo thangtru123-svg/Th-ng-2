@@ -14,6 +14,7 @@ TG_TOKEN = os.environ.get('TG_TOKEN') or '7471088067:AAGje2KrjUTzlkIiU05h1bm21IU
 TG_GROUP = -1005905800241        # nhóm "AM Hưởng - Thảo luận - vận hành - BC Vân đồn-cô tô" — đã nâng cấp thành SUPERGROUP 09/12 (id cũ -5462665350 báo migrate_to_chat_id)
 TG_HL = -5327270728               # nhóm "Bưu Cục Hữu Lũng - Lạng Sơn" (đại nhân thêm bot 21/12) — nhóm thường; nếu lên SUPERGROUP Telegram trả migrate_to_chat_id → tg_send_group tự đổi id + báo @thangvohinh
 TG_TT = -5576510897               # nhóm Bưu Cục Tam Thanh (đại nhân thêm bot 01/01/2027) — nếu lên SUPERGROUP → tg_send_group tự đổi id + báo @thangvohinh
+TG_B36_CHAT, TG_B36_THREAD = -1003802272887, 19513   # topic "Báo cáo 22h hàng ngày" (link t.me/c/3802272887/19513 — đại nhân gửi 02/01/2027): báo cáo backlog theo AM bắn 23h hàng ngày
 TG_ADMIN = 1747498029             # @thangvohinh
 # Mỗi nhóm = 1 bộ ảnh riêng (nhân sự từng BC + backlog các BC của nhóm). key: mã nhóm (dùng đánh dấu mốc đã bắn, chống bắn trùng riêng từng nhóm)
 GROUPS = [
@@ -33,7 +34,7 @@ SLOT = next(((h, mi) for h, mi in SLOTS if 0 <= _m - (h * 60 + mi) < 50), None)
 SLOT_DAY = (_n - datetime.timedelta(days=1)) if _n.hour < 1 else _n
 SLOT_KEY = f'{SLOT[0]:02d}:{SLOT[1]:02d}' if SLOT else None
 FORCE = os.environ.get('TG_CHAT')
-if EVENT == 'schedule' and SLOT is None and not DRY and not FORCE:
+if EVENT == 'schedule' and SLOT is None and not DRY and not FORCE and not (1380 <= _m < 1410):
     print(f'[bc2] lịch GitHub chạy TRỄ quá khung các mốc (bây giờ {_n:%H:%M}) → bỏ qua, không bắn.'); sys.exit(0)
 # Bắn BỔ SUNG ngoài mốc (đại nhân ra lệnh): file data_bc2/manual.json {"groups": ["HL"]} (đẩy lên repo rồi dispatch workflow) → bắn thẳng vào nhóm liệt kê,
 # KHÔNG đánh dấu mốc / KHÔNG chốt 15h (mốc chính thức sau đó vẫn bắn bình thường); chạy xong file bị xoá (workflow commit data_bc2) để không bắn lặp.
@@ -63,7 +64,10 @@ for _G in GROUPS:
         print(f'[bc2] nhóm {_G["title"]}: mốc {SLOT_KEY} ngày {SLOT_DAY:%Y-%m-%d} ĐÃ bắn rồi → bỏ qua.')
     else: TODO.append(_G)
 B36_FILE = os.path.join(ROOT, 'data_bc2', 'b36_demo.json')      # cờ gửi MẪU báo cáo backlog theo AM riêng @thangvohinh (02/01/2027); cờ chạy thật b36.json làm sau khi đại nhân duyệt mẫu
-B36 = os.path.exists(B36_FILE) and not DRY
+B36_DEMO = os.path.exists(B36_FILE) and not DRY
+# Chạy THẬT: lượt chạy rơi vào khung 23:00–23:29 giờ VN (cron-job.org gọi /api/bc2-refresh?job=b36 lúc 23h00) và KHÔNG thuộc mốc nào của báo cáo BC → chỉ bắn báo cáo backlog theo AM vào topic
+B36_REAL = (not DRY) and (not B36_DEMO) and SLOT is None and 1380 <= _m < 1410 and EVENT in ('workflow_dispatch', 'schedule') and not FORCE and not os.path.exists(os.path.join(ROOT, 'data_bc2', 'manual.json')) and not os.path.exists(os.path.join(ROOT, 'data_bc2', 'demo.json'))
+B36 = B36_DEMO or B36_REAL
 if B36: TODO = []
 if not TODO and not B36: sys.exit(0)
 
@@ -368,7 +372,12 @@ for _G in TODO:
         print('[bc2] nhóm', _G['title'], 'LỖI:', repr(e)[:300]); EXIT = EXIT or 4
         try: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(f'Báo cáo nhóm {_G["title"]} mốc {SLOT_KEY or "chạy thử"} LỖI: {repr(e)[:200]}')})
         except Exception: pass
-def b36_run():
+def b36_run(real=False):
+    STATE_B = os.path.join(ROOT, 'data_bc2', SLOT_DAY.strftime('%Y-%m-%d') + '.json')
+    if real:
+        try: _stb = json.load(open(STATE_B, encoding='utf-8'))
+        except Exception: _stb = {}
+        if 'B36' in (_stb.get('slots') or {}): print('[b36] hôm nay ĐÃ bắn rồi → bỏ qua.'); return 0
     d = json.load(open(os.path.join(ROOT, 'b36_data.json'), encoding='utf-8'))
     if d.get('err') or not d.get('hubs'):
         tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape('Báo cáo backlog theo AM KHÔNG dựng được: ' + str(d.get('err') or 'không có dữ liệu'))}); return 3
@@ -395,16 +404,22 @@ def b36_run():
         pg = br.new_page(viewport={'width': 1240, 'height': 900}, device_scale_factor=2)
         pg.set_content(page(inner), wait_until='networkidle'); pg.evaluate('document.fonts && document.fonts.ready'); pg.wait_for_timeout(600)
         pth = os.path.join(OUT, 'b36_backlog_am.png'); pg.query_selector('#card').screenshot(path=pth); br.close()
-    cap = (f'<b>[MẪU — chỉ gửi riêng đại nhân] BACKLOG TỒN THEO AM — {hh} {dd}</b>\nVùng: LC giao &gt;36h <b>{vn(G_)}</b> · LC trả &gt;36h <b>{vn(T_)}</b> · Trả Shop &gt;48h <b>{vn(S_)}</b> · Tổng <b>{vn(TOT)}</b> đơn\n' + re.sub(r'<[^>]+>', '', nonetxt).replace('&', '&amp;'))
-    r = tg('sendPhoto', {'chat_id': TG_ADMIN, 'caption': cap[:1020]}, {'photo': ('b36_backlog_am.png', open(pth, 'rb').read(), 'image/png')})
-    print('[b36] đã gửi mẫu', bool(r.get('ok')), '| Vùng', G_, T_, S_); return 0 if r.get('ok') else 4
+    cap = (f'<b>{"" if real else "[MẪU — chỉ gửi riêng đại nhân] "}BACKLOG TỒN THEO AM — {hh} {dd}</b>\nVùng: LC giao &gt;36h <b>{vn(G_)}</b> · LC trả &gt;36h <b>{vn(T_)}</b> · Trả Shop &gt;48h <b>{vn(S_)}</b> · Tổng <b>{vn(TOT)}</b> đơn\n' + re.sub(r'<[^>]+>', '', nonetxt).replace('&', '&amp;'))
+    f = {'chat_id': TG_B36_CHAT, 'message_thread_id': TG_B36_THREAD, 'caption': cap[:1020]} if real else {'chat_id': TG_ADMIN, 'caption': cap[:1020]}
+    r = tg('sendPhoto', f, {'photo': ('b36_backlog_am.png', open(pth, 'rb').read(), 'image/png')})
+    print('[b36] đã gửi', 'TOPIC' if real else 'mẫu', bool(r.get('ok')), '| Vùng', G_, T_, S_)
+    if real and r.get('ok'):
+        try: st = json.load(open(STATE_B, encoding='utf-8'))
+        except Exception: st = {}
+        os.makedirs(os.path.dirname(STATE_B), exist_ok=True); st.setdefault('slots', {})['B36'] = datetime.datetime.utcnow().isoformat() + 'Z'; json.dump(st, open(STATE_B, 'w', encoding='utf-8'), ensure_ascii=False)
+    return 0 if r.get('ok') else 4
 if B36:
-    try: EXIT = EXIT or b36_run()
+    try: EXIT = EXIT or b36_run(B36_REAL)
     except Exception as e:
         print('[b36] LỖI', repr(e)[:300]); EXIT = EXIT or 4
         try: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape('Mẫu báo cáo backlog theo AM LỖI: ' + repr(e)[:200])})
         except Exception: pass
-    if EXIT == 0:
+    if EXIT == 0 and B36_DEMO:
         try: os.remove(B36_FILE)
         except Exception: pass
 if DEMO and EXIT == 0:

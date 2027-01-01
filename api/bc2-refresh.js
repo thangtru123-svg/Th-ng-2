@@ -34,13 +34,16 @@ export default async function handler(req, res) {
     const m = vn.getUTCHours() * 60 + vn.getUTCMinutes() + (vn.getUTCHours() < 1 ? 1440 : 0);   // 23h30 gọi trễ qua 00h vẫn thuộc mốc 23h30
     const slot = SLOTS.find(([h, mi]) => { const d = m - (h * 60 + mi); return d >= 0 && d < 30; });
     const force = String((req.query && req.query.force) || '') === '1';
-    if (!slot && !force) { res.status(200).json({ ok: true, dispatched: false, reason: 'ngoài khung mốc (9h/12h/15h/18h/21h/23h30), không chạy' }); return; }
+    // ── 02/01/2027: ?job=b36 → báo cáo backlog LC giao/LC trả >36h + Trả Shop >48h THEO AM vào topic "Báo cáo 22h hàng ngày". Cron-job.org gọi lúc 23h00; chỉ dispatch trong khung 23:00–23:29 (cùng workflow bc2-vdct, script tự nhận khung giờ này và chống bắn trùng theo ngày).
+    const job36 = String((req.query && req.query.job) || '') === 'b36';
+    if (job36 && !(m >= 1380 && m < 1410)) { res.status(200).json({ ok: true, dispatched: false, reason: 'ngoài khung 23:00–23:29 giờ VN, không chạy' }); return; }
+    if (!slot && !force && !job36) { res.status(200).json({ ok: true, dispatched: false, reason: 'ngoài khung mốc (9h/12h/15h/18h/21h/23h30), không chạy' }); return; }
     const r = await fetch('https://api.github.com/repos/thangtru123-svg/Th-ng-2/actions/workflows/bc2-vdct.yml/dispatches', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'bc2-vdct', 'Content-Type': 'application/json' },
       body: JSON.stringify({ ref: 'main' })
     });
-    if (r.status === 204) { res.status(200).json({ ok: true, dispatched: true, slot: slot ? slot[0] + 'h' + (slot[1] ? slot[1] : '') : 'force (chạy thử)' }); return; }
+    if (r.status === 204) { res.status(200).json({ ok: true, dispatched: true, slot: job36 ? 'b36 23h00' : (slot ? slot[0] + 'h' + (slot[1] ? slot[1] : '') : 'force (chạy thử)') }); return; }
     const t = await r.text(); res.status(502).json({ ok: false, status: r.status, body: t.slice(0, 200) });
   } catch (e) { res.status(500).json({ ok: false, error: String((e && e.message) || e) }); }
 }
