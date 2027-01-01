@@ -353,6 +353,20 @@ async function pool(items, n, fn) {
     }
     console.log('[dprobe] xong.'); process.exit(0);
   }
+  // ----- THĂM DÒ KHOÁ (chỉ khi có probe_keys.flag): lấy 1 mã đơn tồn LC trả của Tam Thanh → get-multi, IN TÊN KHOÁ (đường dẫn + kiểu), KHÔNG in giá trị -----
+  if (fs.existsSync(path.join(ROOT, 'probe_keys.flag')) && DATA_TOKEN) {
+    const flat = (o, pre, out, d) => { if (d > 4) return; if (Array.isArray(o)) { out.push(pre + '[]'); if (o.length) flat(o[0], pre + '[]', out, d + 1); } else if (o && typeof o === 'object') { for (const k of Object.keys(o)) flat(o[k], pre ? pre + '.' + k : k, out, d + 1); } else out.push(pre + ':' + (o === null ? 'null' : typeof o)); };
+    const rows = (await dataApiQuery("SELECT order_code FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id = 21993000 AND backlog_type = 'TRANSPORT_RETURN' AND aging_h >= 12 LIMIT 1")).rows;
+    const oc = rows[0] && (rows[0].order_code || Object.values(rows[0])[0]); console.log('[pkeys] có mã mẫu:', !!oc);
+    for (const dk of ['operation', 'delivery', 'return', 'picking', 'bag', 'package', 'packing', 'sorting', 'tracking', 'log', 'status', 'current', 'hub', 'transport']) {
+      try {
+        const r = await fetch('https://nhanh-api.ghn.vn/api/core/oms/get-multi', { method: 'POST', headers: { 'Authorization': 'Bearer ' + SES, 'Content-Type': 'application/json' }, body: JSON.stringify({ orderCodes: [oc], data: [dk] }) });
+        const j = await r.json(); const o = (j && j.data && j.data[0]) || null; const out = []; if (o) flat(o, '', out, 0);
+        console.log(`[pkeys] data=${dk} → HTTP ${r.status} code=${j && j.code} khoá: ${out.join(' ').slice(0, 1400)}`);
+      } catch (e) { console.log(`[pkeys] data=${dk} LỖI ${String((e && e.message) || e).slice(0, 100)}`); }
+    }
+    console.log('[pkeys] xong.'); process.exit(0);
+  }
   // ----- CHẨN ĐOÁN (chỉ chạy khi có file probe.flag): gọi thử đúng các API script đang dùng, in mã/kiểu chặn từng khâu — chỉ ĐỌC, không ghi gtc_live.json -----
   if (fs.existsSync(path.join(ROOT, 'probe.flag'))) {
     const hub = String(HUBS[0].id);
