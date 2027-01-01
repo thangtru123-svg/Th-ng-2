@@ -1,7 +1,2 @@
-DESCRIBE sr_iceberg.ops.dtm_ops_backlog_order
-SHOW TABLES IN sr_iceberg.ops
-SHOW TABLES IN sr_clean LIKE '%log%'
-SHOW TABLES IN sr_clean LIKE '%track%'
-SHOW TABLES IN sr_clean LIKE '%scan%'
-SHOW TABLES IN sr_clean LIKE '%order%'
-DESCRIBE sr_clean.lastmile__lastmile_trip_v2__tripitem
+SELECT b.backlog_type AS bt, COUNT(DISTINCT b.order_code) AS n, COUNT(DISTINCT CASE WHEN x.order_code IS NOT NULL THEN b.order_code END) AS co_nguoi_cap_nhat FROM sr_iceberg.ops.dtm_ops_backlog_order b LEFT JOIN (SELECT DISTINCT order_code FROM sr_clean.lastmile__lastmile_trip_v2__tripitem WHERE dt >= DATE_SUB(CURRENT_DATE(), 10) AND update_user_name IS NOT NULL AND update_user_name <> '') x ON x.order_code = b.order_code WHERE b.location_id = 21993000 AND b.aging_h >= 12 GROUP BY b.backlog_type
+SELECT COUNT(*) AS n_dong, COUNT(DISTINCT update_user_id) AS n_user, SUM(CASE WHEN update_user_name IS NULL OR update_user_name = '' THEN 1 ELSE 0 END) AS rong FROM sr_clean.lastmile__lastmile_trip_v2__tripitem WHERE dt >= DATE_SUB(CURRENT_DATE(), 3) AND hub_id = '21993000'
