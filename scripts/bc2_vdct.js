@@ -145,9 +145,10 @@ function backlogOf(hubId) {
 // Danh sách MÃ ĐƠN tồn từ mốc 12-24h trở lên (aging_h ≥ 12) của LC giao / LC trả / Trả Shop — bắn kèm file Excel mỗi lần (đại nhân đặt 21/12).
 // Chỉ nằm trong bc2_vdct_data.json trên máy chạy Actions (KHÔNG commit — repo công khai), rồi bc2_vdct_send.py dựng xlsx gửi Telegram.
 const MIN_AGE_H = 12;
+const MIN_AGE_BY_HUB = { '21993000': 0 };   // Tam Thanh: đại nhân đặt 02/01/2027 lấy mã đơn từ mốc 0-6h trở đi (các BC khác vẫn từ 12h)
 function ordersOf(hubId) {
   const rows = (BL && BL.byHub[String(hubId)]) || [];
-  const mk = (type) => rows.filter(r => r.backlog_type === type && (+r.aging_h || 0) >= MIN_AGE_H)
+  const mk = (type) => rows.filter(r => r.backlog_type === type && (+r.aging_h || 0) >= (MIN_AGE_BY_HUB[String(hubId)] ?? MIN_AGE_H))
     .map(r => [String(r.order_code || ''), +r.aging_h || 0, String(r.client_group || ''), String(r.status || '')]).filter(x => x[0]).sort((x, y) => y[1] - x[1]);
   return { lcGiao: mk('TRANSPORT_DELIVERY'), lcTra: mk('TRANSPORT_RETURN'), traShop: mk('RETURN') };
 }

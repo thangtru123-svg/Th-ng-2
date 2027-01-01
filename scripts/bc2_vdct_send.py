@@ -222,7 +222,7 @@ def tbl_backlog():
 # ---------- file Excel MÃ ĐƠN tồn từ mốc 12-24h trở lên (LC giao · LC trả · Trả Shop) — đính kèm mỗi lần bắn (đại nhân đặt 21/12) ----------
 ORD_KINDS = [('lcGiao', 'LC giao', 'Luân chuyển giao'), ('lcTra', 'LC trả', 'Luân chuyển trả'), ('traShop', 'Trả Shop', 'Hàng trả Shop')]
 def bk_lbl(h):
-    for lo, hi, lb in [(12, 24, '12-24h'), (24, 36, '24-36h'), (36, 48, '36-48h'), (48, 72, '48-72h'), (72, 96, '72-96h'), (96, 120, '96-120h'), (120, 192, '120-192h')]:
+    for lo, hi, lb in [(0, 6, '0-6h'), (6, 12, '6-12h'), (12, 24, '12-24h'), (24, 36, '24-36h'), (36, 48, '36-48h'), (48, 72, '48-72h'), (72, 96, '72-96h'), (96, 120, '96-120h'), (120, 192, '120-192h')]:
         if lo <= h < hi: return lb
     return '>192h'
 def make_xlsx(hubs, path):
@@ -237,8 +237,9 @@ def make_xlsx(hubs, path):
     def head(ws, r, vals):
         for c, v in enumerate(vals, 1):
             x = ws.cell(r, c, v); x.fill = HF; x.font = HFont; x.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True); x.border = BD
-    BKL = ['12-24h', '24-36h', '36-48h', '48-72h', '72-96h', '96-120h', '120-192h', '>192h']
-    ws0.cell(1, 1, f'Mã đơn tồn từ mốc 12-24h trở lên — {G["title"]} — cập nhật {stamp}').font = Font(bold=True, size=14, color='C55A11')
+    B0 = 0 if G['key'] == 'TT' else 2      # Tam Thanh lấy từ mốc 0-6h (đại nhân đặt 02/01/2027); nhóm khác từ 12-24h
+    BKL = BK_COLS[B0:]
+    ws0.cell(1, 1, f'Mã đơn tồn từ mốc {BKL[0]} trở lên — {G["title"]} — cập nhật {stamp}').font = Font(bold=True, size=14, color='C55A11')
     head(ws0, 3, ['Bưu Cục', 'Loại tồn'] + BKL + ['Tổng'])
     r = 4; total = 0; mism = []
     for h in hubs:
@@ -246,12 +247,12 @@ def make_xlsx(hubs, path):
             cnt = {b: 0 for b in BKL}
             for o in h['orders'][key]: cnt[bk_lbl(o[1])] += 1
             tot = sum(cnt.values()); total += tot
-            exp = sum((h['backlog'][key] or [])[2:])      # cùng ảnh chụp với bảng backlog → phải bằng tổng ô từ 12-24h
+            exp = sum((h['backlog'][key] or [])[B0:])      # cùng ảnh chụp với bảng backlog → phải bằng tổng ô từ mốc bắt đầu
             if exp != tot: mism.append(f'{short_name(h["name"])} {short}: file {tot} ≠ bảng {exp}')
             for c, v in enumerate([short_name(h['name']), short] + [cnt[b] for b in BKL] + [tot], 1):
                 x = ws0.cell(r, c, v); x.border = BD; x.alignment = Alignment(horizontal='left' if c <= 2 else 'center')
             r += 1
-    for c, w in enumerate([22, 14] + [10] * 8 + [10], 1): ws0.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
+    for c, w in enumerate([22, 14] + [10] * len(BKL) + [10], 1): ws0.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
     for key, short, full in ORD_KINDS:
         ws = wb.create_sheet(short); head(ws, 1, ['STT', 'Bưu Cục', 'Mã đơn', 'Loại tồn', 'Mốc tuổi', 'Số giờ tồn', 'Nhóm khách', 'Trạng thái', 'NV cập nhật chuyến gần nhất'])
         rows = [(h, o) for h in hubs for o in h['orders'][key]]; rows.sort(key=lambda t: (-t[1][1], t[0]['name']))
@@ -332,11 +333,11 @@ def run_group(G_):
     print('[bc2] nhóm', G['title'], 'đã gửi', sent, '→ chat', chat)
     # file mã đơn: lỗi file KHÔNG làm mốc bị coi là chưa bắn (tránh bắn ảnh trùng) → chỉ báo @thangvohinh
     try:
-        fn_x = f'MaDon_Backlog_tu12h_{G["title"].replace(" · ", "_").replace(" ", "")}_{doc["day"][8:10]}-{doc["day"][5:7]}_{doc["hourVN"]:02d}h{doc["minuteVN"]:02d}.xlsx'
+        fn_x = f'MaDon_Backlog_tu{"0h" if G["key"] == "TT" else "12h"}_{G["title"].replace(" · ", "_").replace(" ", "")}_{doc["day"][8:10]}-{doc["day"][5:7]}_{doc["hourVN"]:02d}h{doc["minuteVN"]:02d}.xlsx'
         px = os.path.join(OUT, fn_x); res = make_xlsx(HUBS, px)
         if res is None: raise RuntimeError('thiếu dữ liệu mã đơn/backlog (quét tồn lỗi)')
         tot, mism = res
-        capx = f'<b>Mã đơn Luân chuyển giao · Luân chuyển trả · Hàng trả Shop — từ mốc 12-24h trở lên</b>\nTổng {vn(tot)} đơn · cập nhật {stamp}\nSheet Tổng hợp + 3 sheet chi tiết (lọc theo Bưu Cục, mốc, nhóm khách).'
+        capx = f'<b>Mã đơn Luân chuyển giao · Luân chuyển trả · Hàng trả Shop — từ mốc {"0-6h" if G["key"] == "TT" else "12-24h"} trở lên</b>\nTổng {vn(tot)} đơn · cập nhật {stamp}\nSheet Tổng hợp + 3 sheet chi tiết (lọc theo Bưu Cục, mốc, nhóm khách).'
         if DEMO: capx = '<b>[DEMO — chỉ gửi riêng đại nhân] Cột mới J "NV cập nhật chuyến gần nhất"</b> (tên + mã NV cập nhật đơn trong chuyến gần nhất, 10 ngày; "—" = đơn chưa từng lên chuyến)\n' + capx
         capx += '\nCột I: NV cập nhật đơn trong chuyến gần nhất (10 ngày) — "—" = đơn chưa từng lên chuyến.'
         if mism: capx += '\n⚠ Lệch với bảng backlog: ' + '; '.join(mism)[:300]
