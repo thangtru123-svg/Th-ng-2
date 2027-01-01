@@ -376,6 +376,8 @@ async function pool(items, n, fn) {
     const j = await r.json(); const arr = (j && j.data) || []; const tally = {};
     for (const o of arr) for (const [nm, v] of [['core.updatedBy', o.core && o.core.updatedBy], ['operation.updatedBy', o.operation && o.operation.updatedBy], ['operation.loadedBy', o.operation && o.operation.loadedBy], ['operation.lastUpdatedTime', o.operation && o.operation.lastUpdatedTime ? 'co' : null]]) { const k = nm + '=' + cls(v); tally[k] = (tally[k] || 0) + 1; }
     console.log('[pupd] gửi', codes.length, 'nhận', arr.length, JSON.stringify(tally));
+    const shp = (v) => String(v == null ? '' : v).replace(/[A-Za-zÀ-ỹ]/g, 'a').replace(/\d/g, '9').slice(0, 40);
+    for (const f of ['core.updatedBy', 'operation.updatedBy', 'operation.loadedBy']) { const m = {}; for (const o of arr) { const v = f === 'core.updatedBy' ? (o.core || {}).updatedBy : (o.operation || {})[f.split('.')[1]]; m[shp(v)] = (m[shp(v)] || 0) + 1; } const dist = new Set(arr.map(o => f === 'core.updatedBy' ? (o.core || {}).updatedBy : (o.operation || {})[f.split('.')[1]])).size; console.log('[pupd] dạng', f, 'số giá trị khác nhau:', dist, JSON.stringify(m)); }
     console.log('[pupd] xong.'); process.exit(0);
   }
   // ----- CHẨN ĐOÁN (chỉ chạy khi có file probe.flag): gọi thử đúng các API script đang dùng, in mã/kiểu chặn từng khâu — chỉ ĐỌC, không ghi gtc_live.json -----
