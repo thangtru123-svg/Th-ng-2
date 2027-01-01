@@ -62,7 +62,10 @@ for _G in GROUPS:
     if GROUP_MODE and not FORCE and slot_k(_G) in (_st0.get('slots') or {}):
         print(f'[bc2] nhóm {_G["title"]}: mốc {SLOT_KEY} ngày {SLOT_DAY:%Y-%m-%d} ĐÃ bắn rồi → bỏ qua.')
     else: TODO.append(_G)
-if not TODO: sys.exit(0)
+B36_FILE = os.path.join(ROOT, 'data_bc2', 'b36_demo.json')      # cờ gửi MẪU báo cáo backlog theo AM riêng @thangvohinh (02/01/2027); cờ chạy thật b36.json làm sau khi đại nhân duyệt mẫu
+B36 = os.path.exists(B36_FILE) and not DRY
+if B36: TODO = []
+if not TODO and not B36: sys.exit(0)
 
 doc = json.load(open(os.environ.get('BC2_DATA') or os.path.join(ROOT, 'bc2_vdct_data.json'), encoding='utf-8'))
 ALL_HUBS = doc['hubs']
@@ -364,6 +367,45 @@ for _G in TODO:
     except Exception as e:      # 1 nhóm lỗi không được chặn nhóm còn lại
         print('[bc2] nhóm', _G['title'], 'LỖI:', repr(e)[:300]); EXIT = EXIT or 4
         try: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(f'Báo cáo nhóm {_G["title"]} mốc {SLOT_KEY or "chạy thử"} LỖI: {repr(e)[:200]}')})
+        except Exception: pass
+def b36_run():
+    d = json.load(open(os.path.join(ROOT, 'b36_data.json'), encoding='utf-8'))
+    if d.get('err') or not d.get('hubs'):
+        tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape('Báo cáo backlog theo AM KHÔNG dựng được: ' + str(d.get('err') or 'không có dữ liệu'))}); return 3
+    ams = {}
+    for h in d['hubs']:
+        a = ams.setdefault(h['am'], {'am': h['am'], 'giao': 0, 'tra': 0, 'shop': 0, 'bc': 0}); a['giao'] += h['giao']; a['tra'] += h['tra']; a['shop'] += h['shop']; a['bc'] += 1
+    for a in ams.values(): a['tot'] = a['giao'] + a['tra'] + a['shop']
+    has = sorted([a for a in ams.values() if a['tot'] > 0], key=lambda a: (-a['tot'], a['am']))
+    none = sorted([a for a in ams.values() if a['tot'] == 0], key=lambda a: a['am'])
+    G_, T_, S_ = sum(a['giao'] for a in ams.values()), sum(a['tra'] for a in ams.values()), sum(a['shop'] for a in ams.values()); TOT = G_ + T_ + S_
+    dd = f"{d['day'][8:10]}/{d['day'][5:7]}/{d['day'][0:4]}"; hh = f"{d['hourVN']:02d}:{d['minuteVN']:02d}"
+    snap = (d.get('at') or '')[:16].replace('T', ' ')
+    cell = lambda n: f'<td>{vn(n)}</td>' if n else '<td class="na">0</td>'
+    rows = ''.join(f'<tr class="{"z" if i % 2 == 0 else ""}"><td>{i + 1}</td><td class="l"><b>{H.escape(a["am"])}</b> <span class="na">({a["bc"]} BC)</span></td>{cell(a["giao"])}{cell(a["tra"])}{cell(a["shop"])}<td><b>{vn(a["tot"])}</b></td></tr>' for i, a in enumerate(has))
+    rows += f'<tr class="tot"><td colspan="2" class="l">TỔNG VÙNG ({len(ams)} AM · {len(d["hubs"])} BC)</td><td>{vn(G_)}</td><td>{vn(T_)}</td><td>{vn(S_)}</td><td>{vn(TOT)}</td></tr>'
+    nonetxt = ('AM không có đơn tồn: <b>' + ', '.join(H.escape(a['am']) for a in none) + '</b> (0 đơn).') if none else 'Tất cả AM đều có đơn tồn.'
+    inner = (f'<div class="ttl">BACKLOG LUÂN CHUYỂN &amp; TRẢ SHOP THEO AM — {hh} {dd}</div>'
+             '<div class="sub">Vùng XBG · Lạng Sơn + Quảng Ninh · LC giao, LC trả: tồn trên 36h · Trả Shop: tồn trên 48h</div>'
+             '<table><thead><tr><th style="width:56px">STT</th><th>AM</th><th>LC giao<br>&gt; 36h</th><th>LC trả<br>&gt; 36h</th><th>Trả Shop<br>&gt; 48h</th><th>Tổng</th></tr></thead><tbody>' + rows + '</tbody></table>'
+             f'<div class="note">{nonetxt}<br>Đơn vị: đơn. Mốc tuổi tính từ lúc nhập bưu cục (LC giao/LC trả từ mốc 36-48h trở lên; Trả Shop từ mốc 48-72h trở lên). Sắp theo tổng đơn tồn giảm dần.<br>Nguồn: Data API bảng tồn kho, ảnh chụp {H.escape(snap)}.</div>')
+    with sync_playwright() as pw:
+        try: br = pw.chromium.launch(channel='chrome')
+        except Exception: br = pw.chromium.launch()
+        pg = br.new_page(viewport={'width': 1240, 'height': 900}, device_scale_factor=2)
+        pg.set_content(page(inner), wait_until='networkidle'); pg.evaluate('document.fonts && document.fonts.ready'); pg.wait_for_timeout(600)
+        pth = os.path.join(OUT, 'b36_backlog_am.png'); pg.query_selector('#card').screenshot(path=pth); br.close()
+    cap = (f'<b>[MẪU — chỉ gửi riêng đại nhân] BACKLOG TỒN THEO AM — {hh} {dd}</b>\nVùng: LC giao &gt;36h <b>{vn(G_)}</b> · LC trả &gt;36h <b>{vn(T_)}</b> · Trả Shop &gt;48h <b>{vn(S_)}</b> · Tổng <b>{vn(TOT)}</b> đơn\n' + re.sub(r'<[^>]+>', '', nonetxt).replace('&', '&amp;'))
+    r = tg('sendPhoto', {'chat_id': TG_ADMIN, 'caption': cap[:1020]}, {'photo': ('b36_backlog_am.png', open(pth, 'rb').read(), 'image/png')})
+    print('[b36] đã gửi mẫu', bool(r.get('ok')), '| Vùng', G_, T_, S_); return 0 if r.get('ok') else 4
+if B36:
+    try: EXIT = EXIT or b36_run()
+    except Exception as e:
+        print('[b36] LỖI', repr(e)[:300]); EXIT = EXIT or 4
+        try: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape('Mẫu báo cáo backlog theo AM LỖI: ' + repr(e)[:200])})
+        except Exception: pass
+    if EXIT == 0:
+        try: os.remove(B36_FILE)
         except Exception: pass
 if DEMO and EXIT == 0:
     try: os.remove(DEMO_FILE)

@@ -165,6 +165,26 @@ async function loadOrderUsers(codes) {
   return out;
 }
 
+// ===== BÁO CÁO BACKLOG THEO AM (đại nhân đặt 02/01/2027, topic "Báo cáo 22h hàng ngày"): LC giao + LC trả từ mốc 36h · Trả Shop từ mốc 48h, gộp theo AM, 32 BC LSO+QNI =====
+// Chỉ chạy khi có cờ data_bc2/b36.json (hoặc b36_demo.json = gửi mẫu riêng @thangvohinh). Lỗi → ghi err, KHÔNG đổi thành 0.
+async function b36Collect() {
+  const out = { at: null, day: DAY_ISO, hourVN: HOUR, minuteVN: nowVN.getUTCMinutes(), hubs: [], err: null };
+  try {
+    const live = JSON.parse(fs.readFileSync(path.join(ROOT, 'gtc_live.json'), 'utf8'));
+    const hubs = ((live.tonLC || {}).hubs || []).filter(h => h.hubId && h.am).map(h => ({ id: String(h.hubId), name: h.name, am: h.am, tinh: h.tinh }));
+    if (!hubs.length) throw new Error('gtc_live.json không có danh sách BC/AM');
+    if (!DATA_TOKEN) throw new Error('chưa có DATA_API_TOKEN');
+    const ids = hubs.map(h => h.id).join(',');
+    const rows = await withNetRetry(() => dataApiQuery(`SELECT location_id, backlog_type, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id IN (${ids}) AND ((backlog_type IN ('TRANSPORT_DELIVERY','TRANSPORT_RETURN') AND aging_h >= 36) OR (backlog_type = 'RETURN' AND aging_h >= 48)) GROUP BY location_id, backlog_type`), 'backlog AM');
+    const snap = await withNetRetry(() => dataApiQuery(`SELECT CAST(MAX(snapshot_time) AS VARCHAR) AS t FROM sr_iceberg.ops.dtm_ops_backlog_order`), 'snapshot');
+    out.at = snap[0] && (snap[0].t || Object.values(snap[0])[0]) || null;
+    const M = {}; for (const r of rows) { const k = String(r.location_id); (M[k] = M[k] || {})[r.backlog_type] = +r.n || 0; }
+    out.hubs = hubs.map(h => ({ ...h, giao: (M[h.id] || {}).TRANSPORT_DELIVERY || 0, tra: (M[h.id] || {}).TRANSPORT_RETURN || 0, shop: (M[h.id] || {}).RETURN || 0 }));
+    console.log(`[b36] OK ${hubs.length} BC, ảnh chụp ${out.at}`);
+  } catch (e) { out.err = String(e && e.message || e).slice(0, 200); console.error('[b36] LỖI:', out.err); }
+  fs.writeFileSync(path.join(ROOT, 'b36_data.json'), JSON.stringify(out));
+}
+
 // Thâm niên: cột E sheet Luong_NVBC (qua Vercel /api/nv-thamnien — job không đăng nhập Google được). Lỗi → null (ảnh ghi "—", không bịa)
 async function loadTenure() {
   try {
@@ -223,6 +243,7 @@ async function withNetRetry(fn, label, n = 3, waitMs = 20000) {
       console.log(`[bc2] NV cập nhật chuyến: ${hit}/${allC.length} đơn có tên`);
     }
   } catch (e) { console.error('[bc2] NV cập nhật chuyến LỖI (bỏ qua):', String(e && e.message || e).slice(0, 150)); }
+  if (fs.existsSync(path.join(ROOT, 'data_bc2', 'b36.json')) || fs.existsSync(path.join(ROOT, 'data_bc2', 'b36_demo.json'))) await b36Collect();
   doc.tenureOk = !!tenure;
   fs.writeFileSync(path.join(ROOT, 'bc2_vdct_data.json'), JSON.stringify(doc));
   console.log('[bc2] ghi bc2_vdct_data.json xong');
