@@ -359,6 +359,7 @@ async function pool(items, n, fn) {
     const tests = [
       ['nhanh-api core/oss get-general-info', 'POST', 'https://nhanh-api.ghn.vn/api/core/oss/v1/report/get-general-info', { hub_ids: [hub], view_mode: 'CLIENT', order_type: 'DAILY_TRIP_NONE' }],
       ['nhanh-api core/oss get-detail-by-status', 'POST', 'https://nhanh-api.ghn.vn/api/core/oss/v1/report/get-detail-by-status', { hub_id: '20792000', status: ['TRANSPORT_DELIVERY'] }],
+      ['nhanh-api core/oss get-backlog-transport-info UNPACKED Tam Thanh', 'POST', 'https://nhanh-api.ghn.vn/api/core/oss/v1/report/get-backlog-transport-info', { hub_ids: ['21993000'], packing_type: 'UNPACKED' }],
       ['nhanh-api core/oss get-backlog-transport-info', 'POST', 'https://nhanh-api.ghn.vn/api/core/oss/v1/report/get-backlog-transport-info', { hub_ids: ['20792000'], packing_type: 'BAG' }],
       ['nhanh-api core/oms get-multi', 'POST', 'https://nhanh-api.ghn.vn/api/core/oms/get-multi', { orderCodes: ['X'], data: ['delivery'] }],
       ['nhanh-api lastmile/trip get-trip-list-by-hub', 'POST', 'https://nhanh-api.ghn.vn/api/lastmile/trip/get-trip-list-by-hub', { hub_id: hub, status: 'FINISHED', is_ready: 0, offset: 0, limit: 1, reverse: 1, page: 1, size: 1 }],
