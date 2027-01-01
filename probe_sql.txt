@@ -1,0 +1,7 @@
+DESCRIBE sr_iceberg.ops.dtm_ops_backlog_order
+SHOW TABLES IN sr_iceberg.ops
+SHOW TABLES IN sr_clean LIKE '%log%'
+SHOW TABLES IN sr_clean LIKE '%track%'
+SHOW TABLES IN sr_clean LIKE '%scan%'
+SHOW TABLES IN sr_clean LIKE '%order%'
+DESCRIBE sr_clean.lastmile__lastmile_trip_v2__tripitem
