@@ -245,13 +245,21 @@ def make_xlsx(hubs, path):
             r += 1
     for c, w in enumerate([22, 14] + [10] * 8 + [10], 1): ws0.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
     for key, short, full in ORD_KINDS:
-        ws = wb.create_sheet(short); head(ws, 1, ['STT', 'Bưu Cục', 'Mã đơn', 'Loại tồn', 'Mốc tuổi', 'Số giờ tồn', 'Nhóm khách', 'Trạng thái'])
+        TTC = (G['key'] == 'TT')    # 01/01/2027 đại nhân: nhóm Tam Thanh thêm cột cuối "Tình trạng" (BC tự chọn; KHÔNG có nguồn dữ liệu nên để TRỐNG, không tự điền)
+        ws = wb.create_sheet(short); head(ws, 1, ['STT', 'Bưu Cục', 'Mã đơn', 'Loại tồn', 'Mốc tuổi', 'Số giờ tồn', 'Nhóm khách', 'Trạng thái'] + (['Tình trạng'] if TTC else []))
         rows = [(h, o) for h in hubs for o in h['orders'][key]]; rows.sort(key=lambda t: (-t[1][1], t[0]['name']))
         for i, (h, o) in enumerate(rows, 1):
             for c, v in enumerate([i, short_name(h['name']), o[0], full, bk_lbl(o[1]), o[1], o[2] or '—', o[3] or '—'], 1):
                 x = ws.cell(i + 1, c, v); x.alignment = Alignment(horizontal='left' if c in (2, 3, 4) else 'center')
-        for c, w in enumerate([7, 20, 20, 20, 11, 12, 13, 24], 1): ws.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
-        ws.freeze_panes = 'A2'; ws.auto_filter.ref = f'A1:H{max(2, len(rows) + 1)}'
+        for c, w in enumerate([7, 20, 20, 20, 11, 12, 13, 24] + ([22] if TTC else []), 1): ws.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
+        ws.freeze_panes = 'A2'; ws.auto_filter.ref = f'A1:{"I" if TTC else "H"}{max(2, len(rows) + 1)}'
+        if TTC:
+            from openpyxl.worksheet.datavalidation import DataValidation
+            dv = DataValidation(type='list', formula1='"Đã đóng kiện,Chưa đóng kiện,Không cần đóng kiện"', allow_blank=True, showDropDown=False)
+            dv.error = 'Chọn 1 trong 3: Đã đóng kiện / Chưa đóng kiện / Không cần đóng kiện'; dv.errorTitle = 'Tình trạng'
+            ws.add_data_validation(dv); dv.add(f'I2:I{max(2, len(rows) + 1)}')
+            for i in range(2, len(rows) + 2):
+                x = ws.cell(i, 9); x.alignment = Alignment(horizontal='center'); x.border = BD
     wb.save(path); return total, mism
 
 # ---------- chạy từng nhóm ----------
