@@ -13,11 +13,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TG_TOKEN = os.environ.get('TG_TOKEN') or '7471088067:AAGje2KrjUTzlkIiU05h1bm21IUkB0J2J0s'
 TG_GROUP = -1005905800241        # nhóm "AM Hưởng - Thảo luận - vận hành - BC Vân đồn-cô tô" — đã nâng cấp thành SUPERGROUP 09/12 (id cũ -5462665350 báo migrate_to_chat_id)
 TG_HL = -5327270728               # nhóm "Bưu Cục Hữu Lũng - Lạng Sơn" (đại nhân thêm bot 21/12) — nhóm thường; nếu lên SUPERGROUP Telegram trả migrate_to_chat_id → tg_send_group tự đổi id + báo @thangvohinh
+TG_TT = -5576510897               # nhóm Bưu Cục Tam Thanh (đại nhân thêm bot 01/01/2027) — nếu lên SUPERGROUP → tg_send_group tự đổi id + báo @thangvohinh
 TG_ADMIN = 1747498029             # @thangvohinh
 # Mỗi nhóm = 1 bộ ảnh riêng (nhân sự từng BC + backlog các BC của nhóm). key: mã nhóm (dùng đánh dấu mốc đã bắn, chống bắn trùng riêng từng nhóm)
 GROUPS = [
     {'key': '',   'chat': TG_GROUP, 'hubs': ['23157000', '23157001'], 'title': 'VÂN ĐỒN 1 · CÔ TÔ 1', 'long': 'VÂN ĐỒN 1 + CÔ TÔ 1'},
     {'key': 'HL', 'chat': TG_HL,    'hubs': ['20857000'],             'title': 'HỮU LŨNG',            'long': 'HỮU LŨNG'},
+    {'key': 'TT', 'chat': TG_TT,    'hubs': ['21993000'],             'title': 'TAM THANH',           'long': 'TAM THANH'},
 ]
 EVENT = os.environ.get('GITHUB_EVENT_NAME', '')
 DRY = '--dry' in sys.argv

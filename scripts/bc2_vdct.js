@@ -13,7 +13,7 @@ const BASE = 'https://nhanh-api.ghn.vn';
 const ROOT = path.join(__dirname, '..');
 const DATA_TOKEN = (process.env.DATA_API_TOKEN || '').trim();
 const DATA_BASE = (process.env.DATA_API_BASE || 'https://data-api-provider.ghn.vn').replace(/\/+$/, '');
-const HUBS = [{ id: '23157000', name: '(QNI) Vân Đồn 1' }, { id: '23157001', name: '(QNI) Cô Tô 1' }, { id: '20857000', name: '(LSO) Hữu Lũng' }];   // Hữu Lũng thêm 21/12 → nhóm riêng "Bưu Cục Hữu Lũng - Lạng Sơn" (-5327270728)
+const HUBS = [{ id: '23157000', name: '(QNI) Vân Đồn 1' }, { id: '23157001', name: '(QNI) Cô Tô 1' }, { id: '20857000', name: '(LSO) Hữu Lũng' }, { id: '21993000', name: '(LSO) Tam Thanh' }];   // Hữu Lũng thêm 21/12 → nhóm riêng "Bưu Cục Hữu Lũng - Lạng Sơn" (-5327270728); Tam Thanh thêm 01/01/2027 → nhóm riêng (-5576510897)
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // ----- giờ VN (UTC+7) -----
