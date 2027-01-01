@@ -367,6 +367,17 @@ async function pool(items, n, fn) {
     }
     console.log('[pkeys] xong.'); process.exit(0);
   }
+  // ----- THĂM DÒ NGƯỜI THAO TÁC CUỐI (chỉ khi có probe_upd.flag): 40 đơn tồn Tam Thanh → get-multi operation; CHỈ in dạng/độ phủ, KHÔNG in giá trị -----
+  if (fs.existsSync(path.join(ROOT, 'probe_upd.flag')) && DATA_TOKEN) {
+    const cls = (v) => v == null || v === '' ? 'rong' : (/^\d+$/.test(String(v)) ? 'so(' + String(v).length + ')' : (/^[\w.+-]+@/.test(String(v)) ? 'email' : 'chu'));
+    const rows = (await dataApiQuery("SELECT order_code, backlog_type FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id = 21993000 AND aging_h >= 12 LIMIT 40")).rows;
+    const codes = rows.map(r => r.order_code);
+    const r = await fetch('https://nhanh-api.ghn.vn/api/core/oms/get-multi', { method: 'POST', headers: { 'Authorization': 'Bearer ' + SES, 'Content-Type': 'application/json' }, body: JSON.stringify({ orderCodes: codes, data: ['operation'] }) });
+    const j = await r.json(); const arr = (j && j.data) || []; const tally = {};
+    for (const o of arr) for (const [nm, v] of [['core.updatedBy', o.core && o.core.updatedBy], ['operation.updatedBy', o.operation && o.operation.updatedBy], ['operation.loadedBy', o.operation && o.operation.loadedBy], ['operation.lastUpdatedTime', o.operation && o.operation.lastUpdatedTime ? 'co' : null]]) { const k = nm + '=' + cls(v); tally[k] = (tally[k] || 0) + 1; }
+    console.log('[pupd] gửi', codes.length, 'nhận', arr.length, JSON.stringify(tally));
+    console.log('[pupd] xong.'); process.exit(0);
+  }
   // ----- CHẨN ĐOÁN (chỉ chạy khi có file probe.flag): gọi thử đúng các API script đang dùng, in mã/kiểu chặn từng khâu — chỉ ĐỌC, không ghi gtc_live.json -----
   if (fs.existsSync(path.join(ROOT, 'probe.flag'))) {
     const hub = String(HUBS[0].id);
