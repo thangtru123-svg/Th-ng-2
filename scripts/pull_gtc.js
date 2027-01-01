@@ -84,6 +84,7 @@ async function dataApiQuery(sql, maxMs = 240000) {
   if (r.status === 429) throw Object.assign(new Error('DATA_API_QUOTA (429)'), { dataQuota: true });
   if (!r.ok) throw new Error('DATA_API_SUBMIT HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const quota = r.headers.get('x-quota-remaining');
+  console.log('[dq] quota còn ' + quota + ' :: ' + String(sql).replace(/\s+/g, ' ').slice(0, 75));   // đo số lượt mỗi câu truy vấn (02/01/2027, tối ưu hạn mức) — chỉ in đầu câu SQL, không in dữ liệu
   const b = await r.json(); const qid = b.queryId;
   const cols = (b.schema || []).map(c => c.name); const raw = (b.rows || []).slice();
   let more = !!b.hasMore, wait = 1000;
