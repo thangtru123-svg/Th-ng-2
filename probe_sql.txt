@@ -1,0 +1,8 @@
+SHOW TABLES IN sr_clean LIKE '%bag%'
+SHOW TABLES IN sr_clean LIKE '%pack%'
+SHOW TABLES IN sr_clean LIKE '%sort%'
+SHOW TABLES IN sr_clean LIKE '%transport%'
+SHOW TABLES IN sr_clean LIKE '%parcel%'
+SHOW TABLES IN sr_clean LIKE '%lastmile%'
+SHOW TABLES IN sr_dim
+SELECT backlog_type, status, action, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE backlog_type IN ('TRANSPORT_DELIVERY','TRANSPORT_RETURN') GROUP BY backlog_type, status, action ORDER BY n DESC LIMIT 40
