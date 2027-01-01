@@ -245,7 +245,7 @@ def make_xlsx(hubs, path):
             r += 1
     for c, w in enumerate([22, 14] + [10] * 8 + [10], 1): ws0.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
     for key, short, full in ORD_KINDS:
-        TTC = (G['key'] == 'TT')    # 01/01/2027 đại nhân: nhóm Tam Thanh thêm cột cuối "Tình trạng" (BC tự chọn; KHÔNG có nguồn dữ liệu nên để TRỐNG, không tự điền)
+        TTC = True    # 01/01/2027 đại nhân: MỌI nhóm (Tam Thanh, Hữu Lũng, Vân Đồn–Cô Tô) thêm cột cuối "Tình trạng" (BC tự chọn; KHÔNG có nguồn dữ liệu nên để TRỐNG, không tự điền)
         ws = wb.create_sheet(short); head(ws, 1, ['STT', 'Bưu Cục', 'Mã đơn', 'Loại tồn', 'Mốc tuổi', 'Số giờ tồn', 'Nhóm khách', 'Trạng thái'] + (['Tình trạng'] if TTC else []))
         rows = [(h, o) for h in hubs for o in h['orders'][key]]; rows.sort(key=lambda t: (-t[1][1], t[0]['name']))
         for i, (h, o) in enumerate(rows, 1):
