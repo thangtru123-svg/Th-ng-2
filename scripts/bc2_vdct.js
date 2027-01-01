@@ -152,6 +152,18 @@ function ordersOf(hubId) {
   return { lcGiao: mk('TRANSPORT_DELIVERY'), lcTra: mk('TRANSPORT_RETURN'), traShop: mk('RETURN') };
 }
 
+// NV cập nhật chuyến GẦN NHẤT của từng đơn tồn (bảng tripitem: update_user_id/name, lấy dòng last_updated_time mới nhất trong 10 ngày). Đơn chưa từng lên chuyến → không có (để "—").
+// KHÔNG phải "thao tác cuối cùng" theo nghĩa GHN (quét kho/đóng kiện không ghi ở đây). Lỗi → null (KHÔNG bịa).
+async function loadOrderUsers(codes) {
+  const out = {}; const uniq = [...new Set(codes)].filter(c => /^[A-Za-z0-9_\-]+$/.test(c));
+  for (let i = 0; i < uniq.length; i += 400) {
+    const list = uniq.slice(i, i + 400).map(c => `'${c}'`).join(',');
+    const rows = await dataApiQuery(`SELECT order_code, update_user_id, update_user_name FROM (SELECT order_code, update_user_id, update_user_name, ROW_NUMBER() OVER (PARTITION BY order_code ORDER BY last_updated_time DESC) AS rn FROM sr_clean.lastmile__lastmile_trip_v2__tripitem WHERE dt >= DATE_SUB(CURRENT_DATE(), 10) AND update_user_name IS NOT NULL AND update_user_name <> '' AND order_code IN (${list})) z WHERE rn = 1`);
+    for (const r of rows) out[String(r.order_code)] = { id: String(r.update_user_id || ''), name: String(r.update_user_name || '') };
+  }
+  return out;
+}
+
 // Thâm niên: cột E sheet Luong_NVBC (qua Vercel /api/nv-thamnien — job không đăng nhập Google được). Lỗi → null (ảnh ghi "—", không bịa)
 async function loadTenure() {
   try {
@@ -201,6 +213,15 @@ async function withNetRetry(fn, label, n = 3, waitMs = 20000) {
     doc.hubs.push(o);
     console.log(`[bc2] ${h.name}: ${o.drivers ? o.drivers.length + ' NV' : 'KHONG CO NV'} · chua gan=${o.chuaGan}${o.chuaGanInfo && o.chuaGanInfo.excluded ? ' (da loai ' + o.chuaGanInfo.excluded + ' don nhap sau 15h)' : ''} · backlog=${o.backlog ? 'OK' : 'LOI'}${o.err.length ? ' · loi: ' + o.err.join(' | ') : ''}`);
   }
+  // NV cập nhật chuyến gần nhất cho từng mã đơn tồn (gắn vào o.orders[loại][i][4..5]); lỗi thì bỏ qua (cột để "—")
+  try {
+    const allC = []; for (const o of doc.hubs) if (o.orders) for (const k of Object.keys(o.orders)) o.orders[k].forEach(x => allC.push(x[0]));
+    if (DATA_TOKEN && allC.length) {
+      const U = await withNetRetry(() => loadOrderUsers(allC), 'NV cập nhật chuyến'); let hit = 0;
+      for (const o of doc.hubs) if (o.orders) for (const k of Object.keys(o.orders)) o.orders[k].forEach(x => { const u = U[x[0]]; x[4] = u ? u.name : ''; x[5] = u ? u.id : ''; if (u) hit++; });
+      console.log(`[bc2] NV cập nhật chuyến: ${hit}/${allC.length} đơn có tên`);
+    }
+  } catch (e) { console.error('[bc2] NV cập nhật chuyến LỖI (bỏ qua):', String(e && e.message || e).slice(0, 150)); }
   doc.tenureOk = !!tenure;
   fs.writeFileSync(path.join(ROOT, 'bc2_vdct_data.json'), JSON.stringify(doc));
   console.log('[bc2] ghi bc2_vdct_data.json xong');

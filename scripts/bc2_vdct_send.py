@@ -40,7 +40,12 @@ if EVENT == 'schedule' and SLOT is None and not DRY and not FORCE:
 MANUAL_FILE = os.path.join(ROOT, 'data_bc2', 'manual.json')
 try: MANUAL = json.load(open(MANUAL_FILE, encoding='utf-8')) if (os.path.exists(MANUAL_FILE) and not DRY) else None
 except Exception: MANUAL = None
-GROUP_MODE = (not DRY) and (bool(FORCE) or bool(MANUAL) or (EVENT in ('schedule', 'workflow_dispatch') and SLOT is not None))
+# DEMO (đại nhân xem thử cột mới): data_bc2/demo.json {"groups": ["TT"]} → chỉ dựng FILE EXCEL có cột "NV cập nhật chuyến gần nhất" của nhóm liệt kê, gửi RIÊNG @thangvohinh, không ảnh, không đánh dấu mốc; xong xoá cờ.
+DEMO_FILE = os.path.join(ROOT, 'data_bc2', 'demo.json')
+try: DEMO = json.load(open(DEMO_FILE, encoding='utf-8')) if (os.path.exists(DEMO_FILE) and not DRY) else None
+except Exception: DEMO = None
+if DEMO: MANUAL = None
+GROUP_MODE = (not DRY) and (not DEMO) and (bool(FORCE) or bool(MANUAL) or (EVENT in ('schedule', 'workflow_dispatch') and SLOT is not None))
 STATE = os.path.join(ROOT, 'data_bc2', SLOT_DAY.strftime('%Y-%m-%d') + '.json')
 def chat_of(G): return int(FORCE) if FORCE else (G['chat'] if GROUP_MODE else TG_ADMIN)
 def slot_k(G): return (G['key'] + '-' if G['key'] else '') + (SLOT_KEY or '')   # nhóm Vân Đồn–Cô Tô giữ khoá cũ '09:00'; nhóm Hữu Lũng 'HL-09:00'
@@ -48,6 +53,9 @@ try: _st0 = json.load(open(STATE, encoding='utf-8'))
 except Exception: _st0 = {}
 TODO = []
 for _G in GROUPS:
+    if DEMO:
+        if _G['key'] in (DEMO.get('groups') or []): TODO.append(_G)
+        continue
     if MANUAL:
         if _G['key'] in (MANUAL.get('groups') or []): TODO.append(_G)
         continue
@@ -246,13 +254,16 @@ def make_xlsx(hubs, path):
     for c, w in enumerate([22, 14] + [10] * 8 + [10], 1): ws0.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
     for key, short, full in ORD_KINDS:
         TTC = True    # 01/01/2027 đại nhân: MỌI nhóm (Tam Thanh, Hữu Lũng, Vân Đồn–Cô Tô) thêm cột cuối "Tình trạng" (BC tự chọn; KHÔNG có nguồn dữ liệu nên để TRỐNG, không tự điền)
-        ws = wb.create_sheet(short); head(ws, 1, ['STT', 'Bưu Cục', 'Mã đơn', 'Loại tồn', 'Mốc tuổi', 'Số giờ tồn', 'Nhóm khách', 'Trạng thái'] + (['Tình trạng'] if TTC else []))
+        ws = wb.create_sheet(short); head(ws, 1, ['STT', 'Bưu Cục', 'Mã đơn', 'Loại tồn', 'Mốc tuổi', 'Số giờ tồn', 'Nhóm khách', 'Trạng thái'] + (['Tình trạng'] if TTC else []) + (['NV cập nhật chuyến gần nhất'] if DEMO else []))
         rows = [(h, o) for h in hubs for o in h['orders'][key]]; rows.sort(key=lambda t: (-t[1][1], t[0]['name']))
         for i, (h, o) in enumerate(rows, 1):
             for c, v in enumerate([i, short_name(h['name']), o[0], full, bk_lbl(o[1]), o[1], o[2] or '—', o[3] or '—'], 1):
                 x = ws.cell(i + 1, c, v); x.alignment = Alignment(horizontal='left' if c in (2, 3, 4) else 'center')
-        for c, w in enumerate([7, 20, 20, 20, 11, 12, 13, 24] + ([22] if TTC else []), 1): ws.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
-        ws.freeze_panes = 'A2'; ws.auto_filter.ref = f'A1:{"I" if TTC else "H"}{max(2, len(rows) + 1)}'
+        if DEMO:
+            for i, (h, o) in enumerate(rows, 1):
+                x = ws.cell(i + 1, 10, (f'{o[4]} ({o[5]})' if len(o) > 5 and o[4] else '—')); x.alignment = Alignment(horizontal='left'); x.border = BD
+        for c, w in enumerate([7, 20, 20, 20, 11, 12, 13, 24] + ([22] if TTC else []) + ([36] if DEMO else []), 1): ws.column_dimensions[openpyxl.utils.get_column_letter(c)].width = w
+        ws.freeze_panes = 'A2'; ws.auto_filter.ref = f'A1:{"J" if DEMO else ("I" if TTC else "H")}{max(2, len(rows) + 1)}'
         if TTC:
             from openpyxl.worksheet.datavalidation import DataValidation
             dv = DataValidation(type='list', formula1='"Đã đóng kiện,Chưa đóng kiện,Không cần đóng kiện"', allow_blank=True, showDropDown=False)
@@ -284,7 +295,7 @@ def run_group(G_):
         return 0
     IMGS = []
     # ---------- dựng ảnh bằng Playwright ----------
-    PAGES = [(f'bc2_nhansu_{h["id"]}.png', tbl_nhansu(h)) for h in HUBS if h.get('drivers')] + [(f'bc2_backlog{G["key"]}.png', tbl_backlog())]
+    PAGES = [] if DEMO else ([(f'bc2_nhansu_{h["id"]}.png', tbl_nhansu(h)) for h in HUBS if h.get('drivers')] + [(f'bc2_backlog{G["key"]}.png', tbl_backlog())])
     with sync_playwright() as pw:
         try: br = pw.chromium.launch(channel='chrome')
         except Exception: br = pw.chromium.launch()
@@ -335,6 +346,7 @@ def run_group(G_):
         if res is None: raise RuntimeError('thiếu dữ liệu mã đơn/backlog (quét tồn lỗi)')
         tot, mism = res
         capx = f'<b>Mã đơn Luân chuyển giao · Luân chuyển trả · Hàng trả Shop — từ mốc 12-24h trở lên</b>\nTổng {vn(tot)} đơn · cập nhật {stamp}\nSheet Tổng hợp + 3 sheet chi tiết (lọc theo Bưu Cục, mốc, nhóm khách).'
+        if DEMO: capx = '<b>[DEMO — chỉ gửi riêng đại nhân] Cột mới J "NV cập nhật chuyến gần nhất"</b> (tên + mã NV cập nhật đơn trong chuyến gần nhất, 10 ngày; "—" = đơn chưa từng lên chuyến)\n' + capx
         if mism: capx += '\n⚠ Lệch với bảng backlog: ' + '; '.join(mism)[:300]
         tg('sendDocument', {'chat_id': chat, 'caption': capx[:1020]}, {'document': (fn_x, open(px, 'rb').read(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')})
         print('[bc2] đã gửi file mã đơn', fn_x, tot, 'đơn', ('| LỆCH: ' + '; '.join(mism)) if mism else '')
@@ -360,6 +372,9 @@ for _G in TODO:
         print('[bc2] nhóm', _G['title'], 'LỖI:', repr(e)[:300]); EXIT = EXIT or 4
         try: tg('sendMessage', {'chat_id': TG_ADMIN, 'text': H.escape(f'Báo cáo nhóm {_G["title"]} mốc {SLOT_KEY or "chạy thử"} LỖI: {repr(e)[:200]}')})
         except Exception: pass
+if DEMO and EXIT == 0:
+    try: os.remove(DEMO_FILE)
+    except Exception: pass
 if MANUAL and EXIT == 0:
     try: os.remove(MANUAL_FILE)      # đã bắn xong → xoá cờ (không xoá nếu lỗi để còn thử lại)
     except Exception: pass
