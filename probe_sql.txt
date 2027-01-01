@@ -1,0 +1,2 @@
+SELECT backlog_type, action, status, CASE WHEN aging_h<6 THEN '00-06' WHEN aging_h<12 THEN '06-12' WHEN aging_h<24 THEN '12-24' ELSE '24+' END AS mk, COUNT(*) AS n FROM sr_iceberg.ops.dtm_ops_backlog_order WHERE location_id=20857000 AND backlog_type IN ('TRANSPORT_DELIVERY','TRANSPORT_RETURN') GROUP BY backlog_type, action, status, mk ORDER BY backlog_type, n DESC
+SELECT MAX(snapshot_time) AS snap FROM sr_iceberg.ops.dtm_ops_backlog_order
