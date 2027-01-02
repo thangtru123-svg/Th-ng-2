@@ -79,9 +79,16 @@ let LAST_QUOTA = null;
 async function dataApiQuery(sql, maxMs = 240000) {
   const t0 = Date.now(), H = { 'Authorization': 'Bearer ' + DATA_TOKEN, 'Content-Type': 'application/json' };
   let r;
-  for (let k = 0; k < 3; k++) {
-    try { r = await fetch(DATA_BASE + '/api/v2/queries', { method: 'POST', headers: H, body: JSON.stringify({ sql }) }); break; }
-    catch (e) { if (k === 2) throw new Error('DATA_API_NETWORK ' + (e && e.message)); await sleep(1500 * (k + 1)); }
+  // 02/01/2027: 429 luc 23h30 la gioi han tam thoi (lan chay sau 9 phut van con quota ~281) → cho roi thu lai, khong bo cuoc ngay
+  for (let k = 0; k < 5; k++) {
+    try { r = await fetch(DATA_BASE + '/api/v2/queries', { method: 'POST', headers: H, body: JSON.stringify({ sql }) }); }
+    catch (e) { if (k === 4) throw new Error('DATA_API_NETWORK ' + (e && e.message)); console.warn(`[dq] loi mang, thu lai (${k + 1}/4)`); await sleep(5000 * (k + 1)); continue; }
+    if (r.status === 429 && k < 4) {
+      const ra = +r.headers.get('retry-after');
+      const w = (isFinite(ra) && ra > 0 ? Math.min(ra, 90) : 15 * (k + 1)) * 1000;
+      console.warn(`[dq] 429 — cho ${w / 1000}s roi thu lai (${k + 1}/4)`); await sleep(w); continue;
+    }
+    break;
   }
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error('DATA_API_AUTH HTTP ' + r.status), { dataAuth: true });
   if (r.status === 429) throw Object.assign(new Error('DATA_API_QUOTA (429)'), { dataQuota: true });
