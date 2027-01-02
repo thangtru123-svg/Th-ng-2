@@ -23,6 +23,20 @@ async function blast(req, res, token) {
   if (r.status === 204) { res.status(200).json({ ok: true, dispatched: true, mode, dry_run: force }); return; }
   const t = await r.text(); res.status(502).json({ ok: false, step: 'dispatch', status: r.status, body: t.slice(0, 200) });
 }
+// ── Thêm 02/01/2027: ?wf=nhac → kích workflow "Nhắc khung giờ báo cáo" (nhac-gio.yml, via=cron): bot nhắn riêng @thangvohinh.
+//    Cron-job.org gọi lúc 10h00 · 15h00 · 22h00 giờ VN. Workflow tự chọn mốc gần nhất (ngoài mốc thì bỏ); ở đây chống gọi lặp: 20' gần nhất đã có lượt (cron) thì thôi.
+async function nhac(req, res, token) {
+  const H = { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'xbg-nhac', 'Content-Type': 'application/json' };
+  const base = 'https://api.github.com/repos/thangtru123-svg/Th-ng-2/actions/workflows/nhac-gio.yml';
+  const lr = await fetch(base + '/runs?event=workflow_dispatch&per_page=10', { headers: H });
+  if (!lr.ok) { res.status(502).json({ ok: false, step: 'list_runs', status: lr.status }); return; }
+  const runs = ((await lr.json()).workflow_runs || []);
+  const recent = runs.find(r => String(r.display_title || '').includes('(cron)') && Date.now() - new Date(r.created_at).getTime() < 20 * 60 * 1000);
+  if (recent) { res.status(200).json({ ok: true, dispatched: false, reason: 'đã có lượt nhắc (cron) trong 20 phút gần nhất (' + recent.status + ')' }); return; }
+  const r = await fetch(base + '/dispatches', { method: 'POST', headers: H, body: JSON.stringify({ ref: 'main', inputs: { test: '0', via: 'cron' } }) });
+  if (r.status === 204) { res.status(200).json({ ok: true, dispatched: true, wf: 'nhac' }); return; }
+  const t = await r.text(); res.status(502).json({ ok: false, step: 'dispatch', status: r.status, body: t.slice(0, 200) });
+}
 const SLOTS = [[9, 0], [12, 0], [15, 0], [18, 0], [21, 0], [23, 30]];
 export default async function handler(req, res) {
   if (req.method !== 'POST' && req.method !== 'GET') { res.status(405).json({ ok: false, error: 'GET/POST only' }); return; }
@@ -30,6 +44,7 @@ export default async function handler(req, res) {
   if (!token) { res.status(500).json({ ok: false, error: 'Chưa cấu hình GH_DISPATCH_TOKEN trên Vercel' }); return; }
   try {
     if (String((req.query && req.query.wf) || '') === 'blast') { await blast(req, res, token); return; }
+    if (String((req.query && req.query.wf) || '') === 'nhac') { await nhac(req, res, token); return; }
     const vn = new Date(Date.now() + 7 * 3600 * 1000);
     const m = vn.getUTCHours() * 60 + vn.getUTCMinutes() + (vn.getUTCHours() < 1 ? 1440 : 0);   // 23h30 gọi trễ qua 00h vẫn thuộc mốc 23h30
     const slot = SLOTS.find(([h, mi]) => { const d = m - (h * 60 + mi); return d >= 0 && d < 30; });
