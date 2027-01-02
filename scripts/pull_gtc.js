@@ -22,6 +22,7 @@ function idxOf(d) { return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 
 const TODAY = idxOf(nowVN);
 const YD = idxOf(new Date(nowVN.getTime() - 86400000));
 const HOUR = nowVN.getUTCHours();
+const MIN = nowVN.getUTCMinutes();
 const EXCL06 = HOUR >= 18; // 6h-18h giữ 0-6h; sau 18h loại
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -71,8 +72,10 @@ async function api(p, body, tries = 5) {
 const DATA_TOKEN = (process.env.DATA_API_TOKEN || '').trim();
 const DATA_BASE = (process.env.DATA_API_BASE || 'https://data-api-provider.ghn.vn').replace(/\/+$/, '');
 const TODAY_ISO = `${String(TODAY).slice(0, 4)}-${String(TODAY).slice(4, 6)}-${String(TODAY).slice(6, 8)}`;
+const WH_CACHE = (() => { try { const j = JSON.parse(fs.readFileSync(path.join(ROOT, 'gtc_live.json'), 'utf8')).whNames; if (j && j.names) return { updated: String(j.updated || ''), names: { ...j.names } }; } catch (e) {} return { updated: '', names: {} }; })();
 let DA = null; // {drivers,cod,hang,...} khi đọc được Data API; null → dùng đường cũ (API nhanh.ghn.vn) / giữ số lần quét trước
 
+let LAST_QUOTA = null;
 async function dataApiQuery(sql, maxMs = 240000) {
   const t0 = Date.now(), H = { 'Authorization': 'Bearer ' + DATA_TOKEN, 'Content-Type': 'application/json' };
   let r;
@@ -84,6 +87,7 @@ async function dataApiQuery(sql, maxMs = 240000) {
   if (r.status === 429) throw Object.assign(new Error('DATA_API_QUOTA (429)'), { dataQuota: true });
   if (!r.ok) throw new Error('DATA_API_SUBMIT HTTP ' + r.status + ' ' + (await r.text()).slice(0, 200));
   const quota = r.headers.get('x-quota-remaining');
+  if (quota != null && isFinite(+quota)) LAST_QUOTA = +quota;   // nhớ hạn mức còn lại để lượt sau biết mà tiết kiệm (ghi vào gtc_live.json.quotaLeft)
   console.log('[dq] quota còn ' + quota + ' :: ' + String(sql).replace(/\s+/g, ' ').slice(0, 75));   // đo số lượt mỗi câu truy vấn (02/01/2027, tối ưu hạn mức) — chỉ in đầu câu SQL, không in dữ liệu
   const b = await r.json(); const qid = b.queryId;
   const cols = (b.schema || []).map(c => c.name); const raw = (b.rows || []).slice();
@@ -412,6 +416,21 @@ async function pool(items, n, fn) {
   // KHÔNG quét phần phụ thuộc chuyến đi (GTC/đã gán/NV/COD) — giữ nguyên số lần quét gần nhất (KHÔNG bịa 0),
   // chỉ cập nhật phần không cần chuyến đi (Báo cáo 1 mục chưa gán+đơn mới, Báo cáo 2, hangMoi, tonLC).
   const NOW_ISO = new Date().toISOString();
+  // ----- TIẾT KIỆM HẠN MẠC Data API (02/01/2027; quota 700/ngày, reset 07:00 VN) — không áp cho chốt COD (COD_ONLY) -----
+  if (!COD_ONLY && DATA_TOKEN) {
+    let skip = '';
+    if (HOUR < 6 && MIN >= 30) skip = 'ban đêm 0h–6h chỉ quét mỗi giờ (bảng tồn chỉ có số mới mỗi giờ, không có chuyến giao)';
+    try {
+      const pv = JSON.parse(fs.readFileSync(path.join(ROOT, 'gtc_live.json'), 'utf8'));
+      const sameWindow = pv.quotaAt && String(pv.quotaAt).slice(0, 10) === NOW_ISO.slice(0, 10);   // quota reset 00:00 UTC → chỉ tin số đã ghi trong cùng ngày UTC
+      const ql = sameWindow ? +pv.quotaLeft : NaN;
+      if (isFinite(ql)) {
+        if (ql < 40) skip = `hạn mức còn ${ql} < 40 → dừng quét tự động để dành cho chốt COD + báo cáo 3 room`;
+        else if (ql < 80 && MIN < 30) skip = `hạn mức còn ${ql} < 80 → chỉ quét mỗi giờ (lượt :30)`;
+      }
+    } catch (e) {}
+    if (skip) { console.log('[quota-guard] BỎ QUA lượt quét: ' + skip); process.exit(0); }
+  }
   if (DATA_TOKEN) {   // nguồn chính thức: Data API (cả chốt COD 23h30)
     try {
       DA = await loadTripDataFromApi();
@@ -916,13 +935,29 @@ async function pool(items, n, fn) {
       return { side, codes, excluded: all.length - rows.length };
     }
     // Kho nhận chưa có trong hub_map_bc.json (BC ngoài 32 BC theo dõi, kho trung chuyển...) → tra TÊN kho ở sr_dim.dim_warehouse (CHỈ lấy id + tên kho, không lấy cột người)
+    // Tên kho gần như không đổi → lưu trong gtc_live.json.whNames, CHỈ hỏi Data API mã chưa có (và làm mới 1 lần/ngày) — trước đây mỗi lượt quét tốn 2 lượt hạn mức (02/01/2027)
+    let _whChain = Promise.resolve();
+    function whNamesFor(ids) {
+      const run = async () => {
+        const stale = WH_CACHE.updated !== TODAY_ISO;
+        const miss = ids.filter(id => stale || !Object.prototype.hasOwnProperty.call(WH_CACHE.names, id));
+        if (miss.length) {
+          const { rows } = await dataApiQuery(`SELECT warehouse_id AS wid, warehouse_name AS wn FROM sr_dim.dim_warehouse WHERE warehouse_id IN (${miss.join(',')})`);
+          const got = {}; rows.forEach(x => { if (x.wn) got[String(x.wid)] = String(x.wn); });
+          miss.forEach(id => { WH_CACHE.names[id] = got[id] || (WH_CACHE.names[id] || ''); });
+          if (stale) WH_CACHE.updated = TODAY_ISO;
+        }
+        const nm = {}; ids.forEach(id => { if (WH_CACHE.names[id]) nm[id] = WH_CACHE.names[id]; });
+        return nm;
+      };
+      const pr = _whChain.then(run, run); _whChain = pr.catch(() => {}); return pr;
+    }
     async function kctNameBc(r) {
       const lists = ['giao', 'tra'].map(k => (r[k] && r[k].bc) || []);
       const need = [...new Set(lists.flat().filter(x => x.id && x.name.startsWith('Kho ')).map(x => String(+x.id)))].filter(x => /^\d+$/.test(x));
       if (!need.length) return;
       try {
-        const { rows } = await dataApiQuery(`SELECT warehouse_id AS wid, warehouse_name AS wn FROM sr_dim.dim_warehouse WHERE warehouse_id IN (${need.join(',')})`);
-        const nm = {}; rows.forEach(x => { if (x.wn) nm[String(x.wid)] = String(x.wn); });
+        const nm = await whNamesFor(need);
         lists.flat().forEach(x => { if (x.id && x.name.startsWith('Kho ') && nm[String(+x.id)]) { x.name = nm[String(+x.id)]; x.key = x.name; } });
         console.log(`[kct] tra tên kho: ${Object.keys(nm).length}/${need.length}`);
       } catch (e) { console.warn('[kct] tra tên kho lỗi (giữ nhãn "Kho <id>"):', String((e && e.message) || e).slice(0, 120)); }
@@ -1134,23 +1169,23 @@ async function pool(items, n, fn) {
   try {
     let prevT = null; try { prevT = JSON.parse(fs.readFileSync(path.join(ROOT, 'gtc_live.json'), 'utf8')).thuTien || null; } catch (e) { prevT = null; }
     out.thuTien = prevT;
-    if (HOUR >= 19 && DATA_TOKEN && !COD_ONLY) {
+    if (HOUR >= 19 && MIN >= 30 && DATA_TOKEN && !COD_ONLY) {   // bảng chỉ nạp mỗi giờ 1 lần → chỉ hỏi ở lượt :30 (tiết kiệm hạn mức)
       const TB = 'sr_iceberg.raw.batch__lastmile_server__lastmile_rms_production__ordercollection';
       const EXCL_WH = new Set(['21157000']);
       const wh = HUBS.filter(h => !EXCL_WH.has(String(h.id)));
       const ids = wh.map(h => String(+h.id)).filter(x => /^\d+$/.test(x)).join(',');
       const UN = "(receipt_code IS NULL OR receipt_code = '')";
-      const fresh = (await dataApiQuery(`SELECT CAST(MAX(dt) AS VARCHAR) AS mdt, CAST(MAX(hours_add(created_time, 7)) AS VARCHAR) AS mct, COUNT(*) AS n FROM ${TB} WHERE dt >= date(days_sub(hours_add(now(), 7), 1))`)).rows[0] || {};
-      if (String(fresh.mdt) !== TODAY_ISO) {
-        console.log(`[thutien] bảng chưa có số ngày ${TODAY_ISO} (mới nhất dt=${fresh.mdt}) → giữ số chốt cũ`);
-      } else {
-        const { rows } = await dataApiQuery(`SELECT location_id, COUNT(DISTINCT CASE WHEN ${UN} THEN paid_user_id END) AS nv, COUNT(DISTINCT CASE WHEN ${UN} THEN order_code END) AS don, SUM(CASE WHEN ${UN} THEN paid_amount ELSE 0 END) AS tien, CAST(MIN(CASE WHEN ${UN} THEN hours_add(created_time, 7) END) AS VARCHAR) AS cu_nhat, SUM(CASE WHEN dt = date(hours_add(now(), 7)) THEN paid_amount ELSE 0 END) AS thu_hn FROM ${TB} WHERE dt >= date(date_trunc('month', hours_add(now(), 7))) AND location_id IN (${ids}) GROUP BY location_id`);
+      {
+        const { rows } = await dataApiQuery(`SELECT location_id, CAST(MAX(dt) AS VARCHAR) AS mdt, CAST(MAX(hours_add(created_time, 7)) AS VARCHAR) AS mct, COUNT(DISTINCT CASE WHEN ${UN} THEN paid_user_id END) AS nv, COUNT(DISTINCT CASE WHEN ${UN} THEN order_code END) AS don, SUM(CASE WHEN ${UN} THEN paid_amount ELSE 0 END) AS tien, CAST(MIN(CASE WHEN ${UN} THEN hours_add(created_time, 7) END) AS VARCHAR) AS cu_nhat, SUM(CASE WHEN dt = date(hours_add(now(), 7)) THEN paid_amount ELSE 0 END) AS thu_hn FROM ${TB} WHERE dt >= date(date_trunc('month', hours_add(now(), 7))) AND location_id IN (${ids}) GROUP BY location_id`);
+        const mx = (k) => rows.reduce((a, r) => (r[k] != null && String(r[k]) > a ? String(r[k]) : a), ''); const fresh = { mdt: mx('mdt'), mct: mx('mct') };   // gộp câu kiểm tra "bảng đã nạp chưa" vào câu chính (tiết kiệm 1 lượt/lần)
+        if (fresh.mdt !== TODAY_ISO) { console.log(`[thutien] bảng chưa có số ngày ${TODAY_ISO} (mới nhất dt=${fresh.mdt || 'không có'}) → giữ số chốt cũ`); } else {
         const by = {}; rows.forEach(r => { by[String(r.location_id)] = r; });
         const num = (v) => { const x = +v; return isFinite(x) ? Math.round(x) : 0; };
         const hubsT = wh.map(h => { const r = by[String(h.id)] || {}; return { name: h.name, id: String(h.id), am: h.am || '', tinh: h.tinh || '', nv: num(r.nv), don: num(r.don), tien: num(r.tien), cuNhat: r.cu_nhat ? String(r.cu_nhat).slice(0, 19) : null, thuHomNay: num(r.thu_hn) }; });
         const sm3 = (k) => hubsT.reduce((a, x) => a + x[k], 0);
         out.thuTien = { generatedAt: NOW_ISO, date: TODAY_ISO, hourVN: HOUR, source: 'data-api:raw.…ordercollection', loadedUntil: fresh.mct ? String(fresh.mct).slice(0, 19) : null, excludedWh: [...EXCL_WH], hubs: hubsT, tong: { nv: sm3('nv'), don: sm3('don'), tien: sm3('tien'), thuHomNay: sm3('thuHomNay') } };
         console.log(`[thutien] OK ${TODAY_ISO} · ${hubsT.filter(x => x.tien > 0).length}/${hubsT.length} BC còn giữ · tổng ${out.thuTien.tong.tien} đ · dữ liệu tới ${out.thuTien.loadedUntil}`);
+      }
       }
     }
   } catch (e) { console.warn('[thutien] lỗi (giữ số cũ): ' + String((e && e.message) || e).slice(0, 160)); }
@@ -1164,6 +1199,8 @@ async function pool(items, n, fn) {
       console.error('[guard] tonLC loi toan bo → giu khoi tot gan nhat (' + prevDisk.tonLC.generatedAt + '), khong ghi 0.');
     }
   } catch (e) {}
+  out.whNames = WH_CACHE;   // cache tên kho (xem whNamesFor)
+  if (LAST_QUOTA != null) { out.quotaLeft = LAST_QUOTA; out.quotaAt = NOW_ISO; }   // hạn mức Data API còn lại sau lượt này — lượt sau dùng để tự tiết kiệm
   fs.writeFileSync(path.join(ROOT, 'gtc_live.json'), JSON.stringify(out));
   console.log(`[pull] OK hubsOk=${hubs.length} err=${errN} tripBlocked=${TRIP_BLOCKED} GTC=${out.vung.gtc} daGan=${out.vung.daGan} canGiao=${out.vung.canGiao} COD soDon=${out.cod.vung ? out.cod.vung.soDon : 'n/a (cod.err)'} tongCod=${out.cod.vung ? out.cod.vung.tongCod : 'n/a'} TTS<50k soDon=${out.ttsCod.soDon}`);
 
