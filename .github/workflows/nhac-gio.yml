@@ -1,22 +1,26 @@
 name: Nhac khung gio bao cao (DM @thangvohinh)
+run-name: Nhac gio (${{ github.event.inputs.via || github.event_name }})
 # Bot "Tro Ly XBG" nhan rieng dai nhan dung cac khung gio bao cao.
-# Lich GitHub hay tre: cron dat som 10 phut, script tu cho toi dung moc; tre qua 20 phut thi BO (nhac muon vo ich).
-# Them/bot khung gio: sua ca 'cron' (gio UTC = gio VN - 7) va bien SLOTS ben duoi (gio VN, "HH:MM|noi dung", moi dong 1 moc).
+# DUONG CHINH (dung gio): cron-job.org goi https://th-ng-2.vercel.app/api/bc2-refresh?wf=nhac luc 10h00 / 15h00 / 22h00 gio VN
+#   -> api/bc2-refresh.js kich workflow nay voi via=cron -> gui ngay.
+# DU PHONG: lich GitHub (hay tre) dat 09h50/14h50/21h50, script cho toi moc + 3 phut; neu luot cron-job.org da chay thi BO (chong nhac doi).
+# Them/bot khung gio: sua ca 'cron' (gio UTC = gio VN - 7), bien SLOTS ben duoi (gio VN, "HH:MM|noi dung") va lich tren cron-job.org.
 on:
   workflow_dispatch:
     inputs:
       test:
         description: 'Gui thu 1 tin ngay (1 = co)'
         default: '1'
+      via:
+        description: 'Nguon goi (cron = cron-job.org qua Vercel)'
+        default: 'tay'
   schedule:
-    - cron: '50 2 * * *'    # 09h50 VN -> cho toi 10h00
-    - cron: '50 7 * * *'    # 14h50 VN -> cho toi 15h00
-    - cron: '50 14 * * *'   # 21h50 VN -> cho toi 22h00
-concurrency:
-  group: nhac-gio
-  cancel-in-progress: false
+    - cron: '50 2 * * *'    # 09h50 VN -> du phong moc 10h00
+    - cron: '50 7 * * *'    # 14h50 VN -> du phong moc 15h00
+    - cron: '50 14 * * *'   # 21h50 VN -> du phong moc 22h00
 permissions:
   contents: read
+  actions: read
 jobs:
   nhac:
     runs-on: ubuntu-latest
@@ -31,6 +35,9 @@ jobs:
           TG_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT: '1747498029'   # DM @thangvohinh (cung ID ma cac script khac dang dung)
           TEST: ${{ github.event.inputs.test }}
+          VIA: ${{ github.event.inputs.via }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           SLOTS: |
             # HH:MM|Noi dung nhac (gio VN)
             10:00|Báo cáo gán sáng mốc 10h
@@ -61,6 +68,7 @@ jobs:
           if os.environ.get('TEST') == '1' and os.environ.get('GITHUB_EVENT_NAME') == 'workflow_dispatch':
               send(f'🔔 [Gui thu] Bot nhac khung gio bao cao hoat dong ({now:%H:%M} {now:%d/%m}).'); print('da gui thu'); sys.exit(0)
           cur = now.hour * 60 + now.minute
+          sched = os.environ.get('GITHUB_EVENT_NAME') == 'schedule'
           # moc gan nhat: som toi 15 phut (cho toi moc) hoac tre toi 20 phut (gui luon)
           best = None
           for t, hm, msg in slots:
@@ -68,8 +76,22 @@ jobs:
               if d < -720: d += 1440
               if d > 720: d -= 1440
               if -15 <= d <= 20 and (best is None or abs(d) < abs(best[0])): best = (d, hm, msg)
-          if not best: print(f'{now:%H:%M}: khong gan moc nao (GitHub chay tre/som qua) -> bo qua'); sys.exit(0)
+          if not best: print(f'{now:%H:%M}: khong gan moc nao -> bo qua'); sys.exit(0)
           d, hm, msg = best
-          if d < 0: print(f'cho {-d} phut toi moc {hm}'); time.sleep(-d * 60 - now.second)
+          wait = (3 - d) if sched else -d   # du phong: cho toi moc + 3 phut de luot cron-job.org chay truoc
+          if wait > 0: print(f'cho {wait} phut (moc {hm})'); time.sleep(wait * 60 - now.second)
+          if sched:
+              url = f"https://api.github.com/repos/{os.environ['REPO']}/actions/workflows/nhac-gio.yml/runs?event=workflow_dispatch&per_page=20"
+              rq = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'})
+              try:
+                  runs = json.load(urllib.request.urlopen(rq, timeout=30)).get('workflow_runs', [])
+              except Exception as e:
+                  runs = []; print('khong doc duoc lich su chay, van gui:', e)
+              lim = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=30)
+              for r in runs:
+                  at = dt.datetime.fromisoformat(r['created_at'].replace('Z', '+00:00'))
+                  if '(cron)' in (r.get('display_title') or '') and at >= lim and r.get('conclusion') != 'failure':
+                      print(f'cron-job.org da nhac moc {hm} ({r["status"]}) -> du phong bo qua'); sys.exit(0)
+              print('khong thay luot cron-job.org -> du phong gui')
           send(f'⏰ {hm} - {msg}'); print('da nhac moc', hm)
           PY
